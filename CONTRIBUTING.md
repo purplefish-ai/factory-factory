@@ -47,23 +47,109 @@ pnpm build
 pnpm start
 ```
 
+On macOS and Linux, `pnpm dev:sandbox` starts a disposable preview with an
+isolated home directory and fake providers. It cannot use your Claude sign-in
+and deletes its data on exit. The workspace Run script adds `--workspace` to
+publish `.context/sandbox-port`, allow its explicit `DISABLE_CORS_CHECKS=true`
+and keep running until stopped. Killing the workspace launcher also stops its
+detached server. Use `pnpm dev:sandbox --clean` to remove leftover sandboxes.
+
 ### Database
 
 The app stores its database at `~/factory-factory/data.db` by default;
 `DATABASE_PATH` and `BASE_DIR` override that location. Use `pnpm db:studio` to
 inspect it in Prisma Studio.
 
-Worktrees on different branches often share that database, so one branch can
-apply migrations another branch does not have. Production launches refuse such a
-database (`FF_ALLOW_UNKNOWN_MIGRATIONS=1` continues with a warning), and
-`pnpm dev` warns and starts. Use a separate `DATABASE_PATH` when branch schemas
-diverge in ways the other branch's code cannot tolerate.
+Only one server at a time can own either the database or the worktree root. This
+includes `pnpm dev` and standalone backends. Use `pnpm dev:sandbox` to run
+alongside another checkout, or choose an isolated `BASE_DIR` and unset
+`DATABASE_PATH` and `WORKTREE_BASE_DIR`. The small SQLite files ending in
+`.ff-owner` record the launcher and backend. Leave these files in place even
+after a crash. A new launch checks both processes before taking over.
+
+On Linux and macOS, each ACP adapter leads its own process group. After a
+backend crash, the adapter normally exits when its input pipe closes. Startup
+waits up to five seconds for the recorded process groups to disappear. It never
+sends a termination signal using a saved PID or group ID. A live group,
+incomplete registration or legacy provider PID blocks replacement in that
+session. Inspect the adapter and its descendants before recovery.
+
+On Windows, new sessions can launch and stop normally. The backend releases the
+session when it observes its adapter exit. Windows adapters have no POSIX
+process group, so checking the adapter PID alone cannot rule out surviving
+descendants. After a backend crash, restart Windows and launch Factory Factory
+again. Startup can clear the lease if the same Windows installation reports a
+boot time later than the recorded adapter creation time. Missing or unverified
+evidence leaves the session blocked. Leave the ownership files intact.
+
+For data directory takeover, a live Windows PID blocks replacement unless its
+creation time proves Windows reused the PID. An unreadable or legacy PID-only
+record stays protected while that PID is live.
+
+Logical backups omit the runtime ownership fields.
+
+When switching branches, one branch may have applied migrations another branch
+does not have. Production launches refuse such a database
+(`FF_ALLOW_UNKNOWN_MIGRATIONS=1` continues with a warning), and `pnpm dev` warns
+and starts. Use a separate `BASE_DIR` when branch schemas diverge in ways the
+other branch's code cannot tolerate.
 
 Users upgrade in place and migrations are one-way, so
 `src/backend/upgrade-from-last-release.integration.test.ts` migrates a seeded
 database from the last published release. When it fails, fix the code, not the
 seed. Maintainers re-pin the seed after each release
 ([npm release security](docs/npm-release-security.md#after-a-release-is-published)).
+
+### Upgrading a server with in-memory prompt queues
+
+The running server owns its in-memory queue. Installing a release with durable
+prompts cannot recover instructions that disappeared when the old server exited.
+
+**Direct upgrade from 0.5.18 or earlier.** Drain the old server manually before
+updating, including when upgrading directly to 0.6.0.
+
+1. Pause new submissions from users and automation. Keep them paused until the
+   new server is ready.
+2. Check every session with pending work, including new workspaces still in
+   setup. Let queued and initial instructions finish or deliberately cancel
+   them. Wait for active sends and steering requests to settle. If you cannot
+   account for an instruction, leave the old server running and resolve it
+   first.
+3. Stop the drained server, take a database backup, install the new version and
+   restart. Check the installed version and reconnect before resuming work.
+
+**Upgrading a server that already has the drain guard.** The updater waits for
+active work, closes admission and checks the queues again. If any prompt
+remains, the supervisor cancels the update and reopens admission. Let those
+prompts finish or deliberately cancel them, then retry the update.
+
+Verify the guarded path on a disposable installation. Queue input behind a held
+turn, then request the update. Check that the old server still shows the input
+and accepts follow-ups. Let the turn and queue finish, retry if necessary and
+verify the target version after reconnecting.
+
+Automatic rollback on this release stops if the live database or update snapshot
+contains the durable prompt schema. Preserve both copies and recover with a
+release that supports that schema. A stale snapshot can predate successful
+sends. Neither `--dev` nor `FF_ALLOW_UNKNOWN_MIGRATIONS` establishes
+compatibility.
+
+Automatic rollback also refuses symbolic links at the live database or snapshot
+path. If the live database is missing, any surviving SQLite sidecar (`-wal`,
+`-shm` or `-journal`) blocks restoration. The write-ahead log can hold committed
+changes. Preserve the snapshot, the original database location and all sidecars
+together for manual recovery.
+
+### Checking an update with disposable data
+
+Use a disposable installation and a fresh `BASE_DIR`. Start the previous
+release, request the candidate update and wait for the new server on the same
+port. Check the installed version and `/health`. A second `ff db:migrate`
+against this directory must be refused while the new backend is up. Repeat with
+a candidate containing a deliberately failing migration in the disposable
+installation. Check that the original version and database are restored and the
+server answers on its old port. Repeat both cases starting from a build of this
+branch to check the supervised handoff during replacement.
 
 ## Verification
 
@@ -192,3 +278,11 @@ contributing.
 
 By contributing to Factory Factory, you agree that your contributions will be
 licensed under the MIT License.
+
+### Restoring human prompts
+
+Use `ff backup` or the application export for a restorable copy. The receiving
+backend pauses imported prompts for explicit review. An older snapshot may
+predate actions the provider has already performed. Check their effects before
+authorizing any further delivery. Copying a live SQLite file by hand is
+unsupported because it bypasses the restore marker and may omit WAL contents.

@@ -1,29 +1,15 @@
 import { createHash } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  clearIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { exportDataSchema } from '@/shared/schemas/export-data.schema';
-import type { PrismaClient } from '@prisma-gen/client';
 import { dataBackupService } from './data-backup.service';
-const state = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!state.prisma) {
-      throw new Error('Missing database');
-    }
-    return state.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  state.prisma = db.prisma;
-}, 30_000);
-afterAll(async () => destroyIntegrationDatabase(db));
+const db = useIntegrationDatabase();
 beforeEach(async () => {
   await clearIntegrationDatabase(db.prisma);
   await db.prisma.project.create({
@@ -213,7 +199,30 @@ it('requires Claude account coverage in an account-bearing recovery envelope', a
   };
   expect(() => exportDataSchema.parse(withoutClaudeCoverage)).toThrow(/Claude account coverage/i);
   const { claudeAccounts: _accounts, ...legacyData } = withoutClaudeCoverage.data;
+  // Stripping accounts cannot downgrade the current profile.
   expect(exportDataSchema.safeParse({ ...withoutClaudeCoverage, data: legacyData }).success).toBe(
-    true
+    false
   );
+  if (!('recovery' in legacyData)) {
+    throw new Error('Expected recovery data');
+  }
+  const { prompts: _section, ...sections } = legacyData.recovery;
+  const { prompts: _capability, ...capabilities } = recovery.capabilities;
+  expect(
+    exportDataSchema.safeParse({
+      ...exported,
+      data: { ...legacyData, recovery: sections },
+      meta: {
+        ...exported.meta,
+        recovery: {
+          ...recovery,
+          profile: 'base-json-question-responses-1',
+          capabilities,
+          coverage: withoutClaudeCoverage.meta.recovery.coverage.filter(
+            ({ model }) => !['HumanSubmission', 'PromptAuthority', 'PromptAttempt'].includes(model)
+          ),
+        },
+      },
+    }).success
+  ).toBe(true);
 });

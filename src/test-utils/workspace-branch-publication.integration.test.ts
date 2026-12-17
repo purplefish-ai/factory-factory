@@ -20,7 +20,6 @@ import {
   type ProjectWorkspaceCache,
 } from '@/client/data/workspace-cache-reconciler';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
-import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { makeCompleteWorkspaceSnapshotEntry } from '@/test-utils/workspace-snapshot';
 
@@ -36,11 +35,6 @@ afterEach(() => {
 function fixture() {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
   });
   const baseline = makeCompleteWorkspaceSnapshotEntry({ branchName: 'old' });

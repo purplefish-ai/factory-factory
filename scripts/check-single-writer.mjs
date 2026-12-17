@@ -136,15 +136,7 @@ const workspaceMutationRules = {
     requireStaticPayload: false,
     fields: ['status', 'archiveAttemptId', 'archiveIncomplete', 'initErrorMessage'],
   },
-  startProvisioningRetryIfAllowed: {
-    type: 'static',
-    fields: ['status', 'initRetryCount', 'initStartedAt', 'initErrorMessage', 'initScriptPid'],
-  },
-  startProvisioningFromReadyIfAllowed: {
-    type: 'static',
-    fields: ['status', 'initRetryCount', 'initStartedAt', 'initErrorMessage', 'initScriptPid'],
-  },
-  resetToNewIfAllowed: {
+  retryInitIfAllowed: {
     type: 'static',
     fields: [
       'status',
@@ -512,6 +504,10 @@ function checkWorkspaceMutatorCoverage({ rootDir, violations }) {
  * that gap for the workspace side tables and other single-writer models.
  */
 const OWNED_SIDE_TABLES = {
+  promptAuthority: 'src/backend/services/session/resources/human-prompt.accessor.ts',
+  humanSubmission: 'src/backend/services/session/resources/human-prompt.accessor.ts',
+  promptAttempt: 'src/backend/services/session/resources/human-prompt.accessor.ts',
+
   agentBatchEvent: 'src/backend/services/agent-definition/resources/agent-batch.accessor.ts',
   agentEvent: 'src/backend/services/agent-definition/resources/agent-event.accessor.ts',
   agentSourceState: 'src/backend/services/agent-definition/resources/agent-source.accessor.ts',
@@ -693,7 +689,38 @@ function checkNestedOperationPayload(context, relation, method, expression) {
   });
 }
 
+// The offline snapshot owner sanitizes private copies and consumes the restore
+// marker under exclusive ownership before startup. It never writes attempts.
+function checkPromptSql(context, call) {
+  const member = staticMember(call.expression);
+  if (!member || !['exec', 'prepare', '$executeRawUnsafe'].includes(member.name)) {
+    return;
+  }
+  const [sql] = call.arguments;
+  if (!sql || !ts.isStringLiteralLike(sql)) {
+    return;
+  }
+  const writes =
+    /\b(?:UPDATE|(?:INSERT|REPLACE)\s+INTO|DELETE\s+FROM)\s+["`[]?(PromptAuthority|HumanSubmission|PromptAttempt)\b/gi;
+  for (const [operation, name] of sql.text.matchAll(writes)) {
+    const table = Object.keys(OWNED_SIDE_TABLES).find(
+      (key) => key.toLowerCase() === name.toLowerCase()
+    );
+    const owner = OWNED_SIDE_TABLES[table];
+    const snapshot =
+      context.relPath === 'src/backend/lib/prompt-snapshot.ts' &&
+      table !== 'promptAttempt' &&
+      /^UPDATE/i.test(operation);
+    if (!snapshot && owner !== context.relPath) {
+      context.violations.push(
+        `${context.relPath}: unauthorized SQL write to ${table}; ${table} is written only by ${owner}`
+      );
+    }
+  }
+}
+
 function checkOwnedSideTableWrite(context, call) {
+  checkPromptSql(context, call);
   const member = staticMember(call.expression);
   if (!member || !SIDE_TABLE_WRITE_METHODS.has(member.name)) {
     return;

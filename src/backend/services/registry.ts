@@ -21,6 +21,9 @@ export const prismaModelNames = [
   'AgentSessionLaunchOrigin',
   'SessionLifecycleEvent',
   'SessionQuestionResponse',
+  'HumanSubmission',
+  'PromptAttempt',
+  'PromptAuthority',
   'TerminalSession',
   'ClosedSession',
   'UserSettings',
@@ -90,10 +93,6 @@ export const infrastructureServiceRegistry = {
   'rate-limit-backoff': {
     fileName: 'rate-limit-backoff.ts',
     description: 'Shared API rate-limit retry policy',
-  },
-  'rate-limiter.service': {
-    fileName: 'rate-limiter.service.ts',
-    description: 'Process-wide API request rate limiting',
   },
   'server-instance.service': {
     fileName: 'server-instance.service.ts',
@@ -201,6 +200,9 @@ export const serviceRegistry = {
       'ClosedSession',
       'SessionLifecycleEvent',
       'SessionQuestionResponse',
+      'HumanSubmission',
+      'PromptAttempt',
+      'PromptAuthority',
       'WorkspacePRDedicatedSession',
     ],
   },

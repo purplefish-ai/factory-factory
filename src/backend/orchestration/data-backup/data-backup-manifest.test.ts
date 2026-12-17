@@ -9,8 +9,8 @@ it('declares question response and Claude profile recovery in the current manife
   const manifest = createBaseRecoveryManifest();
   expect(manifest).toEqual({
     ...fixed.meta.recovery,
-    profile: 'base-json-question-responses-1',
-    capabilities: { ...fixed.meta.recovery.capabilities, questionResponses: 1 },
+    profile: 'base-json-prompts-1',
+    capabilities: { ...fixed.meta.recovery.capabilities, questionResponses: 1, prompts: 1 },
     coverage: [
       {
         model: 'AgentSlackThreadBinding',
@@ -55,6 +55,21 @@ it('declares question response and Claude profile recovery in the current manife
         limitation:
           'local answer summaries retain session, provider session and tool identities; restored for newly imported sessions; raw tool content and secret answer values excluded.',
       },
+      {
+        model: 'PromptAuthority',
+        status: 'PARTIAL',
+        limitation: 'permission is rotated on restore.',
+      },
+      {
+        model: 'HumanSubmission',
+        status: 'PARTIAL',
+        limitation: 'restored work requires explicit review.',
+      },
+      {
+        model: 'PromptAttempt',
+        status: 'PARTIAL',
+        limitation: 'evidence without live runtime ownership.',
+      },
     ],
   });
   expect(manifest.coverage.map((entry) => entry.model).sort()).toEqual(
@@ -84,8 +99,20 @@ it('fails closed when the live registry gains or loses a model', () => {
   expect(() => assertRecoveryModelCoverage(prismaModelNames.slice(1))).toThrow();
 });
 
-it('accepts the earlier question-response profile and rejects partial reaction model coverage', () => {
+function previousManifest() {
   const manifest = createBaseRecoveryManifest();
+  const { prompts: _prompts, ...capabilities } = manifest.capabilities;
+  return {
+    ...manifest,
+    profile: 'base-json-question-responses-1',
+    capabilities,
+    coverage: manifest.coverage.filter(
+      ({ model }) => !['HumanSubmission', 'PromptAuthority', 'PromptAttempt'].includes(model)
+    ),
+  };
+}
+it('accepts the earlier question-response profile and rejects partial reaction model coverage', () => {
+  const manifest = previousManifest();
   const reactionModels = new Set([
     'AgentSlackThreadBinding',
     'AgentSlackDelivery',
@@ -106,7 +133,7 @@ it('accepts the earlier question-response profile and rejects partial reaction m
 });
 
 it('accepts question-response backups with Slack reaction models and no follow-up inbox', () => {
-  const manifest = createBaseRecoveryManifest();
+  const manifest = previousManifest();
   expect(
     recoveryMetadataSchema.safeParse({
       ...manifest,
@@ -116,7 +143,7 @@ it('accepts question-response backups with Slack reaction models and no follow-u
 });
 
 it('accepts prior backups without batch history and rejects incomplete batch classifications', () => {
-  const manifest = createBaseRecoveryManifest();
+  const manifest = previousManifest();
   const coverage = manifest.coverage.filter(({ model }) => model !== 'AgentBatch');
   expect(recoveryMetadataSchema.safeParse({ ...manifest, coverage }).success).toBe(false);
   expect(

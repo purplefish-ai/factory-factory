@@ -237,8 +237,8 @@ function completionDismissalUpdate(row: WorkspacePR, observation: PRObservation)
 
 class WorkspacePRAccessor {
   /** User follow-ups retire only terminal facts already observed at admission. */
-  async dismissCompletedPRs(workspaceId: string, acceptedAt: Date) {
-    const result = await prisma.workspacePR.updateMany({
+  async dismissCompletedPRs(workspaceId: string, acceptedAt: Date, tx: Prisma.TransactionClient) {
+    const result = await tx.workspacePR.updateMany({
       where: {
         workspaceId,
         detachedAt: null,
@@ -599,14 +599,6 @@ class WorkspacePRAccessor {
   }
   clearDiscoverySchedule(tx: Prisma.TransactionClient, workspaceId: string) {
     return workspacePrDiscoveryAccessor.clearDiscoverySchedule(tx, workspaceId);
-  }
-  async attachDiscoveredPRIfClaimMatches(
-    workspaceId: string,
-    url: string,
-    claim: PRDiscoveryClaim,
-    _at: Date
-  ) {
-    return (await this.attachDiscoveredPRsIfClaimMatches(workspaceId, claim, [url])).length > 0;
   }
   async findPRState(workspaceId: string, prId?: string) {
     const rows = await prisma.workspacePR.findMany({

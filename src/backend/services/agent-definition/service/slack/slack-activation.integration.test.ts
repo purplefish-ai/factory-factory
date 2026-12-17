@@ -1,14 +1,10 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { validatedIntent } from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { Prisma } from '@prisma-gen/client';
 import type { SlackSocketHandlers } from './slack-event-source';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let runtime: typeof import('../../index');
 let configService: typeof import('@/backend/services/config.service').configService;
 let listSlackTargets: typeof import('../../resources/agent-source-queries').listSlackTargets;
@@ -24,7 +20,6 @@ const TEN_MINUTES = 10 * 60 * 1000;
 const signal = () => new AbortController().signal;
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   runtime = await vi.importActual<typeof import('../../index')>('../../index');
   ({ configService } = await vi.importActual<typeof import('@/backend/services/config.service')>(
     '@/backend/services/config.service'
@@ -33,9 +28,6 @@ beforeAll(async () => {
     typeof import('../../resources/agent-source-queries')
   >('../../resources/agent-source-queries'));
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 beforeEach(async () => {
   await db.prisma.agentDefinition.deleteMany();
   await db.prisma.agentEvent.deleteMany();

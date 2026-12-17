@@ -1,11 +1,6 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
-import type { PrismaClient } from '@prisma-gen/client';
 import { workspacePrDeliveryAccessor } from './workspace-pr-delivery.accessor';
 import { workspacePrDiscoveryAccessor } from './workspace-pr-discovery.accessor';
 import { workspacePrEventAccessor } from './workspace-pr-event.accessor';
@@ -14,13 +9,13 @@ import { workspacePrAccessor } from './workspace-pr.accessor';
 import { workspaceRatchetAccessor } from './workspace-ratchet.accessor';
 import { workspaceAccessor } from './workspace.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
+
 async function readEvent(id: string) {
   const row = await db.prisma.workspacePREvent.findUnique({ where: { id } });
   if (!row) {
@@ -31,15 +26,6 @@ async function readEvent(id: string) {
     await db.prisma.workspacePRDelivery.findMany()
   )[0];
 }
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
 beforeEach(async () => {
   await db.prisma.workspace.deleteMany();
   await db.prisma.project.deleteMany();

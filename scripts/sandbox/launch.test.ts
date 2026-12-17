@@ -1,11 +1,23 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MAX_PORT_ATTEMPTS, run } from './launch.mjs';
-import { collectGroupProcesses, findProcess, realSystem } from './process-group.mjs';
-import { readSandboxRecord } from './record.mjs';
+import { collectGroupProcesses, findProcess, ownIdentity, realSystem } from './process-group.mjs';
+import { createSandboxDirectory, readSandboxRecord, writeSandboxRecord } from './record.mjs';
 import { launch, launcherEnv, spawnSleeper, temporaryDirectories } from './test-support';
+import { reserveWorkspacePort } from './workspace-port.mjs';
 
 const temporary = temporaryDirectories();
 afterAll(() => temporary.cleanup());
@@ -106,6 +118,124 @@ describe('launcher setup and shutdown', () => {
     expect(h.spawned).toHaveLength(1);
     expect(h.logs.join('\n')).toContain('the server could not be started: spawn node ENOENT');
     expect(h.sandboxDirs()).toEqual([]);
+  }, 60_000);
+
+  it.each(['symlink', 'hard link'])(
+    'rejects a %s as a workspace preview lock without reserving its target',
+    (kind) => {
+      const h = harness();
+      const target = join(h.tempDir, 'unrelated.db');
+      const lock = join(h.tempDir, '.context', 'sandbox-port.lock');
+      mkdirSync(join(h.tempDir, '.context'));
+      const db = new DatabaseSync(target);
+      try {
+        db.exec('CREATE TABLE unrelated (id INTEGER)');
+        const link = kind === 'symlink' ? symlinkSync : linkSync;
+        link(target, lock);
+        expect(() => reserveWorkspacePort(h.tempDir, h.root, realSystem).release()).toThrow(
+          /invalid workspace preview lock/i
+        );
+        db.exec('INSERT INTO unrelated VALUES (1)');
+        expect(existsSync(lock)).toBe(true);
+      } finally {
+        db.close();
+      }
+    }
+  );
+
+  it('excludes concurrent workspace launches before publication and preserves a replacement', () => {
+    const h = harness();
+    const reserve = () => reserveWorkspacePort(h.tempDir, h.root, realSystem);
+    const first = reserve();
+    const preview = join(h.tempDir, '.context', 'sandbox-port');
+    const replacement = join(h.tempDir, 'replacement');
+    try {
+      expect(reserve).toThrow(/workspace preview/i);
+      first.publish(join(h.tempDir, 'port'));
+      rmSync(preview);
+      symlinkSync(replacement, preview);
+    } finally {
+      first.release();
+    }
+    expect(readlinkSync(preview)).toBe(replacement);
+  });
+
+  it.each(['cleaned', 'stale', 'live', 'orphan', 'foreign'])(
+    'checks the %s workspace preview before starting another server',
+    async (kind) => {
+      const h = harness();
+      mkdirSync(h.root);
+      mkdirSync(join(h.tempDir, '.context'));
+      const launcher = ownIdentity();
+      const baseDir = createSandboxDirectory(
+        h.root,
+        kind === 'live' ? launcher : { ...launcher, startedAt: 'earlier' },
+        'echo'
+      );
+      const file = join(baseDir, 'sandbox.json');
+      if (kind === 'orphan') {
+        writeSandboxRecord(file, {
+          ...readSandboxRecord(file),
+          pgid: launcher.pid,
+          pgidStartedAt: launcher.startedAt,
+        });
+      }
+      const target =
+        kind === 'foreign'
+          ? join(h.tempDir, '.factory-factory-port')
+          : join(baseDir, '.factory-factory-port');
+      writeFileSync(target, '4444');
+      const preview = join(h.tempDir, '.context', 'sandbox-port');
+      symlinkSync(target, preview);
+      if (kind === 'cleaned') {
+        rmSync(baseDir, { recursive: true });
+      }
+      let reachedStartup = false;
+      const code = await run(
+        { scenario: 'echo', keep: false, workspace: true },
+        {
+          ...h.deps,
+          cwd: h.tempDir,
+          findPort: () => {
+            reachedStartup = true;
+            h.handlers.get('SIGTERM')?.();
+            return h.deps.findPort();
+          },
+        }
+      );
+      if (kind === 'cleaned' || kind === 'stale') {
+        expect(reachedStartup).toBe(true);
+        expect(code).toBe(143);
+        expect(lstatSync(preview, { throwIfNoEntry: false })).toBeUndefined();
+      } else {
+        expect(reachedStartup).toBe(false);
+        expect(code).toBe(1);
+        expect(readlinkSync(preview)).toBe(target);
+      }
+    },
+    60_000
+  );
+
+  it('keeps the workspace server in the sandbox and passes its CORS opt-in', async () => {
+    const h = harness();
+    const options: object[] = [];
+    await run(
+      { scenario: 'echo', keep: false, workspace: true },
+      {
+        ...h.deps,
+        cwd: h.tempDir,
+        startupTimeoutMs: 500,
+        parentEnv: { ...h.deps.parentEnv, DISABLE_CORS_CHECKS: 'true' },
+        spawnImpl: (command: string, args: string[], spawnOptions: object) => {
+          options.push(spawnOptions);
+          return failingSpawn(h.spawned)(command, args);
+        },
+      }
+    );
+    expect(options[0]).toMatchObject({
+      cwd: expect.stringContaining(h.root),
+      env: { DISABLE_CORS_CHECKS: 'true' },
+    });
   }, 60_000);
 
   it('runs the restartable server in restart mode, and ff serve --dev otherwise', async () => {

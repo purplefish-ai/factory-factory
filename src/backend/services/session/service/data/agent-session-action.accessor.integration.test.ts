@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createDefaultApplicationDependencies } from '@/backend/app-context';
 import { buildWorkspaceSessionSummaries } from '@/backend/lib/session-summaries';
 import { workspaceActionTarget, actionPRReferences } from '@/backend/prompts/workspace-metadata';
@@ -6,23 +6,21 @@ import { PR_SNAPSHOT_UPDATED } from '@/backend/services/github';
 import { agentSessionAccessor } from '@/backend/services/session/resources/agent-session.accessor';
 import { buildTranscriptFromHistory } from '@/backend/services/session/service/store/session-transcript';
 import { workspacePrSnapshotService } from '@/backend/services/workspace';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
-import type { PrismaClient } from '@prisma-gen/client';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
+const dismiss = (workspaceId: string, at: Date) =>
+  db.prisma.$transaction((tx) =>
+    workspacePrSnapshotService.dismissCompletedPRs(workspaceId, at, tx)
+  );
 const first = { turnId: 'first', sourceHash: 'a'.repeat(64), sourceMessageId: 'final-message' };
 const next = { turnId: 'next', sourceHash: 'b'.repeat(64), sourceMessageId: 'final-message' };
 const action = {
@@ -32,8 +30,6 @@ const action = {
   timestamp: '2026-12-14T10:01:00.000Z',
 };
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: { id: 'p', name: 'P', slug: 'p', repoPath: '/tmp/p', worktreeBasePath: '/tmp/worktrees' },
   });
@@ -57,9 +53,6 @@ beforeEach(async () => {
       prs: { create: { id: 'pr', url: redObservation.url, number: 1, state: 'OPEN' } },
     },
   });
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 it('checks both source and turn without changing session order or retaining excerpts', async () => {
@@ -159,9 +152,7 @@ it.each(['MERGED', 'CLOSED'] as const)(
       lifecycle.eventCollector.stop();
       vi.restoreAllMocks();
     }
-    expect(
-      await workspacePrSnapshotService.dismissCompletedPRs('w', new Date(action.timestamp))
-    ).toBe(true);
+    expect(await dismiss('w', new Date(action.timestamp))).toBe(true);
     expect(await acceptAction('one', first, action)).toBe(false);
     await reserveAction('two', next);
     expect(await acceptAction('two', next, action)).toBe(true);
@@ -420,7 +411,7 @@ it.each(['reference', 'main delivery', 'merge question'] as const)(
       expect(result.applied).toBe(true);
       expect(await agentSessionAccessor.acceptAction('one', source, action)).toBe(false);
       expect((await agentSessionAccessor.findById('two'))?.inferredAction).toEqual(action);
-      await workspacePrSnapshotService.dismissCompletedPRs('w', new Date(action.timestamp));
+      await dismiss('w', new Date(action.timestamp));
       expect(await agentSessionAccessor.acceptAction('one', source, action)).toBe(false);
     } finally {
       sessionDomainService.clearSession('one', { permanentlyDeleted: true });

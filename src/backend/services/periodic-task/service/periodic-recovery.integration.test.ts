@@ -1,31 +1,21 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { dataBackupService } from '@/backend/orchestration/data-backup/data-backup.service';
 import { jobRunner } from '@/backend/services/job-runner.service';
 import { periodicTaskService } from '@/backend/services/periodic-task';
 import { periodicTaskAccessor } from '@/backend/services/periodic-task/resources/periodic-task.accessor';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { exportDataSchema } from '@/shared/schemas/export-data.schema';
 import fixed from '@/shared/testing/recovery-periodic-config-v8.fixture.json';
 import history from '@/shared/testing/recovery-periodic-history-v8.fixture.json';
 import { Prisma } from '@prisma-gen/client';
-import type { PrismaClient } from '@prisma-gen/client';
 
-const state = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return state.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  state.prisma = db.prisma;
-}, 30_000);
+const db = useIntegrationDatabase();
 beforeEach(async () => {
   await db.prisma.periodicTaskExecution.deleteMany();
   await db.prisma.workspace.deleteMany();
@@ -36,7 +26,6 @@ afterEach(async () => {
   await periodicTaskService.stop();
   vi.useRealTimers();
 });
-afterAll(async () => destroyIntegrationDatabase(db));
 
 it('cannot reserve a past-due configuration imported disabled through the public backup service', async () => {
   await dataBackupService.importData(exportDataSchema.parse(fixed));
@@ -213,7 +202,7 @@ it('roundtrips a canonical reserved execution as inert history with exact source
   if (file.meta.schemaVersion !== 8 || !('recovery' in file.data)) {
     throw new Error('Expected current backup');
   }
-  expect(file.meta.recovery.profile).toBe('base-json-question-responses-1');
+  expect(file.meta.recovery.profile).toBe('base-json-prompts-1');
   expect(file.data.recovery.periodicHistory?.executions).toEqual([
     { ...original, startedAt: original.startedAt.toISOString(), completedAt: null },
   ]);

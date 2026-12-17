@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { userEvent, within } from 'storybook/test';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { SessionNameEditor } from './session-name-editor';
 
 const mocks = vi.hoisted(() => ({
@@ -30,22 +30,18 @@ vi.mock('@/client/data/trpc', () => ({
     },
   },
 }));
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   mocks.save.mockReset().mockResolvedValue({});
   mocks.invalidate.mockReset().mockResolvedValue(undefined);
   mocks.warn.mockClear();
   mocks.pending = false;
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
+  await root.cleanup();
 });
 async function renderEditor() {
   const onDone = vi.fn();

@@ -2,9 +2,9 @@
 
 import mermaid from 'mermaid';
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { parseThemeColor } from '@/client/lib/color-contrast';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import MermaidDiagram from './mermaid-diagram';
 
 vi.mock('mermaid', () => ({
@@ -27,10 +27,9 @@ function deferredRender() {
 
 let themeStyle: HTMLStyleElement;
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let root: TestRoot;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.mocked(mermaid.render).mockReset();
   vi.mocked(mermaid.initialize).mockClear();
   themeStyle = document.createElement('style');
@@ -59,19 +58,17 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
     context as unknown as CanvasRenderingContext2D
   );
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 
 afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
-  themeStyle.remove();
-  document.documentElement.removeAttribute('style');
-  document.documentElement.removeAttribute('data-color-scheme');
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
+  await root.cleanup(() => {
+    themeStyle.remove();
+    document.documentElement.removeAttribute('style');
+    document.documentElement.removeAttribute('data-color-scheme');
+    vi.restoreAllMocks();
+  });
 });
 
 it('recovers when an invalid chart becomes valid', async () => {

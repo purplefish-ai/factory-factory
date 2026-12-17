@@ -8,13 +8,6 @@ function createStore() {
   const writes: Array<{ workspaceId: string; doneSince: string | null }> = [];
   store.configure({
     persistDoneSince: (workspaceId, doneSince) => writes.push({ workspaceId, doneSince }),
-    deriveFlowState: () => ({
-      phase: 'NO_PR',
-      ciObservation: 'CHECKS_UNKNOWN',
-      hasActivePr: false,
-      isWorking: false,
-      shouldAnimateRatchetButton: false,
-    }),
     deriveSidebarStatus: ({ isWorking }) => ({
       activityState: isWorking ? 'WORKING' : 'IDLE',
       ciState: 'NONE',

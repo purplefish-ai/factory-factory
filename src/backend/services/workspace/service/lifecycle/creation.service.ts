@@ -1,77 +1,24 @@
 import { ApplicationError } from '@/backend/lib/application-error';
+import type { InteractiveWorkspaceSource } from '@/backend/lib/workspace-creation-source';
 import type { createLogger } from '@/backend/services/logger.service';
 import { userSettingsService } from '@/backend/services/settings';
 import { projectAccessor } from '@/backend/services/workspace/resources/project.accessor';
+import type { CreateWorkspaceInput } from '@/backend/services/workspace/resources/workspace-inputs';
 import {
   type WorkspaceWithRatchet,
   workspaceAccessor,
 } from '@/backend/services/workspace/resources/workspace.accessor';
 import { gitOpsService } from '@/backend/services/workspace/service/worktree/git-ops.service';
 import { worktreeLifecycleService } from '@/backend/services/workspace/service/worktree/worktree-lifecycle.service';
-import type { MessageAttachment } from '@/shared/acp-protocol';
-import type { Prisma, SessionProvider } from '@prisma-gen/client';
+import { buildIssueStartPrompt } from '@/shared/issue-start-prompt';
+import type { Prisma } from '@prisma-gen/client';
 import { eventWorkspaceSourceSchema, type EventWorkspaceSource } from './event-workspace-source';
 import { workspaceStateMachine } from './state-machine.service';
 
 type Logger = ReturnType<typeof createLogger>;
 
-/**
- * Workspace creation source discriminated union.
- * Each source type has specific validation and semantic behavior.
- */
 export type WorkspaceCreationSource =
-  | {
-      type: 'MANUAL';
-      projectId: string;
-      name: string;
-      nameIsGenerated?: boolean;
-      description?: string;
-      branchName?: string;
-      ratchetEnabled?: boolean;
-      initialPrompt?: string;
-      initialAttachments?: MessageAttachment[];
-      startupModePreset?: 'non_interactive' | 'plan';
-      provider?: SessionProvider;
-      model?: string;
-      accessMode?: string;
-      codexAccountId?: string;
-      claudeAccountId?: string;
-      reasoningEffort?: string | null;
-      planModeEnabled?: boolean;
-    }
-  | {
-      type: 'RESUME_BRANCH';
-      projectId: string;
-      branchName: string;
-      name?: string;
-      description?: string;
-      ratchetEnabled?: boolean;
-    }
-  | {
-      type: 'GITHUB_ISSUE';
-      projectId: string;
-      issueNumber: number;
-      issueUrl: string;
-      name?: string;
-      description?: string;
-      ratchetEnabled?: boolean;
-      initialPrompt?: string;
-      startupModePreset?: 'non_interactive' | 'plan';
-      provider?: SessionProvider;
-    }
-  | {
-      type: 'LINEAR_ISSUE';
-      projectId: string;
-      issueId: string;
-      issueIdentifier: string;
-      issueUrl: string;
-      name?: string;
-      description?: string;
-      ratchetEnabled?: boolean;
-      initialPrompt?: string;
-      startupModePreset?: 'non_interactive' | 'plan';
-      provider?: SessionProvider;
-    }
+  | InteractiveWorkspaceSource
   | {
       type: 'CHILD_WORKSPACE';
       parentWorkspaceId: string;
@@ -99,35 +46,18 @@ export interface WorkspaceCreationDependencies {
 }
 
 type PreparedWorkspaceCreation = {
-  preparedInput: {
-    projectId: string;
-    name: string;
-    description?: string;
-    branchName?: string;
-    githubIssueNumber?: number;
-    githubIssueUrl?: string;
-    linearIssueId?: string;
-    linearIssueIdentifier?: string;
-    linearIssueUrl?: string;
-    creationSource:
-      | 'MANUAL'
-      | 'RESUME_BRANCH'
-      | 'GITHUB_ISSUE'
-      | 'LINEAR_ISSUE'
-      | 'PERIODIC_TASK'
-      | 'CHILD_WORKSPACE';
-    creationMetadata?: Prisma.InputJsonValue;
-    defaultSessionProvider?: Prisma.WorkspaceCreateInput['defaultSessionProvider'];
-    parentWorkspaceId?: string;
-    periodicTaskId?: string;
-  };
+  preparedInput: CreateWorkspaceInput & { creationSource: WorkspaceCreationSource['type'] };
   initMode?: {
     useExistingBranch: boolean;
   };
 };
 
-function hasInitialPrompt(source: { initialPrompt?: string }): source is { initialPrompt: string } {
-  return typeof source.initialPrompt === 'string';
+function launchMetadata(source: Exclude<InteractiveWorkspaceSource, { type: 'RESUME_BRANCH' }>) {
+  return {
+    // An explicit empty prompt suppresses the default issue prompt.
+    ...(typeof source.initialPrompt === 'string' ? { initialPrompt: source.initialPrompt } : {}),
+    ...(source.startupModePreset ? { startupModePreset: source.startupModePreset } : {}),
+  };
 }
 
 /**
@@ -181,9 +111,28 @@ export class WorkspaceCreationService {
     const { preparedInput, initMode } = await this.prepareCreation(source);
 
     // Apply workspace creation defaults from user settings where needed.
-    const ratchetEnabled = await this.resolveWorkspaceCreationDefaults(
-      'ratchetEnabled' in source ? source.ratchetEnabled : undefined
-    );
+    const settings = await userSettingsService.get();
+    const ratchetEnabled =
+      ('ratchetEnabled' in source ? source.ratchetEnabled : undefined) ?? settings.ratchetEnabled;
+    if (source.type !== 'RESUME_BRANCH') {
+      // Freeze issue launch instructions before a retry can observe changed settings or links.
+      const initialPrompt =
+        source.initialPrompt ??
+        ('issueUrl' in source && source.issueUrl
+          ? buildIssueStartPrompt({ url: source.issueUrl, prompt: settings.ticketDispatchPrompt })
+          : undefined);
+      if (
+        initialPrompt?.trim() ||
+        source.type === 'CHILD_WORKSPACE' ||
+        (source.type === 'MANUAL' && source.initialAttachments?.length)
+      ) {
+        preparedInput.creationMetadata = {
+          ...(preparedInput.creationMetadata as Prisma.InputJsonObject),
+          ...(initialPrompt !== undefined ? { initialPrompt } : {}),
+          initialInstruction: { state: 'pending' },
+        };
+      }
+    }
 
     // Create workspace record
     const workspace = await workspaceAccessor
@@ -243,19 +192,15 @@ export class WorkspaceCreationService {
   private prepareManualCreation(
     source: Extract<WorkspaceCreationSource, { type: 'MANUAL' }>
   ): PreparedWorkspaceCreation {
-    const metadata: Record<string, unknown> = {};
-    if (source.nameIsGenerated && source.initialPrompt?.trim()) {
-      metadata.autoGeneratedName = source.name;
-    }
-    if (hasInitialPrompt(source)) {
-      metadata.initialPrompt = source.initialPrompt;
-    }
-    if (source.initialAttachments && source.initialAttachments.length > 0) {
-      metadata.initialAttachments = source.initialAttachments;
-    }
-    if (source.startupModePreset) {
-      metadata.startupModePreset = source.startupModePreset;
-    }
+    const metadata = {
+      ...launchMetadata(source),
+      ...(source.nameIsGenerated && source.initialPrompt?.trim()
+        ? { autoGeneratedName: source.name }
+        : {}),
+      ...(source.initialAttachments?.length
+        ? { initialAttachments: source.initialAttachments }
+        : {}),
+    };
 
     return {
       preparedInput: {
@@ -265,9 +210,7 @@ export class WorkspaceCreationService {
         branchName: source.branchName,
         defaultSessionProvider: source.provider,
         creationSource: 'MANUAL',
-        ...(Object.keys(metadata).length > 0
-          ? { creationMetadata: metadata as Prisma.InputJsonValue }
-          : {}),
+        ...(Object.keys(metadata).length > 0 ? { creationMetadata: metadata } : {}),
       },
     };
   }
@@ -308,17 +251,6 @@ export class WorkspaceCreationService {
   private prepareGitHubIssueCreation(
     source: Extract<WorkspaceCreationSource, { type: 'GITHUB_ISSUE' }>
   ): PreparedWorkspaceCreation {
-    const metadata: Record<string, unknown> = {
-      issueNumber: source.issueNumber,
-      issueUrl: source.issueUrl,
-    };
-    if (source.startupModePreset) {
-      metadata.startupModePreset = source.startupModePreset;
-    }
-    if (hasInitialPrompt(source)) {
-      metadata.initialPrompt = source.initialPrompt;
-    }
-
     return {
       preparedInput: {
         projectId: source.projectId,
@@ -328,7 +260,11 @@ export class WorkspaceCreationService {
         githubIssueUrl: source.issueUrl,
         defaultSessionProvider: source.provider,
         creationSource: 'GITHUB_ISSUE',
-        creationMetadata: metadata as Prisma.InputJsonValue,
+        creationMetadata: {
+          ...launchMetadata(source),
+          issueNumber: source.issueNumber,
+          issueUrl: source.issueUrl,
+        },
       },
     };
   }
@@ -336,18 +272,6 @@ export class WorkspaceCreationService {
   private prepareLinearIssueCreation(
     source: Extract<WorkspaceCreationSource, { type: 'LINEAR_ISSUE' }>
   ): PreparedWorkspaceCreation {
-    const metadata: Record<string, unknown> = {
-      issueId: source.issueId,
-      issueIdentifier: source.issueIdentifier,
-      issueUrl: source.issueUrl,
-    };
-    if (source.startupModePreset) {
-      metadata.startupModePreset = source.startupModePreset;
-    }
-    if (hasInitialPrompt(source)) {
-      metadata.initialPrompt = source.initialPrompt;
-    }
-
     return {
       preparedInput: {
         projectId: source.projectId,
@@ -358,7 +282,12 @@ export class WorkspaceCreationService {
         linearIssueUrl: source.issueUrl,
         defaultSessionProvider: source.provider,
         creationSource: 'LINEAR_ISSUE',
-        creationMetadata: metadata as Prisma.InputJsonValue,
+        creationMetadata: {
+          ...launchMetadata(source),
+          issueId: source.issueId,
+          issueIdentifier: source.issueIdentifier,
+          issueUrl: source.issueUrl,
+        },
       },
     };
   }
@@ -421,12 +350,5 @@ export class WorkspaceCreationService {
         creationMetadata: { initialPrompt: source.initialPrompt },
       },
     };
-  }
-
-  private async resolveWorkspaceCreationDefaults(
-    explicitRatchetEnabled?: boolean
-  ): Promise<boolean> {
-    const settings = await userSettingsService.get();
-    return explicitRatchetEnabled ?? settings.ratchetEnabled;
   }
 }

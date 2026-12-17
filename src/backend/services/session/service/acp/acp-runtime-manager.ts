@@ -12,8 +12,9 @@ import type {
   SubagentReadResult,
 } from '@/shared/acp-protocol/subagents';
 import { AcpClientFactory } from './acp-client-factory';
+import type { RuntimeOwnership } from './acp-owned-group';
 import type { AcpProcessHandle } from './acp-process-handle';
-import type { AcpPromptObservation } from './acp-prompt-controller';
+import type { AcpPromptObservation, ObservedAcpPrompt } from './acp-prompt-controller';
 import { AcpPromptController } from './acp-prompt-controller';
 import { AcpRuntimeConfigController } from './acp-runtime-config-controller';
 import type { AcpRuntimeContext, AcpRuntimeCreatedCallback } from './acp-runtime-contracts';
@@ -21,6 +22,7 @@ import { AcpSubagentBrowseError } from './acp-runtime-errors';
 import type { AcpRuntimeEventHandlers, AcpRuntimePurpose } from './acp-runtime-events';
 import type { AcpClientCreationOperation } from './acp-runtime-quiescence';
 import { AcpRuntimeSupervisor } from './acp-runtime-supervisor';
+import type { AcpSteeringOptions } from './acp-steering';
 import { AcpSteeringNotSentError, AcpSteeringTimeoutError, steerAcpPrompt } from './acp-steering';
 import { AcpSubagentBrowser } from './acp-subagent-browser';
 import { stopAcpTarget } from './acp-targeted-stop';
@@ -33,23 +35,64 @@ import type { AcpClientOptions } from './types';
 export type { AcpRuntimeCreatedCallback } from './acp-runtime-contracts';
 export { AcpBrowseSessionUnavailableError, PromptTimeoutError } from './acp-runtime-errors';
 
-export type ObservedAcpPrompt = {
-  lifecycleGeneration: number;
-  createObservation(source: ProviderSource, assertCurrent: () => void): AcpPromptObservation;
-};
-
+export type { ObservedAcpPrompt } from './acp-prompt-controller';
 type AcpWorkAdmission = {
   run<T>(operation: () => Promise<T>): Promise<T>;
   assertOpen(): void;
 };
 
-type AcpPromptGuard = {
+export type AcpPromptGuard = {
+  observePrompt?: (prompt: ContentBlock[], generation: number) => ObservedAcpPrompt;
   check(): Promise<void>;
   assertCurrent?(): void;
   onBeforePromptSend?(): void;
 };
 
 export class AcpRuntimeManager {
+  private dataOwner?: RuntimeOwnership;
+
+  configureDataOwner(owner: RuntimeOwnership) {
+    this.dataOwner = owner;
+    this.clientFactory.configureDataOwner(owner);
+  }
+
+  async ensureExclusiveRuntime(sessionId: string): Promise<'available' | 'busy' | 'unverified'> {
+    if (!this.dataOwner) {
+      return 'unverified';
+    }
+    if (
+      this.supervisor.hasClientCreationOperation(sessionId) ||
+      this.supervisor.isStopInProgress(sessionId) ||
+      this.supervisor.getBrowseClient(sessionId)
+    ) {
+      return 'busy';
+    }
+    return this.dataOwner.ensureExclusive(sessionId);
+  }
+
+  getRuntimeIdentity(sessionId: string) {
+    const owner = this.dataOwner;
+    const handle = this.supervisor.getClient(sessionId);
+    if (!owner || !handle) {
+      return null;
+    }
+    const runtimeIncarnationId = this.supervisor.getRuntimeIncarnation(sessionId, handle);
+    return {
+      ownerId: owner.id,
+      runtimeIncarnationId,
+      assertCurrent: () => {
+        owner.assertCurrent();
+        if (
+          this.supervisor.getClient(sessionId) !== handle ||
+          this.supervisor.isStopInProgress(sessionId) ||
+          this.supervisor.getRuntimeIncarnation(sessionId, handle) !== runtimeIncarnationId
+        ) {
+          throw new Error('The agent runtime is no longer current.');
+        }
+      },
+    };
+  }
+
   /** Reads only an installed live runtime; never starts one to obtain identity. */
   getRuntimeSource(sessionId: string): ProviderSource | null {
     const handle = this.supervisor.getClient(sessionId);
@@ -298,7 +341,16 @@ export class AcpRuntimeManager {
       throw new Error(`ACP session is not ready for prompts: ${sessionId}`);
     }
     const providerSessionId = handle.acpSessionId;
+    const identity = this.getRuntimeIdentity(sessionId);
+    const revision = handle.promptRevision;
+    let observation: AcpPromptObservation | undefined;
+    const checkAuthority =
+      identity && this.dataOwner
+        ? await this.dataOwner.preparePrompt(sessionId, identity.runtimeIncarnationId, false)
+        : undefined;
     const assertCurrent = () => {
+      identity?.assertCurrent();
+      checkAuthority?.(observation?.attemptId);
       if (
         this.supervisor.getClient(sessionId) !== handle ||
         this.supervisor.isStopInProgress(sessionId) ||
@@ -319,7 +371,7 @@ export class AcpRuntimeManager {
     if (observed) {
       handle.eventLifecycleGeneration = observed.lifecycleGeneration;
     }
-    const observation = observed?.createObservation(
+    observation = observed?.createObservation(
       {
         version: 1,
         provider: handle.provider,
@@ -337,8 +389,12 @@ export class AcpRuntimeManager {
       observation,
       () => {
         assertCurrent();
+        if (handle.promptRevision !== revision) {
+          throw new Error('The active turn changed before dispatch');
+        }
         guard?.assertCurrent?.();
         guard?.onBeforePromptSend?.();
+        identity?.assertCurrent();
       }
     );
   }
@@ -347,11 +403,7 @@ export class AcpRuntimeManager {
   async steerSession(
     sessionId: string,
     prompt: ContentBlock[],
-    options?: {
-      preserveRuntimeOnTimeout?: boolean;
-      onLateInjected?: () => Promise<void>;
-      onLateNotInjected?: () => Promise<void>;
-    }
+    options?: AcpSteeringOptions
   ): Promise<{ outcome: 'injected' | 'promptRequired' }> {
     this.admission.assertOpen();
     const handle = this.supervisor.getInstalledHandle(sessionId);
@@ -366,12 +418,67 @@ export class AcpRuntimeManager {
     ) {
       throw new AcpSteeringNotSentError(`ACP session is not ready for steering: ${sessionId}`);
     }
+    return this.admission.run(() => this.steerAdmittedTurn(sessionId, handle, prompt, options));
+  }
+
+  /** Update readiness must wait for timeout cleanup even after the prompt slot clears. */
+  private async steerAdmittedTurn(
+    sessionId: string,
+    handle: AcpProcessHandle,
+    prompt: ContentBlock[],
+    options?: AcpSteeringOptions
+  ) {
     try {
-      return await steerAcpPrompt(handle, prompt, options);
+      const revision = handle.promptRevision;
+      const identity = this.getRuntimeIdentity(sessionId);
+      const providerSessionId = handle.acpSessionId;
+      let observation: AcpPromptObservation | undefined;
+      const notSent = (cause: unknown) =>
+        new AcpSteeringNotSentError('Steering authorization changed before dispatch', { cause });
+      const checkAuthority =
+        identity && this.dataOwner
+          ? await this.dataOwner
+              .preparePrompt(sessionId, identity.runtimeIncarnationId, true)
+              .catch((error) => {
+                throw notSent(error);
+              })
+          : undefined;
+      const assertCurrent = () => {
+        try {
+          identity?.assertCurrent();
+          checkAuthority?.(observation?.attemptId);
+        } catch (error) {
+          throw notSent(error);
+        }
+        if (
+          !handle.isPromptInFlight ||
+          handle.promptRevision !== revision ||
+          handle.acpSessionId !== providerSessionId ||
+          this.supervisor.getClient(sessionId) !== handle ||
+          this.supervisor.isStopInProgress(sessionId) ||
+          !handle.isRunning() ||
+          handle.configurationReady !== undefined
+        ) {
+          throw new AcpSteeringNotSentError('The active turn changed during steering');
+        }
+      };
+      const observed = options?.observePrompt?.(prompt, options.lifecycleGeneration ?? 0);
+      observation = observed?.createObservation(
+        {
+          version: 1,
+          provider: handle.provider,
+          providerSessionId,
+          runtimeIncarnationId: this.supervisor.getRuntimeIncarnation(sessionId, handle),
+          lifecycleGeneration: observed.lifecycleGeneration,
+        },
+        assertCurrent
+      );
+      return await steerAcpPrompt(handle, prompt, options, observation, assertCurrent);
     } catch (error) {
       if (error instanceof AcpSteeringTimeoutError && options?.preserveRuntimeOnTimeout) {
-        error.message =
-          'Mail signal steering acknowledgment timed out. The active turn continues and the signal remains queued.';
+        error.message = options.observePrompt
+          ? 'Steering acknowledgment timed out. The turn continues. Review delivery before retrying.'
+          : 'Mail signal steering acknowledgment timed out. The active turn continues and the signal remains queued.';
       }
       if (
         error instanceof AcpSteeringTimeoutError &&

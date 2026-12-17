@@ -1,13 +1,11 @@
 import { createLogger } from '@/backend/services/logger.service';
 import type { AgentSessionRecord } from '@/backend/services/session/resources/agent-session.accessor';
 import type { AcpProcessHandle, AcpRuntimeManager } from '@/backend/services/session/service/acp';
-import type { SessionLaunchOptionsService } from '@/backend/services/session/service/config/launch-options/session-launch-options.service';
 import type { SessionRepository } from '@/backend/services/session/service/data/session.repository';
 import type { CodexModelCatalogService } from '@/backend/services/session/service/providers/codex-model-catalog.service';
 import type { SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
 import { type ChatBarCapabilities, EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { NATIVE_DEFAULT_CODEX_ACCOUNT_ID } from '@/shared/codex-accounts';
-import type { SessionLaunchOptions } from '@/shared/session-launch';
 import { parseAcpConfigSnapshot } from './acp-config-snapshot';
 import {
   buildCapabilitiesFromConfigOptions,
@@ -74,23 +72,8 @@ export class SessionConfigReader {
   constructor(
     private readonly runtimeManager: AcpRuntimeManager,
     private readonly repository: SessionRepository,
-    private readonly codexModelCatalogService: Pick<CodexModelCatalogService, 'getModels'>,
-    private readonly launchOptionsService: Pick<SessionLaunchOptionsService, 'getOptions'>
+    private readonly codexModelCatalogService: Pick<CodexModelCatalogService, 'getModels'>
   ) {}
-
-  getLaunchOptions(input: {
-    provider: SessionProvider;
-    model?: string;
-    codexAccountId?: string;
-    claudeAccountId?: string;
-  }): Promise<SessionLaunchOptions> {
-    return this.launchOptionsService.getOptions(input);
-  }
-
-  getSessionConfigOptions(sessionId: string): SessionConfigOption[] {
-    const acpHandle = this.runtimeManager.getClient(sessionId);
-    return acpHandle ? [...acpHandle.configOptions] : [];
-  }
 
   async getSessionConfigOptionsWithFallback(sessionId: string): Promise<SessionConfigOption[]> {
     let resolved = await this.getSessionConfigProjection(sessionId);

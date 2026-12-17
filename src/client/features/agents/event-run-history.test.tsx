@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { trpc } from '@/client/data/trpc';
 import { createStoryTrpcClient } from '@/client/testing/storybook-trpc';
 import { waitForCheck } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { eventRunFixture, eventRunPageFixture } from './event-history.story-fixtures';
 import { EventRunHistory } from './event-run-history';
 import { slackPermalink } from './event-run-slack-deliveries';
@@ -22,7 +22,7 @@ const historyInput = z.strictObject({
 });
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let queryClient: QueryClient;
 let requests: z.infer<typeof historyInput>[];
 let pages: Record<string, { items: EventRun[]; nextCursor: string | null }>;
@@ -80,10 +80,8 @@ function button(text: string) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   requests = [];
   failure = null;
@@ -91,12 +89,7 @@ beforeEach(() => {
   pages = { first: { items: eventRunPageFixture(), nextCursor: null } };
 });
 
-afterEach(() => {
-  act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanupSync(() => queryClient.clear()));
 
 describe('EventRunHistory', () => {
   it('validates Slack links when the browser URL constructor has no static parse method', () => {

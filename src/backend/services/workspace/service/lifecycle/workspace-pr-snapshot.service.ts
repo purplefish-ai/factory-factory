@@ -5,12 +5,13 @@ import {
 } from '@/backend/services/workspace/resources/workspace-pr.accessor';
 import { workspaceAccessor } from '@/backend/services/workspace/resources/workspace.accessor';
 import type { PRDiscoveryClaim, WorkspacePRIdentity } from '@/backend/services/workspace/types';
+import type { Prisma } from '@prisma-gen/client';
 
 const logger = createLogger('workspace-pr-snapshot');
 
 class WorkspacePrSnapshotService {
-  dismissCompletedPRs(workspaceId: string, acceptedAt: Date) {
-    return workspacePrAccessor.dismissCompletedPRs(workspaceId, acceptedAt);
+  dismissCompletedPRs(workspaceId: string, acceptedAt: Date, tx: Prisma.TransactionClient) {
+    return workspacePrAccessor.dismissCompletedPRs(workspaceId, acceptedAt, tx);
   }
   projectCollection(prs: Awaited<ReturnType<typeof workspacePrAccessor.list>>, enabled: boolean) {
     return projectWorkspacePRCollection(prs, enabled);
@@ -57,20 +58,6 @@ class WorkspacePrSnapshotService {
   }
   attachDiscoveredPRsIfClaimMatches(workspaceId: string, claim: PRDiscoveryClaim, urls: string[]) {
     return workspacePrAccessor.attachDiscoveredPRsIfClaimMatches(workspaceId, claim, urls);
-  }
-
-  attachDiscoveredPRIfClaimMatches(
-    workspaceId: string,
-    prUrl: string,
-    claim: PRDiscoveryClaim,
-    prUpdatedAt: Date
-  ): Promise<boolean> {
-    return workspacePrAccessor.attachDiscoveredPRIfClaimMatches(
-      workspaceId,
-      prUrl,
-      claim,
-      prUpdatedAt
-    );
   }
 }
 

@@ -34,6 +34,7 @@ import {
   destroyIntegrationDatabase,
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
+import { seedLegacyPrControl } from '@/backend/testing/legacy-pr-control';
 import type { PRDeliveryRequest } from '@/shared/pr-monitoring';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
 import { exportDataSchema } from '@/shared/schemas/export-data.schema';
@@ -598,7 +599,7 @@ it('rolls back inert rows and produces no success result after a late owner rest
 it.each(['DELIVERED', 'CANCELLED', 'SUPERSEDED'] as const)(
   'retains settled %s receipt state and timestamps without reporting a hold',
   async (state) => {
-    const ids = await workspacePRMonitoringService.addEnabledControl('READY', 1, false);
+    const ids = [await seedLegacyPrControl(db.prisma, 'READY', 1, false)];
     expect(
       await workspacePRMonitoringService.claimDelivery(
         { workspaceId: 'READY', prId: null, bindingRevision: 1 },
@@ -630,7 +631,7 @@ it.each(['DELIVERED', 'CANCELLED', 'SUPERSEDED'] as const)(
 );
 
 it('retains incomplete unbound frozen evidence without making it claimable or reporting a cancellation', async () => {
-  const ids = await workspacePRMonitoringService.addEnabledControl('READY', 1, false);
+  const ids = [await seedLegacyPrControl(db.prisma, 'READY', 1, false)];
   const backup = await dataBackupService.exportData('test');
   for (const workspace of backup.data.workspaces) {
     workspace.prEvents = workspace.prEvents.map((event) => ({
@@ -756,4 +757,31 @@ it('round trips the archive checkpoint and conservatively restores backups witho
       archiveIncomplete: row.expected,
     });
   }
+});
+
+it('exports no runtime ownership and keeps the live record intact', async () => {
+  const evidence = {
+    runtimeOwnerId: 'owner',
+    runtimeIncarnationId: 'incarnation',
+    runtimeStartedAt: 'start',
+    runtimeGroupId: 765_434,
+    runtimeBlockReason: 'held',
+  };
+  await db.prisma.agentSession.update({ where: { id: 'main' }, data: evidence });
+  const exported = await dataBackupService.exportData('test');
+  for (const name of Object.keys(evidence)) {
+    expect(exported.data.agentSessions[0]).not.toHaveProperty(name);
+  }
+  expect(await db.prisma.agentSession.findUnique({ where: { id: 'main' } })).toMatchObject(
+    evidence
+  );
+  await clearIntegrationDatabase(db.prisma);
+  await dataBackupService.importData(exported);
+  expect(await db.prisma.agentSession.findUnique({ where: { id: 'main' } })).toMatchObject({
+    runtimeOwnerId: null,
+    runtimeIncarnationId: null,
+    runtimeStartedAt: null,
+    runtimeGroupId: null,
+    runtimeBlockReason: null,
+  });
 });

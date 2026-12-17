@@ -11,17 +11,7 @@
  * Message queue is managed on the backend - frontend sends queue_message and
  * receives message_state_changed events for state transitions. On connect,
  * session_snapshot or session_replay_batch restores full state.
- *
- * Usage:
- * ```ts
- * const { connected, send } = useWebSocketTransport({ url, onMessage: handleMessage });
- * const chatState = useChatState({
- *   dbSessionId,
- *   send,
- *   connected,
- * });
- * // Pass chatState.handleMessage to transport's onMessage callback
- * ```
+ * The transport forwards frames to handleMessage and disconnects to handleDisconnected.
  */
 
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
@@ -34,6 +24,7 @@ import type {
   WebSocketMessage,
 } from '@/lib/chat-protocol';
 import { persistSettings } from './chat-persistence';
+import type { PromptHandoff } from './pending-submissions';
 import { type ChatAction, type ChatState, chatReducer, createInitialChatState } from './reducer';
 import { reduceSettingsSlice } from './reducer/slices/settings';
 import { useStreamDeltaCoalescedDispatch } from './stream-delta-coalescer';
@@ -53,8 +44,8 @@ export interface UseChatStateOptions {
   dbSessionId: string | null;
   /** Send function from WebSocket transport. */
   send: WebSocketSend;
-  /** Connection state from WebSocket transport. */
-  connected: boolean;
+  onPromptChange?: () => void;
+  handoffRef: React.RefObject<PromptHandoff | undefined>;
 }
 
 export interface UseChatStateReturn extends Omit<ChatState, 'queuedMessages'> {
@@ -85,10 +76,6 @@ export interface UseChatStateReturn extends Omit<ChatState, 'queuedMessages'> {
   handleDisconnected: () => void;
   // Dispatch function for actions
   dispatch: React.Dispatch<ChatAction>;
-  // Refs for UI
-  inputRef: React.RefObject<HTMLTextAreaElement | null>;
-  // Connection state (passed through from transport)
-  connected: boolean;
 }
 
 // =============================================================================
@@ -96,7 +83,7 @@ export interface UseChatStateReturn extends Omit<ChatState, 'queuedMessages'> {
 // =============================================================================
 
 export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
-  const { dbSessionId, send, connected } = options;
+  const { dbSessionId, send } = options;
 
   // Reducer for chat state. Every dispatch goes through the coalescer, so
   // stream deltas buffered in the current window reach the reducer before any
@@ -115,12 +102,11 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
     inputDraftGeneration,
     setInputAttachments,
     clearInput: onClearInput,
+    draftRevision,
   } = useChatPersistence(dbSessionId);
 
   const sessionContextRef = useLatestRef(sessionContext);
 
-  // Refs
-  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   // Latest committed values for stable callbacks. Handlers may write the state
   // they are about to commit, so a second call in the same event sees it.
   const dbSessionIdRef = useLatestRef(dbSessionId);
@@ -142,14 +128,6 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
       persistSettings(dbSessionIdRef.current, stateRef.current.chatSettings);
     }
   }, [dispatch, sessionContext]);
-
-  const wasConnectedRef = useRef(connected);
-  useEffect(() => {
-    if (wasConnectedRef.current && !connected) {
-      handleDisconnected();
-    }
-    wasConnectedRef.current = connected;
-  }, [connected, handleDisconnected]);
 
   // =============================================================================
   // Session Switching Hook
@@ -185,7 +163,7 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
 
   const { handleMessage: handleTransportMessage } = useChatTransport({
     dispatch: dispatchTransportAction,
-    stateRef,
+    onPromptChange: options.onPromptChange,
     toolInputAccumulatorRef,
   });
 
@@ -242,9 +220,11 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
     send,
     dispatch,
     stateRef,
-    dbSessionIdRef,
+    visitRef: sessionContextRef,
     inputAttachmentsRef,
     onClearInput,
+    draftRevision,
+    handoffRef: options.handoffRef,
   });
 
   // =============================================================================
@@ -275,7 +255,6 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
     ...state,
     acpConfigOptions,
     queuedMessages,
-    connected,
     ...actions,
     inputDraft,
     setInputDraft,
@@ -285,6 +264,5 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
     handleMessage,
     handleDisconnected,
     dispatch,
-    inputRef,
   };
 }

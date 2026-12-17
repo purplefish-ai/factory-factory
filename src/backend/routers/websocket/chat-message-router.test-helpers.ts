@@ -15,17 +15,11 @@ export function createChatRouterServices(
   return {
     factories,
     execution: {
+      submitHuman: vi.fn(),
+      cancelHuman: vi.fn(),
       domain: {
-        existingSubmission: vi.fn(),
-        rejectQueuedAdmission: vi.fn(),
-        hasQueuedMessage: vi.fn(() => true),
-        holdMessageForAdmission: vi.fn(() => vi.fn()),
-        waitForMessageAdmission: vi.fn(),
         markError: vi.fn(),
-        rejectMessage: vi.fn(),
-        enqueue: vi.fn(() => ({ position: 0 })),
         emitDelta: vi.fn(),
-        removeQueuedMessage: vi.fn(() => true),
       },
       lifecycle: {
         getSessionOptions: vi.fn(async () => null),
@@ -37,17 +31,16 @@ export function createChatRouterServices(
       },
       clearPendingRequest: vi.fn(),
     },
-    runtime: { isSessionRunning: vi.fn(() => false) },
     config: {
-      setSessionModel: vi.fn(async () => undefined),
-      setSessionReasoningEffort: vi.fn(async () => undefined),
-      getChatBarCapabilities: vi.fn(async () => EMPTY_CHAT_BAR_CAPABILITIES),
-      setSessionThinkingBudget: vi.fn(async () => undefined),
-      setSessionConfigOption: vi.fn(async () => undefined),
-      getSessionConfigOptions: vi.fn(() => []),
+      reader: { getChatBarCapabilities: vi.fn(async () => EMPTY_CHAT_BAR_CAPABILITIES) },
+      mutations: {
+        setSessionModel: vi.fn(async () => undefined),
+        setSessionReasoningEffort: vi.fn(async () => undefined),
+        setSessionThinkingBudget: vi.fn(async () => undefined),
+        setSessionConfigOption: vi.fn(async () => undefined),
+      },
     },
     permission: { respondToPermission: vi.fn(() => true) },
-    prompt: { sendSessionMessage: vi.fn(async () => undefined) },
     startup: {
       getSessionClient: vi.fn(),
       getOrCreateSessionClient: vi.fn(async () => unsafeCoerce<StartupClient>({})),

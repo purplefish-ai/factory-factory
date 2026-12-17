@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
 import { act, useRef } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { DiffLine } from '@/lib/diff/types';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { DiffLines } from './diff-lines';
 import type { ScrollState } from './scroll-state';
 
@@ -13,7 +13,7 @@ const lines: DiffLine[] = Array.from({ length: 1000 }, (_, index) => ({
   lineNumber: { new: index + 1 },
 }));
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let width = 320;
 let firstRowUnwrapped = false;
 let saved: ScrollState | null;
@@ -57,7 +57,7 @@ beforeEach(() => {
   saved = null;
   savedStates = [];
   vi.useFakeTimers();
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
     this: HTMLElement
   ) {
@@ -98,17 +98,15 @@ beforeEach(() => {
       setTimeout(() => this.dispatchEvent(new Event('scroll')), 0);
     }
   };
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  observers.clear();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
+  await root.cleanup(() => {
+    observers.clear();
+    vi.restoreAllMocks();
+  });
   vi.useRealTimers();
 });
 

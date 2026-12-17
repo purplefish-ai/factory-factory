@@ -86,7 +86,7 @@ function fixture() {
       }
     }),
   };
-  const service = new SessionConfigService({
+  const { mutations: service } = new SessionConfigService({
     repository: unsafeCoerce(repository),
     runtimeManager: unsafeCoerce(runtime),
     codexModelCatalogService: { getModels: vi.fn() },

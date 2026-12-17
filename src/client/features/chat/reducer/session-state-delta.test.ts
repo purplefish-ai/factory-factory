@@ -167,6 +167,31 @@ describe('targeted session-state deltas', () => {
     expect(state.messages.map(({ id }) => id)).toEqual(['u0', 'a1', 'q1', 'q3']);
   });
 
+  it('renders accepted messages like a snapshot without exposing queue metadata', () => {
+    const backend = {
+      transcript: [userEntry('u0', 0)],
+      queue: [queued('first')],
+      pendingInteractiveRequest: null,
+    };
+    const state = hydrated(backend);
+    const { id, ...userMessage } = queued('second');
+    userMessage.attachments = [
+      { id: 'a1', name: 'a.png', type: 'image/png', size: 3, data: 'abc' },
+    ];
+    backend.queue.push({ id, ...userMessage });
+    expectDeltaMatchesSnapshot(
+      state,
+      {
+        type: 'message_state_changed',
+        id,
+        newState: MessageState.ACCEPTED,
+        queuePosition: 1,
+        userMessage,
+      },
+      backend
+    );
+  });
+
   it('reproduces snapshot state when a dispatched message is committed', () => {
     const backend: BackendState = {
       transcript: [userEntry('u0', 0), agentEntry('a1', 1)],

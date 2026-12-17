@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { createUserMessage } from '@/lib/claude.fixture';
+import { testHandoff } from './pending-submissions.test-helpers';
 import { chatReducer, createInitialChatState } from './reducer';
 import { TranscriptRenderingFixture } from './transcript-rendering.test-harness';
 import { useChatActions, type UseChatActionsOptions } from './use-chat-actions';
@@ -20,13 +21,14 @@ function SteeringFixture({
   const stateRef = useRef(state);
   stateRef.current = state;
   const actions = useChatActions({
+    handoffRef: testHandoff('session'),
     send,
     dispatch: (action) => {
       dispatch(action);
       reduce(action);
     },
     stateRef,
-    dbSessionIdRef: useRef('session'),
+    visitRef: useRef({ dbSessionId: 'session' }),
     inputAttachmentsRef: useRef([]),
     onClearInput,
   });

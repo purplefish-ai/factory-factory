@@ -1,5 +1,4 @@
 import { expect, it, vi } from 'vitest';
-import { deriveWorkspaceFlowState } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
 import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
@@ -8,11 +7,6 @@ import { SNAPSHOT_CHANGED, WorkspaceSnapshotStore } from './workspace-snapshot-s
 it('suppresses identical PR collection reconciliations but publishes nested PR changes', () => {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
   });
   const pr: WorkspacePullRequest = {

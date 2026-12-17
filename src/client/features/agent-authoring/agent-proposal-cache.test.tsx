@@ -4,8 +4,7 @@ import { TRPCClientError } from '@trpc/client';
 import { getQueryKey } from '@trpc/react-query';
 import { observable } from '@trpc/server/observable';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import {
   invalidateDeletedAutomationQueries,
   invalidateSavedAgentQueries,
@@ -13,6 +12,7 @@ import {
 import { trpc } from '@/client/data/trpc';
 import { agentProposalSchema } from '@/shared/agent-proposal';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { AgentProposalCard } from './agent-proposal-card';
 
 const input = { workspaceId: 'author-workspace', proposalId: 'proposal' };
@@ -38,7 +38,7 @@ const proposal = agentProposalSchema.parse({
   },
 });
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let client: QueryClient;
 let requests: { path: string; input: unknown }[];
 let finish: (() => void) | undefined;
@@ -119,7 +119,6 @@ async function click(text: string) {
   );
 }
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   requests = [];
   ownerFailure = false;
   wait = undefined;
@@ -128,18 +127,17 @@ beforeEach(() => {
   afterDelete = undefined;
   deleted = false;
   staleRead = undefined;
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
+
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
   });
 });
 afterEach(async () => {
-  await act(() => root.unmount());
-  client.clear();
-  container.remove();
-  vi.unstubAllGlobals();
+  await root.cleanup(() => {
+    client.clear();
+  });
 });
 it('captures the authoring owner before updating and invalidates its saved caches after unmount', async () => {
   await render();

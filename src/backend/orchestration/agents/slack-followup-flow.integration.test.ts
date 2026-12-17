@@ -1,10 +1,6 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { SlackSocketHandlers } from '@/backend/services/agent-definition';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
 const workspace = 'local-workspace';
 const session = 'original-session';
@@ -12,15 +8,7 @@ const connection = 'slack-connection';
 const runId = 'original-run';
 const slack = { workspaceId: 'T1', appId: 'A1', channelId: 'C1', threadRootTs: '1700000000.0001' };
 const text = 'The retry limit changed yesterday.';
-let db: IntegrationDatabase;
-
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-}, 30_000);
-
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
+const db = useIntegrationDatabase();
 
 async function seedThread() {
   const project = await db.prisma.project.create({

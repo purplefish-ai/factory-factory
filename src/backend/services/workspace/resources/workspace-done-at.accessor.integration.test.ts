@@ -1,29 +1,19 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { PrismaClient } from '@prisma-gen/client';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { workspaceAccessor } from './workspace.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
+
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: { id: 'p', name: 'P', slug: 'p', repoPath: '/tmp/p', worktreeBasePath: '/tmp/w' },
   });
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 it('stores and clears the Done entry without touching updatedAt', async () => {
   const updatedAt = new Date('2026-12-01T00:00:00.000Z');

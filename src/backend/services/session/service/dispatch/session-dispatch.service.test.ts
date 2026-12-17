@@ -48,6 +48,21 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     }
   );
 
+  it('keeps a durable selection cancellable while preparing settings', async () => {
+    const { dispatcher, configureQueuedMessage } = harness();
+    const first = enqueue('first');
+    first.durable = { revision: 0, generation: 'generation', groupId: null };
+    const delay = pendingCall<QueuedMessage['settings']>();
+    configureQueuedMessage.mockImplementationOnce(delay.invoke);
+    const run = dispatcher.tryDispatchNextMessage('session');
+    await delay.started;
+    const cancellable = sessionDomainService.removeQueuedMessage('session', first.id);
+    delay.resolve(first.settings);
+    await run;
+    expect(cancellable).toBe(true);
+    expect(sessionDomainService.getTranscriptSnapshot('session')).toHaveLength(0);
+  });
+
   it('sends all waiting human messages in one turn and retains their individual transcript entries', async () => {
     const { dispatcher, sendSessionMessage, configureQueuedMessage } = harness();
     const first = enqueue('first');

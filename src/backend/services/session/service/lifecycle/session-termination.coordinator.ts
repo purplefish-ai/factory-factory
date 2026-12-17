@@ -11,6 +11,7 @@ import type { EventSessionAuthority } from '@/backend/services/session/service/e
 import type { AcpEventProcessor } from '@/backend/services/session/service/events/acp-event-processor';
 import { acpTraceLogger } from '@/backend/services/session/service/logging/acp-trace-logger.service';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { SessionRuntimeMachine } from '@/backend/services/session/service/store/session-runtime-machine';
 import {
   SessionLifecycleEventKind,
   SessionLifecycleEventReason,
@@ -63,6 +64,10 @@ const SESSION_STOP_MESSAGES: Record<SessionStopReason, string> = {
 };
 
 export type SessionTerminationCoordinatorDependencies = {
+  stopPrompts?: (
+    sessionId: string,
+    reason: 'stop' | 'delete' | 'archive'
+  ) => Promise<(quiescent?: boolean) => Promise<void>>;
   eventAuthority?: EventSessionAuthority;
   repository: Pick<
     SessionRepository,
@@ -99,6 +104,7 @@ export type SessionTerminationCoordinatorDependencies = {
 export class SessionTerminationCoordinator {
   private workspaceBridge: Pick<SessionLifecycleWorkspaceBridge, 'markSessionIdle'> | null = null;
 
+  private readonly idleSuspensions = new Map<string, { handoff?: () => Promise<void> }>();
   private readonly stopLifecycleEvents = new Map<string, Promise<StopLifecycleEventOutcome>>();
 
   constructor(private readonly dependencies: SessionTerminationCoordinatorDependencies) {}
@@ -112,8 +118,20 @@ export class SessionTerminationCoordinator {
   async stopSession(sessionId: string, options?: StopSessionOptions): Promise<void> {
     const stopReservation = this.dependencies.lifecycleGate.reserveStop(sessionId);
     if (!stopReservation) {
+      const explicit = options?.reason && options.reason !== 'SYSTEM_STOP';
+      const suspension = this.idleSuspensions.get(sessionId);
+      if (explicit && suspension && !suspension.handoff) {
+        // Register synchronously. Idle suspension preserves queued work and its
+        // caller can wake dispatch immediately after it returns.
+        return new Promise<void>((resolve, reject) => {
+          suspension.handoff = () => this.stopSession(sessionId, options).then(resolve, reject);
+        });
+      }
       if (await this.dependencies.eventAuthority?.isOwned(sessionId)) {
         throw new Error('Event stop confirmation is pending');
+      }
+      if (explicit) {
+        throw new Error('Another stop is in progress. Retry after it finishes.');
       }
       logger.debug('Session stop already in progress', { sessionId });
       return;
@@ -127,7 +145,22 @@ export class SessionTerminationCoordinator {
       this.stopLifecycleEvents.set(sessionId, eventOutcome);
     }
     const stopInvocationId = randomUUID();
+    let failure: unknown;
+    let finish: ((quiescent?: boolean) => Promise<void>) | undefined;
     try {
+      if (options?.reason && options.reason !== 'SYSTEM_STOP' && this.dependencies.stopPrompts) {
+        const reason =
+          options.reason === 'USER_STOP'
+            ? 'stop'
+            : options.reason === 'WORKSPACE_ARCHIVED'
+              ? 'archive'
+              : 'delete';
+        try {
+          finish = await this.dependencies.stopPrompts(sessionId, reason);
+        } catch (error) {
+          failure = error;
+        }
+      }
       if (options?.reason === 'USER_STOP') {
         try {
           await sessionBackgroundDeliveryService.userStop(sessionId);
@@ -135,7 +168,16 @@ export class SessionTerminationCoordinator {
           logger.warn('Failed to pause PR delivery before user stop', { sessionId, error });
         }
       }
-      await this.stopSessionWithBarrier(sessionId, stopInvocationId, completeEvent, options);
+      try {
+        await this.stopSessionWithBarrier(sessionId, stopInvocationId, completeEvent, options);
+      } catch (error) {
+        await finish?.(false);
+        throw error;
+      }
+      if (failure) {
+        throw failure;
+      }
+      await finish?.();
     } finally {
       completeEvent({ persisted: false });
       this.stopLifecycleEvents.delete(sessionId);
@@ -168,17 +210,17 @@ export class SessionTerminationCoordinator {
     if (!reservation) {
       return false;
     }
+    const suspension: { handoff?: () => Promise<void> } = {};
+    this.idleSuspensions.set(sessionId, suspension);
     try {
       const workspaceId =
         this.dependencies.acpEventProcessor.getWorkspaceId(sessionId) ??
         (await this.loadSessionForStop(sessionId))?.workspaceId;
       this.dependencies.scope.beginTeardown(sessionId, 'stop');
-      this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-        ...this.dependencies.getRuntimeSnapshot(sessionId),
-        phase: 'stopping',
-        activity: 'IDLE',
-        updatedAt: new Date().toISOString(),
-      });
+      this.dependencies.sessionDomainService.setRuntimeSnapshot(
+        sessionId,
+        SessionRuntimeMachine.stopRequested(this.dependencies.getRuntimeSnapshot(sessionId))
+      );
       this.dependencies.scope.quiesce(sessionId);
       try {
         await this.dependencies.runtimeManager.stopAndQuiesce(sessionId);
@@ -190,12 +232,10 @@ export class SessionTerminationCoordinator {
       } finally {
         this.finalizeOrphanedToolCalls(sessionId, 'idle_suspend');
         await this.updateStoppedSessionState(sessionId);
-        this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-          phase: 'idle',
-          processState: 'stopped',
-          activity: 'IDLE',
-          updatedAt: new Date().toISOString(),
-        });
+        this.dependencies.sessionDomainService.setRuntimeSnapshot(
+          sessionId,
+          SessionRuntimeMachine.idle('stopped')
+        );
         this.markWorkspaceSessionIdleOnStop(workspaceId, sessionId);
         this.dependencies.scope.settle(sessionId, 'stop');
       }
@@ -203,7 +243,9 @@ export class SessionTerminationCoordinator {
       return true;
     } finally {
       this.dependencies.scope.completeStop(sessionId);
+      this.idleSuspensions.delete(sessionId);
       reservation.release();
+      await suspension.handoff?.();
     }
   }
 
@@ -220,6 +262,10 @@ export class SessionTerminationCoordinator {
           session,
           options?.reason ?? 'SYSTEM_STOP'
         );
+        if (!stopOptions && options?.reason === 'WORKSPACE_ARCHIVED') {
+          const finish = await this.dependencies.stopPrompts?.(session.id, 'archive');
+          await finish?.();
+        }
         if (!stopOptions) {
           continue;
         }
@@ -319,13 +365,10 @@ export class SessionTerminationCoordinator {
       completeEvent({ persisted: false });
     }
 
-    const current = this.dependencies.getRuntimeSnapshot(sessionId);
-    this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-      ...current,
-      phase: 'stopping',
-      activity: 'IDLE',
-      updatedAt: new Date().toISOString(),
-    });
+    this.dependencies.sessionDomainService.setRuntimeSnapshot(
+      sessionId,
+      SessionRuntimeMachine.stopRequested(this.dependencies.getRuntimeSnapshot(sessionId))
+    );
 
     this.dependencies.scope.quiesce(sessionId);
 
@@ -343,12 +386,10 @@ export class SessionTerminationCoordinator {
     } finally {
       this.finalizeOrphanedToolCalls(sessionId, 'session_stop');
       await this.updateStoppedSessionState(sessionId);
-      this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-        phase: 'idle',
-        processState: 'stopped',
-        activity: 'IDLE',
-        updatedAt: new Date().toISOString(),
-      });
+      this.dependencies.sessionDomainService.setRuntimeSnapshot(
+        sessionId,
+        SessionRuntimeMachine.idle('stopped')
+      );
       this.markWorkspaceSessionIdleOnStop(workspaceId, sessionId);
       this.dependencies.scope.settle(sessionId, 'stop');
 
@@ -374,6 +415,14 @@ export class SessionTerminationCoordinator {
       } finally {
         acpTraceLogger.closeSession(sessionId);
       }
+    }
+    // Archive retains its durable hold even if the runtime is still alive.
+    // Unarchiving cannot resume prompts until runtime ownership is verified.
+    if (
+      stopClientFailed &&
+      (options?.reason === 'USER_STOP' || options?.reason === 'SESSION_CLOSED')
+    ) {
+      throw new Error('Session runtime termination is unconfirmed');
     }
   }
 

@@ -44,6 +44,12 @@ export const ChatSettingsSchema = z.object({
 // Chat Message Schema (Discriminated Union)
 // ============================================================================
 
+export const PROMPT_CAPABILITY = 'durable-human-prompts-v1';
+const humanMessageId = z
+  .string()
+  .min(1)
+  .refine((id) => !id.startsWith('pr-event-') && !id.startsWith('initial-'), 'Reserved message id');
+
 export const ChatMessageSchema = z.discriminatedUnion('type', [
   // Start a session
   z.object({
@@ -66,10 +72,10 @@ export const ChatMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('queue_message'),
     source: z.never().optional(),
-    id: z
-      .string()
-      .min(1)
-      .refine((id) => !id.startsWith('pr-event-'), 'Reserved message id'),
+    id: humanMessageId,
+    replaces: humanMessageId.optional(),
+    generation: z.string().min(1).optional(),
+    capability: z.literal(PROMPT_CAPABILITY).optional(),
     text: z.string().optional(),
     attachments: z.array(AttachmentSchema).optional(),
     settings: ChatSettingsSchema.optional(),
@@ -96,6 +102,7 @@ export const ChatMessageSchema = z.discriminatedUnion('type', [
   // Load session data
   z.object({
     type: z.literal('load_session'),
+    capability: z.literal(PROMPT_CAPABILITY).optional(),
     loadRequestId: z.string().min(1).max(128).optional(),
     /** Metadata deltas the client holds; matching ones come back as acknowledgements. */
     cachedMetadata: CachedMetadataOfferSchema.optional(),
@@ -147,7 +154,6 @@ export type ChatMessageInput = z.infer<typeof ChatMessageSchema>;
 
 // Narrow types for specific message types
 export type StartMessageInput = Extract<ChatMessageInput, { type: 'start' }>;
-export type UserInputMessage = Extract<ChatMessageInput, { type: 'user_input' }>;
 export type QueueMessageInput = Extract<ChatMessageInput, { type: 'queue_message' }>;
 export type RemoveQueuedMessageInput = Extract<ChatMessageInput, { type: 'remove_queued_message' }>;
 export type StopMessage = Extract<ChatMessageInput, { type: 'stop' }>;

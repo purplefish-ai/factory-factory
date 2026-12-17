@@ -1,31 +1,25 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { StoryTrpcProvider } from '@/client/testing/storybook-trpc';
 import { waitForCheck } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { EventAgentHistory } from './event-agent-history';
 import { eventAgentFixture } from './event-agent.test-support';
 import { eventEvaluationFixture, eventRunFixture } from './event-history.story-fixtures';
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let requests: { path: string; input: unknown }[];
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   requests = [];
 });
 
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanupSync());
 
 it('shows the saved automation runs and, on request, its events', async () => {
   act(() =>

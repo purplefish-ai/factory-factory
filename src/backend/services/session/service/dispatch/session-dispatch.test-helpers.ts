@@ -3,8 +3,8 @@ import {
   sessionConfigService,
   sessionService,
 } from '@/backend/services/session/service/composition/session-core-services';
+import type { SessionConfigMutations } from '@/backend/services/session/service/config/session-config-mutations';
 import { SessionQueuedSettings } from '@/backend/services/session/service/config/session-queued-settings';
-import type { SessionConfigService } from '@/backend/services/session/service/config/session.config.service';
 import { sessionBackgroundDeliveryService } from '@/backend/services/session/service/delivery/session-background-delivery.service';
 import type { QueuedMessage } from '@/shared/acp-protocol';
 import { SessionDispatchService } from './session-dispatch.service';
@@ -12,8 +12,9 @@ import { SessionDispatchService } from './session-dispatch.service';
 /** Supplies the same infrastructure ports as production; individual suites retain their mocks. */
 export function createTestSessionDispatcher(): SessionDispatchService {
   return new SessionDispatchService({
+    hasHumanHold: async () => false,
     runtimeManager: acpRuntimeManager,
-    configService: sessionConfigService,
+    configService: sessionConfigService.mutations,
     promptService: sessionService,
     backgroundDelivery: sessionBackgroundDeliveryService,
   });
@@ -21,7 +22,7 @@ export function createTestSessionDispatcher(): SessionDispatchService {
 
 export function configureTestQueuedMessage(
   service: Pick<
-    SessionConfigService,
+    SessionConfigMutations,
     'setSessionCollaborationMode' | 'setSessionModel' | 'setSessionReasoningEffort'
   >,
   sessionId: string,

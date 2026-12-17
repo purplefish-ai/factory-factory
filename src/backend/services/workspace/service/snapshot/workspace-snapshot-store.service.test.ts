@@ -4,15 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serviceNames } from '@/backend/services/registry';
 
 // Mock logger (standard pattern)
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    info: vi.fn(),
-    debug: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
+import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { WorkspaceSnapshotEntrySchema } from '@/shared/workspace-snapshot';
 import {
   SNAPSHOT_CHANGED,
@@ -99,17 +93,7 @@ describe('WorkspaceSnapshotStore', () => {
   beforeEach(() => {
     store = new WorkspaceSnapshotStore();
     store.configure({
-      deriveFlowState: (_input) => ({
-        phase: 'NO_PR' as const,
-        ciObservation: 'CHECKS_UNKNOWN' as const,
-        hasActivePr: false,
-        isWorking: false,
-        shouldAnimateRatchetButton: false,
-      }),
-      deriveSidebarStatus: (_input) => ({
-        activityState: 'IDLE' as const,
-        ciState: 'NONE' as const,
-      }),
+      deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
   });
 
@@ -403,17 +387,7 @@ describe('WorkspaceSnapshotStore', () => {
     it('cancels tombstone expiry when a valid newer update recreates the workspace', () => {
       const isolatedStore = new WorkspaceSnapshotStore();
       isolatedStore.configure({
-        deriveFlowState: (_input) => ({
-          phase: 'NO_PR' as const,
-          ciObservation: 'CHECKS_UNKNOWN' as const,
-          hasActivePr: false,
-          isWorking: false,
-          shouldAnimateRatchetButton: false,
-        }),
-        deriveSidebarStatus: (_input) => ({
-          activityState: 'IDLE' as const,
-          ciState: 'NONE' as const,
-        }),
+        deriveSidebarStatus: deriveWorkspaceSidebarStatus,
       });
       isolatedStore.remove('ws-1', 200);
       expect(vi.getTimerCount()).toBe(1);
@@ -669,119 +643,36 @@ describe('WorkspaceSnapshotStore', () => {
   // STORE-05 + STORE-06: Derived state recomputation
   // -------------------------------------------------------------------------
   describe('STORE-05 + STORE-06: Derived state recomputation', () => {
-    // Use smarter mock derivation functions that respond to input values
-    beforeEach(() => {
-      store.configure({
-        deriveFlowState: (input) => ({
-          phase: input.prUrl
-            ? input.prCiStatus === 'PENDING'
-              ? ('CI_WAIT' as const)
-              : ('READY' as const)
-            : ('NO_PR' as const),
-          ciObservation:
-            input.prCiStatus === 'SUCCESS'
-              ? ('CHECKS_PASSED' as const)
-              : ('CHECKS_UNKNOWN' as const),
-          hasActivePr: input.prUrl !== null,
-          isWorking: input.prUrl !== null && input.prCiStatus === 'PENDING',
-          shouldAnimateRatchetButton: input.ratchetEnabled && input.prCiStatus === 'PENDING',
-        }),
-        deriveSidebarStatus: (input) => ({
-          activityState: input.isWorking ? ('WORKING' as const) : ('IDLE' as const),
-          ciState: input.prUrl ? ('RUNNING' as const) : ('NONE' as const),
-        }),
+    it('keeps session activity independent of the column as CI starts and finishes', () => {
+      store.upsert('ws-1', makeUpdate(), 'seed', 100);
+      expect(store.getByWorkspaceId('ws-1')).toMatchObject({
+        flowPhase: 'NO_PR',
+        kanbanColumn: 'DONE',
+        sidebarStatus: { activityState: 'IDLE', ciState: 'NONE' },
       });
-    });
-
-    it('derived state is computed on first upsert', () => {
-      store.upsert('ws-1', makeUpdate({ prUrl: null }), 'test', 100);
-
-      const entry = store.getByWorkspaceId('ws-1');
-      expect(entry!.flowPhase).toBe('NO_PR');
-      expect(entry!.kanbanColumn).toBe('DONE');
-      expect(entry!.sidebarStatus.ciState).toBe('NONE');
-    });
-
-    it('derived state recomputes when raw fields change', () => {
-      store.upsert('ws-1', makeUpdate({ prUrl: null }), 'test', 100);
-      expect(store.getByWorkspaceId('ws-1')!.flowPhase).toBe('NO_PR');
 
       store.upsert(
         'ws-1',
-        { prUrl: 'https://github.com/org/repo/pull/1', prCiStatus: 'PENDING' },
-        'test',
+        { prUrl: 'https://github.com/org/repo/pull/1', prState: 'OPEN', prCiStatus: 'PENDING' },
+        'pr',
         200
       );
+      expect(store.getByWorkspaceId('ws-1')).toMatchObject({
+        flowPhase: 'CI_WAIT',
+        isWorking: false,
+        kanbanColumn: 'WORKING',
+        sidebarStatus: { activityState: 'IDLE', ciState: 'RUNNING' },
+        fieldTimestamps: { session: 100, pr: 200 },
+      });
 
-      const entry = store.getByWorkspaceId('ws-1');
-      expect(entry!.flowPhase).toBe('CI_WAIT');
-      expect(entry!.sidebarStatus.ciState).toBe('RUNNING');
-    });
-
-    it('keeps PR flow automation-owned without treating it as live agent work', () => {
-      store.upsert(
-        'ws-1',
-        makeUpdate({
-          prUrl: 'https://github.com/org/repo/pull/1',
-          prCiStatus: 'PENDING',
-        }),
-        'test',
-        100
-      );
-
-      const entry = store.getByWorkspaceId('ws-1');
-      expect(entry!.flowPhase).toBe('CI_WAIT');
-      expect(entry!.isWorking).toBe(false);
-      expect(entry!.sidebarStatus.activityState).toBe('IDLE');
-      expect(entry!.kanbanColumn).toBe('WORKING');
-    });
-
-    it('does not latch flow-derived isWorking across PR-only updates', () => {
-      store.upsert(
-        'ws-1',
-        makeUpdate({
-          isWorking: false,
-          prUrl: 'https://github.com/org/repo/pull/1',
-          prCiStatus: 'PENDING',
-        }),
-        'test',
-        100
-      );
-
-      // PR flow can be active without making the workspace look like an agent is working.
-      expect(store.getByWorkspaceId('ws-1')!.isWorking).toBe(false);
-
-      store.upsert('ws-1', { prCiStatus: 'SUCCESS' }, 'test', 200);
-
-      // Session signal remains false, so visible isWorking should stay clear.
-      const entry = store.getByWorkspaceId('ws-1');
-      expect(entry!.isWorking).toBe(false);
-      expect(entry!.sidebarStatus.activityState).toBe('IDLE');
-      expect(entry!.kanbanColumn).toBe('WAITING');
-    });
-
-    it('ratchetButtonAnimated reflects flow state', () => {
-      store.upsert(
-        'ws-1',
-        makeUpdate({
-          ratchetEnabled: true,
-          prUrl: 'https://github.com/org/repo/pull/1',
-          prCiStatus: 'PENDING',
-        }),
-        'test',
-        100
-      );
-
-      const entry = store.getByWorkspaceId('ws-1');
-      expect(entry!.ratchetButtonAnimated).toBe(true);
-    });
-
-    it('derived state uses session activity for visible working state', () => {
-      // isWorking=true from session, prUrl=null so flow isWorking=false
-      store.upsert('ws-1', makeUpdate({ isWorking: true, prUrl: null }), 'test', 100);
-
-      const entry = store.getByWorkspaceId('ws-1');
-      expect(entry!.sidebarStatus.activityState).toBe('WORKING');
+      store.upsert('ws-1', { prCiStatus: 'SUCCESS' }, 'pr', 300);
+      expect(store.getByWorkspaceId('ws-1')).toMatchObject({
+        flowPhase: 'READY',
+        isWorking: false,
+        kanbanColumn: 'WAITING',
+        sidebarStatus: { activityState: 'IDLE', ciState: 'PASSING' },
+        fieldTimestamps: { session: 100, pr: 300 },
+      });
     });
 
     it('authoritative isWorking=false is not overridden by stale session summaries', () => {
@@ -808,6 +699,7 @@ describe('WorkspaceSnapshotStore', () => {
         100
       );
 
+      expect(store.getByWorkspaceId('ws-1')?.sidebarStatus.activityState).toBe('WORKING');
       // Simulate workspace_idle arriving before refreshed session summaries.
       store.upsert('ws-1', { isWorking: false }, 'test', 200);
 
@@ -817,27 +709,20 @@ describe('WorkspaceSnapshotStore', () => {
       expect(entry!.kanbanColumn).toBe('DONE');
     });
 
-    it('emits when only the time-sensitive derived candidate changes', () => {
-      let flowPhase: 'NO_PR' | 'CI_WAIT' = 'NO_PR';
+    it('emits when only the derived sidebar changes', () => {
+      let ciState: 'NONE' | 'RUNNING' = 'NONE';
       store.configure({
-        deriveFlowState: () => ({
-          phase: flowPhase,
-          ciObservation: 'CHECKS_UNKNOWN',
-          hasActivePr: flowPhase !== 'NO_PR',
-          isWorking: false,
-          shouldAnimateRatchetButton: false,
-        }),
-        deriveSidebarStatus: () => ({ activityState: 'IDLE', ciState: 'NONE' }),
+        deriveSidebarStatus: () => ({ activityState: 'IDLE', ciState }),
       });
       store.upsert('ws-1', makeUpdate(), 'seed', 100);
       const handler = vi.fn();
       store.on(SNAPSHOT_CHANGED, handler);
-      flowPhase = 'CI_WAIT';
+      ciState = 'RUNNING';
 
       const result = store.upsert('ws-1', makeUpdate(), 'reconciliation', 200);
 
-      expect(result).toEqual({ accepted: true, changed: true, emitted: true });
-      expect(store.getByWorkspaceId('ws-1')!.flowPhase).toBe('CI_WAIT');
+      expect(result).toEqual({ accepted: true, prAccepted: true, changed: true, emitted: true });
+      expect(store.getByWorkspaceId('ws-1')!.sidebarStatus.ciState).toBe('RUNNING');
       expect(store.getByWorkspaceId('ws-1')!.version).toBe(2);
       expect(handler).toHaveBeenCalledTimes(1);
     });
@@ -885,27 +770,16 @@ describe('WorkspaceSnapshotStore', () => {
     });
 
     it('snapshot_changed event has fully consistent entry', () => {
-      // Use smart derivation functions for this test
-      store.configure({
-        deriveFlowState: (input) => ({
-          phase: input.prUrl ? ('CI_WAIT' as const) : ('NO_PR' as const),
-          ciObservation: 'CHECKS_UNKNOWN' as const,
-          hasActivePr: input.prUrl !== null,
-          isWorking: false,
-          shouldAnimateRatchetButton: false,
-        }),
-        deriveSidebarStatus: (_input) => ({
-          activityState: 'IDLE' as const,
-          ciState: 'NONE' as const,
-        }),
-      });
-
       const handler = vi.fn();
       store.on(SNAPSHOT_CHANGED, handler);
 
       store.upsert(
         'ws-1',
-        makeUpdate({ prUrl: 'https://github.com/org/repo/pull/1' }),
+        makeUpdate({
+          prUrl: 'https://github.com/org/repo/pull/1',
+          prState: 'OPEN',
+          ratchetEnabled: true,
+        }),
         'test',
         100
       );
@@ -913,6 +787,7 @@ describe('WorkspaceSnapshotStore', () => {
       const event: SnapshotChangedEvent = handler.mock.calls[0]![0];
       // Derived state should already be computed in the event entry
       expect(event.entry.flowPhase).toBe('CI_WAIT');
+      expect(event.entry.ratchetButtonAnimated).toBe(true);
     });
 
     it('emits only for upserts that change snapshot values', () => {

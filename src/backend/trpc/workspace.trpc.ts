@@ -6,18 +6,16 @@ import {
   buildWorkspaceSessionSummaries,
   hasWorkingSessionSummary,
 } from '@/backend/lib/session-summaries';
+import { workspaceCreationSourceSchema } from '@/backend/lib/workspace-creation-source';
 import { assembleWorkspaceDerivedState } from '@/backend/lib/workspace-derived-state';
 import {
   computePendingRequestType,
   toWorkspaceDerivedStateInput,
-  deriveWorkspaceFlowStateFromWorkspace,
 } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { prDeliveryModeSchema } from '@/shared/pr-monitoring';
-import { sessionLaunchSettingsSchema } from '@/shared/session-launch';
-import { AttachmentSchema } from '@/shared/websocket';
 import { ARCHIVE_MANY_MAX_IDS } from '@/shared/workspace-archive';
-import { SessionProvider, WorkspaceProviderSelection } from '@prisma-gen/client';
+import { WorkspaceProviderSelection } from '@prisma-gen/client';
 import { toTRPCError } from './application-error-mapper';
 import { type Context, mergeRouters, publicProcedure, router, trustedLocalProcedure } from './trpc';
 import { workspaceChatImagesRouter } from './workspace/chat-images.trpc';
@@ -62,62 +60,6 @@ function getApplicationErrorKind(error: unknown) {
   return null;
 }
 
-// Zod schema for workspace creation source discriminated union
-const workspaceCreationSourceSchema = z.discriminatedUnion('type', [
-  z
-    .object({
-      type: z.literal('MANUAL'),
-      projectId: z.string(),
-      name: z.string().min(1),
-      nameIsGenerated: z.boolean().optional(),
-      description: z.string().optional(),
-      branchName: z.string().optional(),
-      ratchetEnabled: z.boolean().optional(),
-      initialPrompt: z.string().optional(),
-      initialAttachments: z.array(AttachmentSchema).optional(),
-      startupModePreset: z.enum(['non_interactive', 'plan']).optional(),
-      provider: z.nativeEnum(SessionProvider).optional(),
-      model: z.string().trim().min(1).optional(),
-      codexAccountId: z.string().trim().min(1).optional(),
-      claudeAccountId: z.string().trim().min(1).optional(),
-      ...sessionLaunchSettingsSchema.shape,
-    })
-    .strict(),
-  z.object({
-    type: z.literal('RESUME_BRANCH'),
-    projectId: z.string(),
-    branchName: z.string().min(1),
-    name: z.string().optional(),
-    description: z.string().optional(),
-    ratchetEnabled: z.boolean().optional(),
-  }),
-  z.object({
-    type: z.literal('GITHUB_ISSUE'),
-    projectId: z.string(),
-    issueNumber: z.number(),
-    issueUrl: z.string(),
-    name: z.string().optional(),
-    description: z.string().optional(),
-    ratchetEnabled: z.boolean().optional(),
-    initialPrompt: z.string().optional(),
-    startupModePreset: z.enum(['non_interactive', 'plan']).optional(),
-    provider: z.nativeEnum(SessionProvider).optional(),
-  }),
-  z.object({
-    type: z.literal('LINEAR_ISSUE'),
-    projectId: z.string(),
-    issueId: z.string(),
-    issueIdentifier: z.string(),
-    issueUrl: z.string(),
-    name: z.string().optional(),
-    description: z.string().optional(),
-    ratchetEnabled: z.boolean().optional(),
-    initialPrompt: z.string().optional(),
-    startupModePreset: z.enum(['non_interactive', 'plan']).optional(),
-    provider: z.nativeEnum(SessionProvider).optional(),
-  }),
-]);
-
 // =============================================================================
 // Router
 // =============================================================================
@@ -145,7 +87,6 @@ export const workspaceCoreRouter = router({
     if (!workspace) {
       throw new TRPCError({ code: 'NOT_FOUND', message: `Workspace not found: ${input.id}` });
     }
-    const flowState = deriveWorkspaceFlowStateFromWorkspace(workspace);
     const pendingRequests = sessionDomainService.getAllPendingRequests();
     const sessionSummaries = buildWorkspaceSessionSummaries(
       workspace.agentSessions ?? [],
@@ -166,7 +107,6 @@ export const workspaceCoreRouter = router({
           sessionSummaries,
           sessionIsWorking: hasWorkingSessionSummary(sessionSummaries),
           pendingRequestType,
-          flowState,
         }
       ),
       {

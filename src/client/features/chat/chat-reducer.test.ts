@@ -28,7 +28,6 @@ import {
   chatReducer,
   createActionFromWebSocketMessage,
   createInitialChatState,
-  createUserMessageAction,
 } from './reducer';
 import { getRendererTrimSlack } from './reducer/renderer-indexes';
 
@@ -214,13 +213,10 @@ describe('createInitialChatState', () => {
 
     expect(state.messages).toEqual([]);
     expect(state.sessionStatus).toEqual({ phase: 'loading' });
-    expect(state.gitBranch).toBeNull();
     expect(state.pendingRequest).toEqual({ type: 'none' });
     expect(state.chatSettings).toEqual(DEFAULT_CHAT_SETTINGS);
     expect(state.queuedMessages).toBeInstanceOf(Map);
     expect(state.queuedMessages.size).toBe(0);
-    expect(state.toolUseIdToIndex).toBeInstanceOf(Map);
-    expect(state.toolUseIdToIndex.size).toBe(0);
   });
 
   it('should allow overrides for initial state', () => {
@@ -233,12 +229,10 @@ describe('createInitialChatState', () => {
 
     const state = createInitialChatState({
       sessionStatus: { phase: 'running' },
-      gitBranch: 'feature/test',
       chatSettings: customSettings,
     });
 
     expect(state.sessionStatus).toEqual({ phase: 'running' });
-    expect(state.gitBranch).toBe('feature/test');
     expect(state.chatSettings).toEqual(customSettings);
     // Other values should still be defaults
     expect(state.messages).toEqual([]);
@@ -321,6 +315,29 @@ describe('chatReducer', () => {
   // -------------------------------------------------------------------------
 
   describe('runtime actions', () => {
+    it('preserves the queue across runtime updates, including a stopped process', () => {
+      const queuedMessages = toQueuedMessagesMap([
+        {
+          id: 'q-1',
+          text: 'queued',
+          timestamp: '2026-02-08T00:00:00Z',
+          settings: DEFAULT_CHAT_SETTINGS,
+        },
+      ]);
+      let state = createInitialChatState({ queuedMessages });
+      for (const runtime of [
+        { phase: 'running', processState: 'alive', activity: 'WORKING' },
+        { phase: 'starting', processState: 'alive', activity: 'IDLE' },
+        { phase: 'idle', processState: 'stopped', activity: 'IDLE' },
+      ] as const) {
+        state = chatReducer(state, {
+          type: 'SESSION_RUNTIME_UPDATED',
+          payload: { sessionRuntime: { ...runtime, updatedAt: '2026-02-08T00:00:01Z' } },
+        });
+        expect(state.queuedMessages.has('q-1')).toBe(true);
+      }
+    });
+
     it('sets sessionStatus to running for SESSION_RUNTIME_UPDATED running payload', () => {
       const action: ChatAction = {
         type: 'SESSION_RUNTIME_UPDATED',
@@ -449,7 +466,6 @@ describe('chatReducer', () => {
       const state: ChatState = {
         ...initialState,
         isCompacting: true,
-        toolProgress: new Map([['tool-1', { toolName: 'Edit', elapsedSeconds: 5 }]]),
       };
 
       const action: ChatAction = {
@@ -467,7 +483,6 @@ describe('chatReducer', () => {
       const newState = chatReducer(state, action);
 
       expect(newState.isCompacting).toBe(false);
-      expect(newState.toolProgress.size).toBe(0);
     });
   });
 
@@ -738,7 +753,7 @@ describe('chatReducer', () => {
       expect(withResult.messages[4]!.message).toMatchObject({ type: 'result' });
     });
 
-    it('should store tool_use messages and track index for O(1) updates', () => {
+    it('stores tool_use messages', () => {
       const toolUseId = 'tool-use-123';
       const toolUseMsg = createTestToolUseMessage(toolUseId);
       const action: ChatAction = {
@@ -748,7 +763,7 @@ describe('chatReducer', () => {
       const newState = chatReducer(initialState, action);
 
       expect(newState.messages).toHaveLength(1);
-      expect(newState.toolUseIdToIndex.get(toolUseId)).toBe(0);
+      expect(newState.messages[0]?.message).toEqual(toolUseMsg);
     });
 
     it('should store thinking messages', () => {
@@ -1074,99 +1089,57 @@ describe('chatReducer', () => {
       expect(next.agentMessageOrderToIndex.get(7)).toBe(0);
     });
 
-    it('keeps assistant text visible when an error arrives at the next backend order', () => {
-      const replayEvents: SessionDeltaEvent[] = Array.from({ length: 8 }, (_, order) => ({
-        type: 'agent_message',
-        messageId: `session-1-${order}`,
-        order,
-        data: {
-          type: 'assistant',
-          message: {
-            role: 'assistant',
-            content: [{ type: 'text', text: `Replayed response ${order}` }],
-          },
-        },
-      }));
-      let state = chatReducer(initialState, {
-        type: 'SESSION_REPLAY_BATCH',
-        payload: { replayEvents },
-      });
+    it.each([
+      { replayedCount: 8, expectedLength: 10 },
+      // The error fills the window. The next delta trims it back to the limit.
+      { replayedCount: WINDOW_CAPACITY - 1, expectedLength: DEFAULT_RENDERER_TRANSCRIPT_LIMIT },
+    ])(
+      'retains the error and next assistant delta after $replayedCount replay events',
+      ({ replayedCount, expectedLength }) => {
+        const replayEvents = Array.from(
+          { length: replayedCount },
+          (_, order): SessionDeltaEvent => ({
+            type: 'agent_message',
+            messageId: `session-1-${order}`,
+            order,
+            data: {
+              type: 'assistant',
+              message: {
+                role: 'assistant',
+                content: [{ type: 'text', text: `Replayed response ${order}` }],
+              },
+            },
+          })
+        );
+        let state = chatReducer(initialState, {
+          type: 'SESSION_REPLAY_BATCH',
+          payload: { replayEvents },
+        });
+        state = chatReducer(state, {
+          type: 'WS_ERROR',
+          payload: { message: 'Streaming connection warning' },
+        });
+        const messageId = `session-1-${replayedCount}`;
+        state = chatReducer(
+          state,
+          textDelta(0, 'Visible response', { messageId, order: replayedCount })
+        );
 
-      state = chatReducer(state, {
-        type: 'WS_ERROR',
-        payload: { message: 'Streaming connection warning' },
-      });
-      state = chatReducer(
-        state,
-        textDelta(0, 'Visible response', { messageId: 'session-1-8', order: 8 })
-      );
-
-      const errorMessage = state.messages.find((message) => message.message?.type === 'error');
-      const assistantIndex = state.messages.findIndex((message) => message.id === 'session-1-8');
-      expect(errorMessage?.order).toBe(-1);
-      expect(state.agentMessageOrderToIndex.has(-1)).toBe(false);
-      expect(state.messages[assistantIndex]).toMatchObject({
-        id: 'session-1-8',
-        order: 8,
-        message: {
-          type: 'assistant',
-          message: {
-            role: 'assistant',
-            content: [{ type: 'text', text: 'Visible response' }],
-          },
-        },
-      });
-      expect(state.agentMessageOrderToIndex.get(8)).toBe(assistantIndex);
-    });
-
-    it('retains the error and assistant delta at the renderer transcript limit', () => {
-      // The error fills the window; the delta then trims it back to the limit.
-      const replayedCount = WINDOW_CAPACITY - 1;
-      const replayEvents = Array.from({ length: replayedCount }, (_, order): SessionDeltaEvent => ({
-        type: 'agent_message',
-        messageId: `session-1-${order}`,
-        order,
-        data: {
-          type: 'assistant',
-          message: {
-            role: 'assistant',
-            content: [{ type: 'text', text: `Replayed response ${order}` }],
-          },
-        },
-      }));
-      let state = chatReducer(initialState, {
-        type: 'SESSION_REPLAY_BATCH',
-        payload: { replayEvents },
-      });
-
-      state = chatReducer(state, {
-        type: 'WS_ERROR',
-        payload: { message: 'Streaming connection warning' },
-      });
-      state = chatReducer(
-        state,
-        textDelta(0, 'Visible response', {
-          messageId: `session-1-${replayedCount}`,
+        expect(state.messages).toHaveLength(expectedLength);
+        expect(state.messages.at(-1)).toMatchObject({ order: -1, message: { type: 'error' } });
+        expect(state.agentMessageOrderToIndex.has(-1)).toBe(false);
+        const assistantIndex = state.messages.findIndex((message) => message.id === messageId);
+        expect(state.messages[assistantIndex]).toMatchObject({
+          id: messageId,
           order: replayedCount,
-        })
-      );
-
-      const errorIndex = state.messages.findIndex((message) => message.message?.type === 'error');
-      const assistantIndex = state.messages.findIndex(
-        (message) => message.id === `session-1-${replayedCount}`
-      );
-      expect(state.messages).toHaveLength(DEFAULT_RENDERER_TRANSCRIPT_LIMIT);
-      expect(errorIndex).toBe(DEFAULT_RENDERER_TRANSCRIPT_LIMIT - 1);
-      expect(state.agentMessageOrderToIndex.has(-1)).toBe(false);
-      expect(state.messages[assistantIndex]).toMatchObject({
-        order: replayedCount,
-        message: {
-          type: 'assistant',
-          message: { content: [{ type: 'text', text: 'Visible response' }] },
-        },
-      });
-      expect(state.agentMessageOrderToIndex.get(replayedCount)).toBe(assistantIndex);
-    });
+          message: {
+            type: 'assistant',
+            message: { role: 'assistant', content: [{ type: 'text', text: 'Visible response' }] },
+          },
+        });
+        expect(state.agentMessageOrderToIndex.get(replayedCount)).toBe(assistantIndex);
+      }
+    );
 
     it('applies many sequential deltas to one indexed assistant message', () => {
       let state = initialState;
@@ -1223,7 +1196,7 @@ describe('chatReducer', () => {
       expect(extended.messages[0]?.id).toBe('session-1-7');
     });
 
-    it('does not rebuild tool or queue indexes when extending known text', () => {
+    it('does not rebuild order or queue indexes when extending known text', () => {
       let state = chatReducer(initialState, textDelta(0, 'Hello'));
       state = chatReducer(state, {
         type: 'WS_AGENT_MESSAGE',
@@ -1245,14 +1218,12 @@ describe('chatReducer', () => {
           },
         ]),
       };
-      const toolIndex = state.toolUseIdToIndex;
       const orderIndex = state.agentMessageOrderToIndex;
       const queue = state.queuedMessages;
 
       const next = chatReducer(state, textDelta(5, ' world'));
 
       expect(assistantText(next)).toBe('Hello world');
-      expect(next.toolUseIdToIndex).toBe(toolIndex);
       expect(next.agentMessageOrderToIndex).toBe(orderIndex);
       expect(next.queuedMessages).toBe(queue);
     });
@@ -1437,7 +1408,7 @@ describe('chatReducer', () => {
           },
         ],
         sessionStatus: { phase: 'running' } as const,
-        gitBranch: 'old-branch',
+        chatSettings: { ...DEFAULT_CHAT_SETTINGS, thinkingEnabled: true },
         pendingRequest: {
           type: 'permission',
           request: {
@@ -1460,7 +1431,6 @@ describe('chatReducer', () => {
             },
           },
         ]),
-        toolUseIdToIndex: new Map([['tool-1', 0]]),
         latestThinking: 'Some thinking from previous session',
       };
 
@@ -1468,12 +1438,11 @@ describe('chatReducer', () => {
       const newState = chatReducer(state, action);
 
       expect(newState.messages).toEqual([]);
-      expect(newState.gitBranch).toBeNull();
       expect(newState.pendingRequest).toEqual({ type: 'none' });
       expect(newState.sessionStatus).toEqual({ phase: 'loading' });
-      // Queued messages are preserved during switch to avoid visual disappearance
-      expect(newState.queuedMessages.size).toBe(1);
-      expect(newState.toolUseIdToIndex.size).toBe(0);
+      expect(newState.sessionRuntime.phase).toBe('loading');
+      expect(newState.chatSettings).toBe(state.chatSettings);
+      expect(newState.queuedMessages.has('q-1')).toBe(true);
       expect(newState.latestThinking).toBeNull();
     });
   });
@@ -1679,58 +1648,49 @@ describe('chatReducer', () => {
   });
 
   // -------------------------------------------------------------------------
-  // TOOL_INPUT_UPDATE Action (O(1) optimization)
+  // TOOL_INPUT_UPDATE Action
   // -------------------------------------------------------------------------
 
   describe('TOOL_INPUT_UPDATE action', () => {
-    it('should update tool input using O(1) lookup from toolUseIdToIndex', () => {
-      const toolUseId = 'tool-use-abc';
-      const toolUseMsg = createTestToolUseMessage(toolUseId);
-
-      // First add the tool use message
-      let state = chatReducer(initialState, {
-        type: 'WS_AGENT_MESSAGE',
-        payload: { message: toolUseMsg, order: 0 },
+    it('updates only the latest retained tool start when a provider reuses its ID', () => {
+      const first = createToolUseChatMessage('first', 'reused', 1);
+      const last = createToolUseChatMessage('last', 'reused', 2);
+      const other = createToolUseChatMessage('other', 'different', 3);
+      const state = chatReducer(initialState, {
+        type: 'SESSION_SNAPSHOT',
+        payload: {
+          messages: [first, last, other],
+          queuedMessages: [],
+          sessionRuntime: initialState.sessionRuntime,
+        },
       });
-      expect(state.toolUseIdToIndex.get(toolUseId)).toBe(0);
-
-      // Now update the input
-      const updatedInput = { file_path: '/updated/path.txt', content: 'new content' };
-      const updateAction: ChatAction = {
+      const next = chatReducer(state, {
         type: 'TOOL_INPUT_UPDATE',
-        payload: { toolUseId, input: updatedInput },
-      };
-      state = chatReducer(state, updateAction);
-
-      // Verify the update
-      const updatedMessage = state.messages[0]!;
-      const event = updatedMessage.message?.event as { content_block?: { input?: unknown } };
-      expect(event?.content_block?.input).toEqual(updatedInput);
+        payload: { toolUseId: 'reused', input: { updated: true } },
+      });
+      expect(next.messages[0]).toBe(state.messages[0]);
+      expect(next.messages[1]?.message?.event).toMatchObject({
+        content_block: { input: { updated: true } },
+      });
+      expect(next.messages[2]).toBe(state.messages[2]);
+      expect(state.messages[1]?.message?.event).toMatchObject({
+        content_block: { input: { arg: 'value' } },
+      });
     });
 
-    it('should fallback to linear scan if toolUseId not in index', () => {
-      const toolUseId = 'tool-use-xyz';
-      const toolUseMsg = createTestToolUseMessage(toolUseId);
-
-      // Add tool use message but clear the index
-      let state = chatReducer(initialState, {
-        type: 'WS_AGENT_MESSAGE',
-        payload: { message: toolUseMsg, order: 0 },
+    it('updates the tool start even when an earlier row was inserted', () => {
+      const tool = createToolUseChatMessage('message', 'tool', 2);
+      const state = createInitialChatState({
+        messages: [createUserChatMessage('earlier', 1), tool],
       });
-      state = { ...state, toolUseIdToIndex: new Map() }; // Clear the index
-
-      // Update should still work via linear scan
-      const updatedInput = { command: 'updated command' };
-      const updateAction: ChatAction = {
+      const next = chatReducer(state, {
         type: 'TOOL_INPUT_UPDATE',
-        payload: { toolUseId, input: updatedInput },
-      };
-      const newState = chatReducer(state, updateAction);
-
-      // Verify update worked and index was populated
-      const event = newState.messages[0]!.message?.event as { content_block?: { input?: unknown } };
-      expect(event?.content_block?.input).toEqual(updatedInput);
-      expect(newState.toolUseIdToIndex.get(toolUseId)).toBe(0);
+        payload: { toolUseId: 'tool', input: { command: 'pwd' } },
+      });
+      expect(next.messages[0]).toBe(state.messages[0]);
+      expect(next.messages[1]?.message?.event).toMatchObject({
+        content_block: { input: { command: 'pwd' } },
+      });
     });
 
     it('should return state unchanged if toolUseId not found', () => {
@@ -1742,192 +1702,47 @@ describe('chatReducer', () => {
 
       expect(newState).toBe(initialState);
     });
-
-    it('should recover from stale index when message inserted in middle of array', () => {
-      const toolUseId = 'tool-use-xyz';
-      const toolUseMsg = createTestToolUseMessage(toolUseId);
-
-      // Add tool use message at index 0
-      let state = chatReducer(initialState, {
-        type: 'WS_AGENT_MESSAGE',
-        payload: { message: toolUseMsg, order: 0 },
-      });
-      expect(state.toolUseIdToIndex.get(toolUseId)).toBe(0);
-      expect(state.messages.length).toBe(1);
-
-      // Simulate a message being inserted at the beginning (e.g., by insertMessageByTimestamp)
-      // This shifts our tool use message to index 1, but the cache still says index 0
-      const earlierUserMessage: ChatMessage = {
-        id: 'earlier-msg',
-        source: 'user',
-        text: 'Earlier message',
-        timestamp: '2020-01-01T00:00:00.000Z', // Very early timestamp
-        order: -1, // Earlier order
-      };
-      state = {
-        ...state,
-        messages: [earlierUserMessage, ...state.messages],
-        // toolUseIdToIndex still points to 0 (stale!)
-      };
-      expect(state.messages.length).toBe(2);
-      expect(state.messages[0]!.id).toBe('earlier-msg');
-      expect(state.messages[1]!.source).toBe('agent'); // Tool use is now at index 1
-
-      // Update should still work - it should detect stale index and do linear scan
-      const updatedInput = { recovered: 'input' };
-      const updateAction: ChatAction = {
-        type: 'TOOL_INPUT_UPDATE',
-        payload: { toolUseId, input: updatedInput },
-      };
-      const newState = chatReducer(state, updateAction);
-
-      // Verify update worked
-      const toolUseMessage = newState.messages[1]!;
-      const event = toolUseMessage.message?.event as { content_block?: { input?: unknown } };
-      expect(event?.content_block?.input).toEqual(updatedInput);
-
-      // Verify index was corrected
-      expect(newState.toolUseIdToIndex.get(toolUseId)).toBe(1);
-    });
   });
 
   // -------------------------------------------------------------------------
-  // TOOL_USE_INDEXED Action
+  // Responses to pending requests
   // -------------------------------------------------------------------------
 
-  describe('TOOL_USE_INDEXED action', () => {
-    it('should add toolUseId to index map', () => {
-      const action: ChatAction = {
-        type: 'TOOL_USE_INDEXED',
-        payload: { toolUseId: 'tool-123', index: 5 },
-      };
-      const newState = chatReducer(initialState, action);
-
-      expect(newState.toolUseIdToIndex.get('tool-123')).toBe(5);
-    });
-
-    it('should preserve existing entries when adding new one', () => {
-      const state = { ...initialState, toolUseIdToIndex: new Map([['tool-1', 0]]) };
-      const action: ChatAction = {
-        type: 'TOOL_USE_INDEXED',
-        payload: { toolUseId: 'tool-2', index: 1 },
-      };
-      const newState = chatReducer(state, action);
-
-      expect(newState.toolUseIdToIndex.get('tool-1')).toBe(0);
-      expect(newState.toolUseIdToIndex.get('tool-2')).toBe(1);
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // PERMISSION_RESPONSE Action
-  // -------------------------------------------------------------------------
-
-  describe('PERMISSION_RESPONSE action', () => {
-    it('should clear pending request', () => {
-      const state: ChatState = {
-        ...initialState,
-        pendingRequest: {
-          type: 'permission',
-          request: {
-            requestId: 'req-1',
-            toolName: 'Bash',
-            toolInput: {},
-            timestamp: '2024-01-01T00:00:00.000Z',
+  describe('pending request responses', () => {
+    const request = { requestId: 'req-1', timestamp: '2024-01-01T00:00:00.000Z' };
+    it.each([
+      { toolName: 'Bash', allow: true, enabled: false, expected: false },
+      { toolName: 'ExitPlanMode', allow: true, enabled: true, expected: false },
+      { toolName: 'ExitPlanMode', allow: false, enabled: true, expected: true },
+      { toolName: 'Bash', allow: true, enabled: true, expected: true },
+    ])(
+      'clears $toolName permission with allow=$allow and plan mode $enabled → $expected',
+      ({ toolName, allow, enabled, expected }) => {
+        const state = chatReducer(
+          {
+            ...initialState,
+            chatSettings: { ...initialState.chatSettings, planModeEnabled: enabled },
+            pendingRequest: {
+              type: 'permission',
+              request: { ...request, toolName, toolInput: {} },
+            },
           },
+          { type: 'PERMISSION_RESPONSE', payload: { allow } }
+        );
+        expect(state.pendingRequest).toEqual({ type: 'none' });
+        expect(state.chatSettings.planModeEnabled).toBe(expected);
+      }
+    );
+
+    it('clears the question on response', () => {
+      const state = chatReducer(
+        {
+          ...initialState,
+          pendingRequest: { type: 'question', request: { ...request, questions: [] } },
         },
-      };
-      const action: ChatAction = { type: 'PERMISSION_RESPONSE', payload: { allow: true } };
-      const newState = chatReducer(state, action);
-
-      expect(newState.pendingRequest).toEqual({ type: 'none' });
-    });
-
-    it('should disable plan mode when ExitPlanMode is approved', () => {
-      const state: ChatState = {
-        ...initialState,
-        chatSettings: { ...initialState.chatSettings, planModeEnabled: true },
-        pendingRequest: {
-          type: 'permission',
-          request: {
-            requestId: 'req-1',
-            toolName: 'ExitPlanMode',
-            toolInput: {},
-            timestamp: '2024-01-01T00:00:00.000Z',
-          },
-        },
-      };
-      const action: ChatAction = { type: 'PERMISSION_RESPONSE', payload: { allow: true } };
-      const newState = chatReducer(state, action);
-
-      expect(newState.pendingRequest).toEqual({ type: 'none' });
-      expect(newState.chatSettings.planModeEnabled).toBe(false);
-    });
-
-    it('should not disable plan mode when ExitPlanMode is denied', () => {
-      const state: ChatState = {
-        ...initialState,
-        chatSettings: { ...initialState.chatSettings, planModeEnabled: true },
-        pendingRequest: {
-          type: 'permission',
-          request: {
-            requestId: 'req-1',
-            toolName: 'ExitPlanMode',
-            toolInput: {},
-            timestamp: '2024-01-01T00:00:00.000Z',
-          },
-        },
-      };
-      const action: ChatAction = { type: 'PERMISSION_RESPONSE', payload: { allow: false } };
-      const newState = chatReducer(state, action);
-
-      expect(newState.pendingRequest).toEqual({ type: 'none' });
-      expect(newState.chatSettings.planModeEnabled).toBe(true);
-    });
-
-    it('should not affect plan mode for other tools', () => {
-      const state: ChatState = {
-        ...initialState,
-        chatSettings: { ...initialState.chatSettings, planModeEnabled: true },
-        pendingRequest: {
-          type: 'permission',
-          request: {
-            requestId: 'req-1',
-            toolName: 'Bash',
-            toolInput: {},
-            timestamp: '2024-01-01T00:00:00.000Z',
-          },
-        },
-      };
-      const action: ChatAction = { type: 'PERMISSION_RESPONSE', payload: { allow: true } };
-      const newState = chatReducer(state, action);
-
-      expect(newState.pendingRequest).toEqual({ type: 'none' });
-      expect(newState.chatSettings.planModeEnabled).toBe(true);
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // QUESTION_RESPONSE Action
-  // -------------------------------------------------------------------------
-
-  describe('QUESTION_RESPONSE action', () => {
-    it('should clear pending request', () => {
-      const state: ChatState = {
-        ...initialState,
-        pendingRequest: {
-          type: 'question',
-          request: {
-            requestId: 'req-1',
-            questions: [],
-            timestamp: '2024-01-01T00:00:00.000Z',
-          },
-        },
-      };
-      const action: ChatAction = { type: 'QUESTION_RESPONSE' };
-      const newState = chatReducer(state, action);
-
-      expect(newState.pendingRequest).toEqual({ type: 'none' });
+        { type: 'QUESTION_RESPONSE' }
+      );
+      expect(state.pendingRequest).toEqual({ type: 'none' });
     });
   });
 
@@ -2009,7 +1824,7 @@ describe('chatReducer', () => {
       expect(newState.messages[0]!.id).toBe('msg-100');
     });
 
-    it('caps snapshot hydration and rebuilds tool indexes for retained messages', () => {
+    it('accepts tool input only for rows retained by snapshot hydration', () => {
       const messages = [
         createToolUseChatMessage('old-tool', 'tool-old', 0),
         ...Array.from({ length: DEFAULT_RENDERER_TRANSCRIPT_LIMIT - 1 }, (_, index) =>
@@ -2035,10 +1850,15 @@ describe('chatReducer', () => {
       expect(newState.messages).toHaveLength(DEFAULT_RENDERER_TRANSCRIPT_LIMIT);
       expect(newState.messages[0]!.id).toBe('msg-1');
       expect(newState.messages.at(-1)?.id).toBe('recent-tool');
-      expect(newState.toolUseIdToIndex.has('tool-old')).toBe(false);
-      expect(newState.toolUseIdToIndex.get('tool-recent')).toBe(
-        DEFAULT_RENDERER_TRANSCRIPT_LIMIT - 1
-      );
+      const update = (toolUseId: string) =>
+        chatReducer(newState, {
+          type: 'TOOL_INPUT_UPDATE',
+          payload: { toolUseId, input: { updated: true } },
+        });
+      expect(update('tool-old')).toBe(newState);
+      expect(update('tool-recent').messages.at(-1)?.message?.event).toMatchObject({
+        content_block: { input: { updated: true } },
+      });
     });
 
     it('starts a trimmed snapshot at a render-safe boundary', () => {
@@ -2190,110 +2010,6 @@ describe('chatReducer', () => {
       expect(newState.chatSettings.planModeEnabled).toBe(true);
       expect(newState.slashCommands).toEqual([]);
       expect(newState.slashCommandsLoaded).toBe(true);
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // CLEAR_CHAT Action
-  // -------------------------------------------------------------------------
-
-  describe('CLEAR_CHAT action', () => {
-    it('should reset chat state but preserve some fields', () => {
-      const state: ChatState = {
-        ...initialState,
-        messages: [
-          {
-            id: 'msg-1',
-            source: 'user',
-            text: 'Hello',
-            timestamp: '2024-01-01T00:00:00.000Z',
-            order: 0,
-          },
-        ],
-        sessionStatus: { phase: 'running' } as const,
-        gitBranch: 'feature/test',
-        pendingRequest: {
-          type: 'permission',
-          request: {
-            requestId: 'req-1',
-            toolName: 'Test',
-            toolInput: {},
-            timestamp: '2024-01-01T00:00:00.000Z',
-          },
-        },
-        chatSettings: {
-          ...DEFAULT_CHAT_SETTINGS,
-          selectedModel: 'sonnet',
-          thinkingEnabled: true,
-          planModeEnabled: true,
-        },
-        toolUseIdToIndex: new Map([['tool-1', 0]]),
-      };
-
-      const action: ChatAction = { type: 'CLEAR_CHAT' };
-      const newState = chatReducer(state, action);
-
-      expect(newState.messages).toEqual([]);
-      expect(newState.gitBranch).toBeNull();
-      expect(newState.pendingRequest).toEqual({ type: 'none' });
-      // CLEAR_CHAT preserves running state but resets starting/stopping to ready
-      expect(newState.sessionStatus).toEqual({ phase: 'running' });
-      expect(newState.chatSettings).toEqual(DEFAULT_CHAT_SETTINGS);
-      expect(newState.toolUseIdToIndex.size).toBe(0);
-      // running state is preserved by CLEAR_CHAT (not reset to ready)
-      expect(newState.sessionStatus).toEqual({ phase: 'running' });
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // RESET_FOR_SESSION_SWITCH Action
-  // -------------------------------------------------------------------------
-
-  describe('RESET_FOR_SESSION_SWITCH action', () => {
-    it('should reset state for session switch but preserve some fields', () => {
-      const state: ChatState = {
-        ...initialState,
-        messages: [
-          {
-            id: 'msg-1',
-            source: 'user',
-            text: 'Hello',
-            timestamp: '2024-01-01T00:00:00.000Z',
-            order: 0,
-          },
-        ],
-        sessionStatus: { phase: 'running' } as const,
-        gitBranch: 'feature/test',
-        chatSettings: {
-          ...DEFAULT_CHAT_SETTINGS,
-          selectedModel: 'sonnet',
-          thinkingEnabled: true,
-          planModeEnabled: false,
-        },
-        queuedMessages: toQueuedMessagesMap([
-          {
-            id: 'q-1',
-            text: 'queued',
-            timestamp: '2024-01-01T00:00:00.000Z',
-            settings: {
-              selectedModel: null,
-              reasoningEffort: null,
-              thinkingEnabled: false,
-              planModeEnabled: false,
-            },
-          },
-        ]),
-      };
-
-      const action: ChatAction = { type: 'RESET_FOR_SESSION_SWITCH' };
-      const newState = chatReducer(state, action);
-
-      expect(newState.messages).toEqual([]);
-      expect(newState.gitBranch).toBeNull();
-      expect(newState.sessionStatus).toEqual({ phase: 'loading' });
-      expect(newState.queuedMessages.size).toBe(0);
-      // Settings are preserved
-      expect(newState.chatSettings).toEqual(state.chatSettings);
     });
   });
 
@@ -3327,44 +3043,19 @@ describe('createActionFromWebSocketMessage', () => {
 });
 
 // =============================================================================
-// Action Creator Tests
-// =============================================================================
-
-describe('createUserMessageAction', () => {
-  it('should create USER_MESSAGE_SENT action with generated id', () => {
-    const action = createUserMessageAction('Hello, Claude!', 0);
-
-    expect(action.type).toBe('USER_MESSAGE_SENT');
-    // Type guard: action is USER_MESSAGE_SENT type with ChatMessage payload
-    if (action.type === 'USER_MESSAGE_SENT') {
-      expect(action.payload.source).toBe('user');
-      expect(action.payload.text).toBe('Hello, Claude!');
-      expect(action.payload.id).toMatch(/^msg-\d+-\w+$/);
-      expect(action.payload.timestamp).toBeDefined();
-      expect(action.payload.order).toBe(0);
-    }
-  });
-
-  it('should create unique ids for different calls', () => {
-    const action1 = createUserMessageAction('First', 0);
-    const action2 = createUserMessageAction('Second', 1);
-
-    // Type guard: action is USER_MESSAGE_SENT type with ChatMessage payload
-    if (action1.type === 'USER_MESSAGE_SENT' && action2.type === 'USER_MESSAGE_SENT') {
-      expect(action1.payload.id).not.toBe(action2.payload.id);
-    }
-  });
-});
-
-// Note: createQueueMessageAction has been removed.
-// Queue is now managed on the backend and MESSAGE_QUEUED/MESSAGE_DISPATCHED/MESSAGE_REMOVED
-// actions are received from WebSocket events.
-
-// =============================================================================
 // SDK Event Tests
 // =============================================================================
 
 describe('SDK Compaction Actions', () => {
+  it('appends a compact boundary to the transcript', () => {
+    const action = createActionFromWebSocketMessage({ type: 'compact_boundary' });
+    expect(action).toBeTruthy();
+    const state = chatReducer(createInitialChatState(), action!);
+    expect(state.messages).toMatchObject([
+      { source: 'agent', message: { type: 'system', subtype: 'compact_boundary' }, order: 0 },
+    ]);
+  });
+
   it('should set isCompacting to true on SDK_COMPACTING_START', () => {
     const state = createInitialChatState({ isCompacting: false });
     const action: ChatAction = { type: 'SDK_COMPACTING_START' };
@@ -3407,88 +3098,6 @@ describe('SDK Compaction Actions', () => {
   });
 });
 
-describe('SDK Task Notification Actions', () => {
-  it('should append notification on SDK_TASK_NOTIFICATION', () => {
-    const state = createInitialChatState({ taskNotifications: [] });
-    const action: ChatAction = {
-      type: 'SDK_TASK_NOTIFICATION',
-      payload: { message: 'Task started' },
-    };
-
-    const newState = chatReducer(state, action);
-
-    expect(newState.taskNotifications).toHaveLength(1);
-    expect(newState.taskNotifications[0]!.message).toBe('Task started');
-    expect(newState.taskNotifications[0]!.id).toBeDefined();
-    expect(newState.taskNotifications[0]!.timestamp).toBeDefined();
-  });
-
-  it('should generate unique UUIDs for notifications', () => {
-    const state = createInitialChatState({ taskNotifications: [] });
-    const action1: ChatAction = {
-      type: 'SDK_TASK_NOTIFICATION',
-      payload: { message: 'Task 1' },
-    };
-    const action2: ChatAction = {
-      type: 'SDK_TASK_NOTIFICATION',
-      payload: { message: 'Task 2' },
-    };
-
-    const state1 = chatReducer(state, action1);
-    const state2 = chatReducer(state1, action2);
-
-    expect(state2.taskNotifications).toHaveLength(2);
-    expect(state2.taskNotifications[0]!.id).not.toBe(state2.taskNotifications[1]!.id);
-    // UUID format check
-    expect(state2.taskNotifications[0]!.id).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-    );
-  });
-
-  it('should dismiss specific notification on DISMISS_TASK_NOTIFICATION', () => {
-    const existingNotifications = [
-      { id: 'notif-1', message: 'Task 1', timestamp: '2024-01-01T00:00:00Z' },
-      { id: 'notif-2', message: 'Task 2', timestamp: '2024-01-01T00:00:01Z' },
-      { id: 'notif-3', message: 'Task 3', timestamp: '2024-01-01T00:00:02Z' },
-    ];
-    const state = createInitialChatState({ taskNotifications: existingNotifications });
-    const action: ChatAction = {
-      type: 'DISMISS_TASK_NOTIFICATION',
-      payload: { id: 'notif-2' },
-    };
-
-    const newState = chatReducer(state, action);
-
-    expect(newState.taskNotifications).toHaveLength(2);
-    expect(newState.taskNotifications.map((n) => n.id)).toEqual(['notif-1', 'notif-3']);
-  });
-
-  it('should clear all notifications on CLEAR_TASK_NOTIFICATIONS', () => {
-    const existingNotifications = [
-      { id: 'notif-1', message: 'Task 1', timestamp: '2024-01-01T00:00:00Z' },
-      { id: 'notif-2', message: 'Task 2', timestamp: '2024-01-01T00:00:01Z' },
-    ];
-    const state = createInitialChatState({ taskNotifications: existingNotifications });
-    const action: ChatAction = { type: 'CLEAR_TASK_NOTIFICATIONS' };
-
-    const newState = chatReducer(state, action);
-
-    expect(newState.taskNotifications).toHaveLength(0);
-  });
-
-  it('should reset taskNotifications on session switch', () => {
-    const existingNotifications = [
-      { id: 'notif-1', message: 'Task 1', timestamp: '2024-01-01T00:00:00Z' },
-    ];
-    const state = createInitialChatState({ taskNotifications: existingNotifications });
-    const action: ChatAction = { type: 'SESSION_SWITCH_START' };
-
-    const newState = chatReducer(state, action);
-
-    expect(newState.taskNotifications).toHaveLength(0);
-  });
-});
-
 describe('createActionFromWebSocketMessage - SDK Events', () => {
   it('should create SDK_COMPACTING_START action for compacting_start message', () => {
     const message: WebSocketMessage = { type: 'compacting_start' };
@@ -3502,19 +3111,6 @@ describe('createActionFromWebSocketMessage - SDK Events', () => {
     const action = createActionFromWebSocketMessage(message);
 
     expect(action).toEqual({ type: 'SDK_COMPACTING_END' });
-  });
-
-  it('should create SDK_TASK_NOTIFICATION action for task_notification message', () => {
-    const message: WebSocketMessage = {
-      type: 'task_notification',
-      message: 'Agent started task',
-    };
-    const action = createActionFromWebSocketMessage(message);
-
-    expect(action).toEqual({
-      type: 'SDK_TASK_NOTIFICATION',
-      payload: { message: 'Agent started task' },
-    });
   });
 });
 
@@ -3712,33 +3308,6 @@ describe('Token Stats Accumulation', () => {
     });
   });
 
-  it('should reset token stats on clear chat', () => {
-    const state: ChatState = {
-      ...initialState,
-      tokenStats: {
-        inputTokens: 5000,
-        outputTokens: 2000,
-        cacheReadInputTokens: 1000,
-        cacheCreationInputTokens: 500,
-        sessionCost: { amount: 0.25, currency: 'USD' },
-        totalDurationMs: 10_000,
-        totalDurationApiMs: 8000,
-        turnCount: 5,
-        webSearchRequests: 2,
-        contextWindow: 200_000,
-        maxOutputTokens: 16_384,
-        serviceTier: 'scale',
-      },
-    };
-
-    const action: ChatAction = { type: 'CLEAR_CHAT' };
-    const newState = chatReducer(state, action);
-
-    expect(newState.tokenStats.inputTokens).toBe(0);
-    expect(newState.tokenStats.outputTokens).toBe(0);
-    expect(newState.tokenStats.contextWindow).toBeNull();
-  });
-
   describe('reducer slices', () => {
     it('updates sessionStatus without touching messages for runtime updates', () => {
       const message: ChatMessage = {
@@ -3788,20 +3357,6 @@ describe('Token Stats Accumulation', () => {
 
       expect(newState.chatSettings.planModeEnabled).toBe(true);
       expect(newState.chatSettings.selectedModel).toBe('opus');
-    });
-
-    it('records tool progress updates', () => {
-      const state = createInitialChatState();
-      const action: ChatAction = {
-        type: 'SDK_TOOL_PROGRESS',
-        payload: { toolUseId: 'tool-1', toolName: 'TestTool', elapsedSeconds: 5 },
-      };
-      const newState = chatReducer(state, action);
-
-      expect(newState.toolProgress.get('tool-1')).toEqual({
-        toolName: 'TestTool',
-        elapsedSeconds: 5,
-      });
     });
   });
 });

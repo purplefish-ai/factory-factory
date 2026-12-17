@@ -11,15 +11,15 @@ import {
   type MockChildProcess,
 } from '@/backend/services/session/service/acp/acp-runtime-manager.test-helpers';
 import { AcpRuntimeSupervisor } from '@/backend/services/session/service/acp/acp-runtime-supervisor';
-import { SessionConfigService } from '@/backend/services/session/service/config/session.config.service';
+import { gate } from '@/backend/services/session/service/config/session-config-authority.test-helpers';
 import { AcpEventProcessor } from '@/backend/services/session/service/events/acp-event-processor';
 import { deferred } from '@/test-utils/deferred';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import {
-  gate,
-  setupStartupConfig,
+  connectStartupConfig,
+  setupStartupRuntime,
   startupConfigOptions,
-} from './session-pending-config.test-helpers';
+} from './session-startup-config.test-helpers';
 
 vi.mock('@/backend/services/workspace', () => ({
   workspaceDataService: { findById: vi.fn() },
@@ -35,11 +35,15 @@ vi.mock('@/backend/services/settings', () => ({
 }));
 afterEach(() => vi.restoreAllMocks());
 
-function setupSupervisor() {
-  const h = setupStartupConfig();
+function modelAndModeOptions(model = 'first') {
+  return startupConfigOptions(model).filter(({ id }) => id === 'model' || id === 'mode');
+}
+
+function setupSupervisor(options = startupConfigOptions) {
+  const h = setupStartupRuntime('CODEX', { kind: 'resumed' });
+  h.handle.configOptions = options();
   const manager = new AcpRuntimeManager();
   const creating = vi.spyOn(AcpRuntimeSupervisor.prototype, 'getOrCreateClient');
-  const factory = vi.spyOn(AcpClientFactory.prototype, 'createClient').mockResolvedValue(h.handle);
   exitChildWithCode(unsafeCoerce<MockChildProcess>(h.handle.child));
   for (const name of [
     'getClient',
@@ -57,24 +61,7 @@ function setupSupervisor() {
   ] as const) {
     Object.assign(h.runtimeManager, { [name]: manager[name].bind(manager) });
   }
-  const config = new SessionConfigService({
-    repository: unsafeCoerce(h.repository),
-    runtimeManager: manager,
-    sessionDomainService: unsafeCoerce(h.sessionDomainService),
-    codexModelCatalogService: { getModels: () => Promise.resolve([]) },
-  });
-  for (const name of [
-    'requireSavedStartupAccess',
-    'applyStartupModel',
-    'completeStartupConfiguration',
-    'applyConfiguredReasoningEffort',
-    'applyConfiguredPermissionPreset',
-    'applyStartupModePreset',
-    'applyStartupLaunchPlan',
-    'persistAcpConfigSnapshot',
-  ] as const) {
-    h.sessionConfigService[name].mockImplementation(unsafeCoerce(config[name].bind(config)));
-  }
+  const config = connectStartupConfig(h, manager);
   const processor = new AcpEventProcessor({
     runtimeManager: manager,
     sessionDomainService: unsafeCoerce(h.sessionDomainService),
@@ -86,34 +73,42 @@ function setupSupervisor() {
     processor.createRuntimeEventHandler.bind(processor)
   );
   let emit: AcpRuntimeEventHandlers['onAcpEvent'];
-  factory.mockImplementation((request) => {
-    emit = request.handlers.onAcpEvent;
-    return Promise.resolve(h.handle);
-  });
+  const factory = vi
+    .spyOn(AcpClientFactory.prototype, 'createClient')
+    .mockImplementation((request) => {
+      emit = request.handlers.onAcpEvent;
+      return Promise.resolve(h.handle);
+    });
   const identity = gate();
-  const original = h.repository.updateSession.getMockImplementation();
-  if (!original) {
-    throw new Error('Expected real repository forwarding');
-  }
   h.repository.updateSession.mockImplementation(async (...args) => {
     if (args[1].providerSessionId !== undefined) {
       await identity.wait();
     }
-    return original(...args);
+    return h.repositoryImpl.updateSession(...args);
   });
   return {
     ...h,
     manager,
     config,
     identity,
-    factory,
+    prepareReplacement() {
+      const replacement = createTestProcessHandle({
+        providerSessionId: 'thread',
+        sessionCreationOutcome: { kind: 'resumed' },
+        connection: h.handle.connection,
+      });
+      replacement.configOptions = options('third');
+      exitChildWithCode(unsafeCoerce<MockChildProcess>(replacement.child));
+      factory.mockResolvedValueOnce(replacement);
+      return replacement;
+    },
     creating,
     emitNative: (model = 'third') =>
       emit?.(h.session.id, {
         type: 'acp_session_update',
         update: {
           sessionUpdate: 'config_option_update',
-          configOptions: startupConfigOptions(model),
+          configOptions: options(model),
         },
       }),
   };
@@ -138,13 +133,14 @@ describe('real supervisor and startup configuration phase ordering', () => {
     if (!(supervisor instanceof AcpRuntimeSupervisor)) {
       throw new Error('Expected real supervisor');
     }
-    expect(supervisor?.getInstalledHandle(h.session.id)).toBe(h.handle);
-    expect(supervisor?.isCurrentHandle(h.session.id, h.handle)).toBe(true);
+    expect(supervisor.getInstalledHandle(h.session.id)).toBe(h.handle);
+    expect(supervisor.isCurrentHandle(h.session.id, h.handle)).toBe(true);
     expect(h.manager.getPendingClient(h.session.id)).toBeDefined();
     expect(h.manager.getClient(h.session.id)).toBeUndefined();
     expect(h.manager.getBrowseClient(h.session.id)).toBeUndefined();
     expect(configuring).not.toHaveBeenCalled();
     expect(h.complete).not.toHaveBeenCalled();
+    expect(h.sessionConfigService.completeStartupConfiguration).not.toHaveBeenCalled();
     expect(h.sessionConfigService.persistAcpConfigSnapshot).not.toHaveBeenCalled();
     expect(h.sendSessionMessage).not.toHaveBeenCalled();
     h.emitNative();
@@ -181,10 +177,12 @@ describe('real supervisor and startup configuration phase ordering', () => {
     );
     h.emitNative('first');
     expect(h.sessionDomainService.emitDelta.mock.calls.length).toBe(published);
+    expect(h.row().model).toBe('third');
     expect(h.handle.configOptions.find((option) => option.id === 'model')?.currentValue).toBe(
       'third'
     );
   });
+
   it.each(['stop', 'exit', 'replacement'] as const)(
     'fences %s during pending identity without starting configuration or overwriting a newer snapshot',
     async (outcome) => {
@@ -205,6 +203,7 @@ describe('real supervisor and startup configuration phase ordering', () => {
         await stopping;
       }
       expect(await starting).toBeInstanceOf(Error);
+      expect(h.sessionConfigService.completeStartupConfiguration).not.toHaveBeenCalled();
       expect(h.sessionConfigService.persistAcpConfigSnapshot).not.toHaveBeenCalled();
       expect(h.sendSessionMessage).not.toHaveBeenCalled();
       expect(h.row().providerMetadata).toBeNull();
@@ -212,14 +211,7 @@ describe('real supervisor and startup configuration phase ordering', () => {
         // The new runtime's initial model must agree with its durable desired
         // selection now that this fixture executes the real startup finalizer.
         await h.repository.updateSession(h.session.id, { model: 'third' });
-        const replacement = createTestProcessHandle({
-          providerSessionId: 'thread',
-          sessionCreationOutcome: { kind: 'resumed' },
-          connection: h.handle.connection,
-        });
-        replacement.configOptions = startupConfigOptions('third');
-        exitChildWithCode(unsafeCoerce<MockChildProcess>(replacement.child));
-        h.factory.mockResolvedValueOnce(replacement);
+        const replacement = h.prepareReplacement();
         await h.service.startSession(h.session.id, { initialPrompt: 'Replacement prompt' });
         expect(h.manager.getClient(h.session.id)).toBe(replacement);
         expect(replacement.isRunning()).toBe(true);
@@ -245,7 +237,7 @@ describe('real supervisor and startup configuration phase ordering', () => {
   it.each(['stop', 'exit', 'replacement'] as const)(
     'rejects a delayed pending-source snapshot after %s through the existing CAS guard',
     async (outcome) => {
-      const h = setupSupervisor();
+      const h = setupSupervisor(modelAndModeOptions);
       const observations = vi.spyOn(h.config, 'applyConfigOptionsUpdateDelta');
       const starting = h.service.startSession(h.session.id);
       await h.identity.started;
@@ -265,7 +257,7 @@ describe('real supervisor and startup configuration phase ordering', () => {
       h.config.applyConfigOptionsUpdateDelta(
         h.session.id,
         h.handle,
-        startupConfigOptions('second'),
+        modelAndModeOptions('second'),
         source
       );
       const write = persistence.mock.results[0]?.value;
@@ -280,15 +272,9 @@ describe('real supervisor and startup configuration phase ordering', () => {
       }
       expect(source?.()).toBe(false);
       let replacementStart: Promise<void> | undefined;
-      let replacement: ReturnType<typeof createTestProcessHandle> | undefined;
+      let replacement: AcpProcessHandle | undefined;
       if (outcome === 'replacement') {
-        replacement = createTestProcessHandle({
-          providerSessionId: 'thread',
-          sessionCreationOutcome: { kind: 'resumed' },
-          connection: h.handle.connection,
-        });
-        replacement.configOptions = startupConfigOptions('third');
-        exitChildWithCode(unsafeCoerce<MockChildProcess>(replacement.child));
+        replacement = h.prepareReplacement();
         const installed = deferred<AcpProcessHandle>();
         const create = h.runtimeManager.getOrCreateClient;
         h.runtimeManager.getOrCreateClient = vi.fn(async (...args) => {
@@ -296,7 +282,6 @@ describe('real supervisor and startup configuration phase ordering', () => {
           installed.resolve(handle);
           return handle;
         });
-        h.factory.mockResolvedValueOnce(replacement);
         replacementStart = h.service.startSession(h.session.id);
         expect(await installed.promise).toBe(replacement);
         expect(h.manager.getClient(h.session.id)).toBe(replacement);
@@ -305,7 +290,7 @@ describe('real supervisor and startup configuration phase ordering', () => {
       h.config.applyConfigOptionsUpdateDelta(
         h.session.id,
         h.handle,
-        startupConfigOptions('first'),
+        modelAndModeOptions('first'),
         source
       );
       h.emitNative('first');
@@ -328,24 +313,8 @@ describe('real supervisor and startup configuration phase ordering', () => {
   );
 });
 
-vi.mock('@/backend/services/codex-accounts', () => ({
-  NATIVE_DEFAULT_CODEX_ACCOUNT_ID: 'codex-native-default',
-  codexAccountService: {
-    getRuntimeContext: vi.fn(async (accountId = 'codex-native-default') => ({
-      accountId,
-      homeDir: '/test/codex',
-      sessionsDir: '/test/codex/sessions',
-      env: { CODEX_HOME: '/test/codex' },
-    })),
-    getPreviewRuntimeContext: vi.fn(async ({ accountId = 'codex-native-default' } = {}) => ({
-      accountId,
-      homeDir: '/test/codex',
-      sessionsDir: '/test/codex/sessions',
-      env: { CODEX_HOME: '/test/codex' },
-    })),
-    withAccountReservation: vi.fn(async (input, create) =>
-      create(input.accountId ?? 'codex-native-default')
-    ),
-    getUsage: vi.fn(),
-  },
-}));
+vi.mock('@/backend/services/codex-accounts', () =>
+  import('@/backend/services/session/service/accounts/codex-accounts.test-helpers').then(
+    ({ createCodexAccountsMock }) => createCodexAccountsMock()
+  )
+);

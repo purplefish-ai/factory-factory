@@ -12,10 +12,13 @@ import { isDeepStrictEqual } from 'node:util';
  * client integration) build on this store.
  *
  * ARCH-02: No runtime service capsule dependencies. The workspace-local pure
- * read-state adapter is allowed; flow and sidebar derivation functions remain
- * injected via configure() at startup through the orchestration layer.
+ * read-state adapter uses shared predicates. Orchestration configures
+ * sidebar projection and Done persistence at startup.
  */
-import { assembleWorkspaceDerivedState } from '@/backend/lib/workspace-derived-state';
+import {
+  assembleWorkspaceDerivedState,
+  type WorkspaceDerivedStateFns,
+} from '@/backend/lib/workspace-derived-state';
 import { SERVICE_CACHE_TTL_MS } from '@/backend/services/constants';
 import { createLogger } from '@/backend/services/logger.service';
 import { toWorkspaceDerivedStateInput } from '@/backend/services/workspace/service/state/workspace-read-state';
@@ -28,9 +31,7 @@ import type {
   WorkspaceSidebarStatus,
 } from '@/shared/core';
 import type { SessionSummary } from '@/shared/session-runtime';
-import type { WorkspaceCiObservation, WorkspaceFlowPhase } from '@/shared/workspace-flow-state';
 import { deriveWorkspacePRSelection } from '@/shared/workspace-pr';
-import type { WorkspacePRSummary } from '@/shared/workspace-pr-summary';
 import {
   snapshotFieldGroups as FIELD_GROUP_MAPPINGS,
   snapshotRequiredFields,
@@ -67,30 +68,7 @@ export type { SnapshotUpdateInput } from '@/shared/workspace-projection-fields';
  * These are provided via configure() from the orchestration layer,
  * keeping this service free of domain imports.
  */
-export interface SnapshotDerivationFns {
-  deriveFlowState: (input: {
-    prSummary?: WorkspacePRSummary;
-    prUrl: string | null;
-    prState: PRState;
-    prCiStatus: CIStatus;
-    prUpdatedAt: string | null; // NOTE: string, not Date -- snapshot stores ISO strings
-    ratchetEnabled: boolean;
-    ratchetState: RatchetState;
-  }) => {
-    phase: WorkspaceFlowPhase;
-    ciObservation: WorkspaceCiObservation;
-    hasActivePr: boolean;
-    isWorking: boolean;
-    shouldAnimateRatchetButton: boolean;
-  };
-  deriveSidebarStatus: (input: {
-    isWorking: boolean;
-    prSummary?: WorkspacePRSummary;
-    prUrl: string | null;
-    prState: PRState | null;
-    prCiStatus: CIStatus | null;
-    ratchetState: RatchetState | null;
-  }) => WorkspaceSidebarStatus;
+export interface SnapshotDerivationFns extends WorkspaceDerivedStateFns {
   /**
    * Persist a changed entry into Done so the column keeps its order across
    * restarts. Called synchronously; the writer owns ordering and failures.
@@ -117,6 +95,8 @@ export interface SnapshotRemovedEvent {
 }
 
 export interface SnapshotUpsertResult {
+  /** Present when the PR group was accepted by revision or timestamp, even if unchanged. */
+  prAccepted?: true;
   accepted: boolean;
   changed: boolean;
   emitted: boolean;
@@ -246,7 +226,6 @@ export class WorkspaceSnapshotStore extends EventEmitter {
   // Defaults make partial legacy entries usable, but only accepted input values
   // count toward the versioned complete-summary contract.
   private hydratedFields = new Map<string, Set<SnapshotField>>();
-  private rawSessionIsWorkingByWorkspaceId = new Map<string, boolean>();
   private readonly branches = new BranchFreshness();
   private readonly persistedDone = new PersistedDoneEntries();
   private readonly prFreshness = new PrProjectionFreshness();
@@ -291,26 +270,6 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     return true;
   }
 
-  private assignRawField(
-    entry: WorkspaceSnapshotEntry,
-    update: SnapshotUpdateInput,
-    field: SnapshotField
-  ): boolean {
-    if (field !== 'isWorking') {
-      return this.assignField(entry, update, field);
-    }
-
-    const nextIsWorking = update.isWorking;
-    if (
-      nextIsWorking === undefined ||
-      nextIsWorking === this.rawSessionIsWorkingByWorkspaceId.get(entry.workspaceId)
-    ) {
-      return false;
-    }
-    this.rawSessionIsWorkingByWorkspaceId.set(entry.workspaceId, nextIsWorking);
-    return true;
-  }
-
   /**
    * Configure derivation functions. Must be called before any upsert operations.
    * Typically called from domain-bridges orchestrator at startup.
@@ -334,7 +293,6 @@ export class WorkspaceSnapshotStore extends EventEmitter {
    * Create a new default snapshot entry for a workspace.
    */
   private createDefaultEntry(workspaceId: string, projectId: string): WorkspaceSnapshotEntry {
-    this.rawSessionIsWorkingByWorkspaceId.set(workspaceId, false);
     this.hydratedFields.set(workspaceId, new Set());
     const initQueuePosition = this.initQueuePositions.get(workspaceId);
     return {
@@ -459,8 +417,9 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     ts: number,
     newerPrRevision: boolean,
     preserveRatchetTimestamp: boolean
-  ): { accepted: boolean; rawChanged: boolean } {
+  ) {
     let accepted = false;
+    let prAccepted = false;
     let rawChanged = false;
     const hydrated = this.hydratedFields.get(entry.workspaceId) ?? new Set<SnapshotField>();
     this.hydratedFields.set(entry.workspaceId, hydrated);
@@ -469,10 +428,11 @@ export class WorkspaceSnapshotStore extends EventEmitter {
         continue;
       }
       accepted = true;
+      prAccepted ||= mapping.group === 'pr';
       this.advanceGroupTimestamp(entry, mapping.group, ts, preserveRatchetTimestamp);
       this.prFreshness.accept(entry.workspaceId, update, mapping.group);
       for (const field of mapping.fields) {
-        if (this.assignRawField(entry, update, field)) {
+        if (this.assignField(entry, update, field)) {
           rawChanged = true;
         }
         if (update[field] !== undefined) {
@@ -480,7 +440,7 @@ export class WorkspaceSnapshotStore extends EventEmitter {
         }
       }
     }
-    return { accepted, rawChanged };
+    return { accepted, prAccepted, rawChanged };
   }
 
   private updateSummaryCompleteness(entry: WorkspaceSnapshotEntry): boolean {
@@ -494,28 +454,16 @@ export class WorkspaceSnapshotStore extends EventEmitter {
   }
 
   /**
-   * Recompute all derived state fields on an entry using the injected
-   * derivation functions.
+   * Project the accepted fields. isWorking is merged under the session clock.
    */
   private recomputeDerivedState(entry: WorkspaceSnapshotEntry): boolean {
-    const sessionIsWorking = this.rawSessionIsWorkingByWorkspaceId.get(entry.workspaceId) ?? false;
-    const flowState = this.derive.deriveFlowState({
-      prSummary: entry.prSummary,
-      prUrl: entry.prUrl,
-      prState: entry.prState,
-      prCiStatus: entry.prCiStatus,
-      prUpdatedAt: entry.prUpdatedAt,
-      ratchetEnabled: entry.ratchetEnabled,
-      ratchetState: entry.ratchetState,
-    });
     const derivedState = assembleWorkspaceDerivedState(
       toWorkspaceDerivedStateInput(entry, {
         sessionSummaries: entry.sessionSummaries,
-        sessionIsWorking,
+        sessionIsWorking: entry.isWorking,
         pendingRequestType: entry.pendingRequestType,
-        flowState,
       }),
-      { deriveSidebarStatus: this.derive.deriveSidebarStatus }
+      this.derive
     );
 
     let changed = false;
@@ -529,10 +477,6 @@ export class WorkspaceSnapshotStore extends EventEmitter {
         Object.assign(entry, selection);
         changed = true;
       }
-    }
-    if (entry.isWorking !== derivedState.isWorking) {
-      entry.isWorking = derivedState.isWorking;
-      changed = true;
     }
     if (entry.flowPhase !== derivedState.flowPhase) {
       entry.flowPhase = derivedState.flowPhase;
@@ -696,23 +640,22 @@ export class WorkspaceSnapshotStore extends EventEmitter {
       return { accepted: false, changed: false, emitted: false };
     }
 
-    // Derived state is now a pure function of the entry's raw fields, so this
-    // recompute never disagrees with `mergeResult.rawChanged` in practice --
-    // there is no longer a time-sensitive input (e.g. the old CI grace
-    // period) that could change the derived output on its own. It still runs
-    // on every upsert because it writes the entry's derived fields as a side
-    // effect (not just this boolean); `derivedChanged` stays in the guard
-    // below as a defensive fallback rather than a load-bearing case.
+    // Recompute from the merged entry before observing column transitions.
     const derivedChanged = this.recomputeDerivedState(entry);
     this.observeColumnEntry(entry, previous, isNewEntry, ts);
     const summaryChanged = this.updateSummaryCompleteness(entry);
-    if (!(isNewEntry || mergeResult.rawChanged || derivedChanged || summaryChanged)) {
+    const changed = isNewEntry || mergeResult.rawChanged || derivedChanged || summaryChanged;
+    if (changed) {
+      this.publishEntry(workspaceId, entry, source, oldProjectId);
+    } else {
       logger.debug('Snapshot update accepted without value changes', { workspaceId, source });
-      return { accepted: true, changed: false, emitted: false };
     }
-
-    this.publishEntry(workspaceId, entry, source, oldProjectId);
-    return { accepted: true, changed: true, emitted: true };
+    return {
+      accepted: true,
+      ...(grouped.prAccepted && { prAccepted: true }),
+      changed,
+      emitted: changed,
+    };
   }
 
   /** Creation facts can seed membership, but never replace observations or removals. */
@@ -899,7 +842,6 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     // Delete from entries map
     this.entries.delete(workspaceId);
     this.hydratedFields.delete(workspaceId);
-    this.rawSessionIsWorkingByWorkspaceId.delete(workspaceId);
 
     // Remove from project index
     const projectSet = this.projectIndex.get(entry.projectId);
@@ -978,7 +920,6 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     this.entries.clear();
     this.hydratedFields.clear();
     this.projectIndex.clear();
-    this.rawSessionIsWorkingByWorkspaceId.clear();
     this.nameTimestamps.clear();
     this.initQueuePositions.clear();
     this.branches.clear();

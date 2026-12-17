@@ -7,6 +7,7 @@ import { type UseChatStateReturn, useChatState } from '@/client/features/chat/us
 import type { ChatMessage } from '@/lib/chat-protocol';
 import { TextRenderer } from './agent-activity/message-renderers/stream-event-renderer';
 import { StreamingTextProvider } from './agent-activity/message-renderers/streaming-text-context';
+import { testHandoff } from './pending-submissions.test-helpers';
 import { STREAM_DELTA_WINDOW_MS } from './stream-delta-coalescer';
 
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
@@ -19,21 +20,14 @@ const send = () => true;
 
 interface ChatStateHarnessProps {
   dbSessionId: string;
-  connected: boolean;
   chatRef: { current: UseChatStateReturn | null };
   renders: { count: number };
   showReply: boolean;
 }
 
-function ChatStateHarness({
-  dbSessionId,
-  connected,
-  chatRef,
-  renders,
-  showReply,
-}: ChatStateHarnessProps) {
+function ChatStateHarness({ dbSessionId, chatRef, renders, showReply }: ChatStateHarnessProps) {
   renders.count += 1;
-  const chat = useChatState({ dbSessionId, send, connected });
+  const chat = useChatState({ handoffRef: testHandoff(dbSessionId), dbSessionId, send });
   chatRef.current = chat;
   if (!showReply) {
     return null;
@@ -52,13 +46,11 @@ function renderChatState(initialSessionId: string, { showReply = false } = {}) {
   const chatRef: { current: UseChatStateReturn | null } = { current: null };
   const renders = { count: 0 };
   let sessionId = initialSessionId;
-  let connected = true;
 
   const render = () =>
     root.render(
       createElement(ChatStateHarness, {
         dbSessionId: sessionId,
-        connected,
         chatRef,
         renders,
         showReply,
@@ -76,10 +68,6 @@ function renderChatState(initialSessionId: string, { showReply = false } = {}) {
     chat,
     container,
     renders,
-    setConnected: (value: boolean) => {
-      connected = value;
-      act(render);
-    },
     switchSession: (value: string) => {
       sessionId = value;
       act(render);
@@ -176,7 +164,7 @@ describe('useChatState stream delta coalescing', () => {
     const harness = renderChatState('session-A');
     try {
       receiveDeltas(harness, ['Hel', 'lo'], 0);
-      harness.setConnected(false);
+      act(() => harness.chat().handleDisconnected());
       expect(assistantText(harness.chat().messages)).toBe('Hello');
     } finally {
       harness.unmount();
@@ -245,7 +233,7 @@ describe('useChatState stream delta coalescing', () => {
             offset += word.length;
           }
           if (time % 170 === 60) {
-            harness.chat().handleMessage({ type: 'task_notification', message: `tick ${time}` });
+            harness.chat().handleMessage({ type: 'slash_commands', slashCommands: [] });
           }
         });
         act(() => {

@@ -65,17 +65,6 @@ vi.mock('@/backend/services/logger.service', () => ({
 
 import { schedulerService } from './scheduler.service';
 
-function createDeferred<T>() {
-  let resolve: ((value: T | PromiseLike<T>) => void) | undefined;
-  const promise = new Promise<T>((innerResolve) => {
-    resolve = innerResolve;
-  });
-  return {
-    promise,
-    resolve: (value: T) => resolve?.(value),
-  };
-}
-
 const checkedAt = new Date('2026-07-17T12:00:00.000Z');
 
 function discoveryWorkspace({
@@ -513,7 +502,7 @@ describe('SchedulerService', () => {
     });
 
     it('does not overlap periodic batches when previous tick is still running', async () => {
-      const deferredSync = createDeferred<{
+      const deferredSync = Promise.withResolvers<{
         success: boolean;
         snapshot: { prNumber: number; prState: string; prReviewState: null; prCiStatus: string };
       }>();
@@ -551,7 +540,7 @@ describe('SchedulerService', () => {
     });
 
     it('waits for in-flight sync work before stopping', async () => {
-      const deferredSync = createDeferred<{
+      const deferredSync = Promise.withResolvers<{
         success: boolean;
         snapshot: { prNumber: number; prState: string; prReviewState: null; prCiStatus: string };
       }>();
@@ -614,7 +603,7 @@ describe('SchedulerService', () => {
       // The redundant `start()` must not reset the guard: the run in flight
       // still has to see the abort when shutdown arrives, or a long batch
       // keeps hitting GitHub and Prisma through teardown.
-      const deferredSync = createDeferred<{
+      const deferredSync = Promise.withResolvers<{
         success: boolean;
         snapshot: { prNumber: number; prState: string; prReviewState: null; prCiStatus: string };
       }>();

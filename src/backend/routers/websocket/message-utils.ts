@@ -42,10 +42,11 @@ export function parseWebSocketMessage<TSchema extends z.ZodType>(
   let rawMessage: unknown;
   try {
     rawMessage = JSON.parse(toMessageString(data));
-  } catch (error) {
+  } catch {
     logger.warn(`Invalid ${description} format`, {
       ...meta,
-      error: error instanceof Error ? error.message : String(error),
+      // JSON syntax errors can include a verbatim slice of the frame.
+      error: 'Invalid JSON',
     });
     return null;
   }
@@ -54,7 +55,7 @@ export function parseWebSocketMessage<TSchema extends z.ZodType>(
   if (!parseResult.success) {
     logger.warn(`Invalid ${description} format`, {
       ...meta,
-      errors: parseResult.error.issues,
+      errors: parseResult.error.issues.map(({ code, path }) => ({ code, path })),
     });
     return null;
   }

@@ -1,16 +1,17 @@
 import { z } from 'zod';
 import { type PrismaModelName, prismaModelNames } from '@/backend/services/registry';
-import { questionResponsesRecoveryProfile } from '@/shared/schemas/question-responses-recovery.schema';
+import { promptRecoveryProfile } from '@/shared/schemas/prompt-recovery.schema';
 import {
   type RecoveryMetadata,
-  questionResponsesModelCoverage,
+  currentRecoveryProfile,
+  recoveryExclusions,
   recoveryMetadataSchema,
 } from '@/shared/schemas/recovery-envelope.schema';
 
 const coverage: Record<
   PrismaModelName,
   Omit<RecoveryMetadata['coverage'][number], 'model'>
-> = questionResponsesModelCoverage;
+> = currentRecoveryProfile.coverage;
 
 export function assertRecoveryModelCoverage(modelNames: readonly string[]): void {
   const names = new Set(modelNames);
@@ -22,29 +23,18 @@ export function assertRecoveryModelCoverage(modelNames: readonly string[]): void
   }
 }
 export function createBaseRecoveryManifest(): RecoveryMetadata & {
-  profile: typeof questionResponsesRecoveryProfile;
+  profile: typeof promptRecoveryProfile;
 } {
   assertRecoveryModelCoverage(prismaModelNames);
-  return recoveryMetadataSchema
-    .safeExtend({ profile: z.literal(questionResponsesRecoveryProfile) })
-    .parse({
-      version: 1,
-      profile: questionResponsesRecoveryProfile,
-      status: 'PARTIAL',
-      capabilities: {
-        baseJson: 1,
-        periodicConfig: 1,
-        periodicHistory: 1,
-        automationDefinitions: 1,
-        slackConnections: 1,
-        questionResponses: 1,
-      },
-      coverage: Object.entries(coverage).map(([model, entry]) => ({
-        model,
-        ...entry,
-      })),
-      exclusions: recoveryMetadataSchema.shape.exclusions.element.options.filter(
-        (exclusion) => exclusion !== 'PHYSICAL_NULLABLE_JSON_FIDELITY'
-      ),
-    });
+  return recoveryMetadataSchema.safeExtend({ profile: z.literal(promptRecoveryProfile) }).parse({
+    version: 1,
+    profile: promptRecoveryProfile,
+    status: 'PARTIAL',
+    capabilities: currentRecoveryProfile.capabilities,
+    coverage: Object.entries(coverage).map(([model, entry]) => ({
+      model,
+      ...entry,
+    })),
+    exclusions: recoveryExclusions(promptRecoveryProfile),
+  });
 }

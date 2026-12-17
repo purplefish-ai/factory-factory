@@ -1,4 +1,3 @@
-export { AdversarialReviewButton } from './adversarial-review-button';
 export { OpenDevAppAction } from './open-dev-app-action';
 export { WorkspacePrChip } from './workspace-pr-chip';
 export { ToggleRightPanelButton } from './toggle-right-panel-button';

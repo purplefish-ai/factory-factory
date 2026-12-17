@@ -1,23 +1,15 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { PrismaClient } from '@prisma-gen/client';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { terminalSessionAccessor } from './terminal-session.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: { id: 'p', name: 'P', slug: 'p', repoPath: '/tmp/p', worktreeBasePath: '/tmp/w' },
   });
@@ -32,9 +24,6 @@ beforeAll(async () => {
     },
   });
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 it('joins the workspace without its startup log or creation metadata', async () => {
   const session = await terminalSessionAccessor.findById('t');

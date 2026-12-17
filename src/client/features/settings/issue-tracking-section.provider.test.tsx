@@ -5,12 +5,12 @@ import { TRPCClientError } from '@trpc/client';
 import { getQueryKey } from '@trpc/react-query';
 import { observable } from '@trpc/server/observable';
 import { act, createElement, type ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trpc } from '@/client/data/trpc';
 import { IssueProvider } from '@/shared/core/enums';
 import { settle } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { ProjectIssueTrackingCard } from './issue-tracking-section';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -43,7 +43,7 @@ vi.mock('@/components/ui/select', () => ({
   SelectValue: () => null,
 }));
 
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 let queryClient: QueryClient;
 let serverProvider: IssueProvider;
@@ -148,7 +148,6 @@ function expectProvider(provider: IssueProvider) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   saves.length = 0;
   lists.length = 0;
   deferLists = false;
@@ -157,17 +156,11 @@ beforeEach(() => {
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 
-afterEach(() => {
-  act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanupSync(() => queryClient.clear()));
 
 describe('issue provider selection', () => {
   it.each([IssueProvider.GITHUB, IssueProvider.LINEAR])(

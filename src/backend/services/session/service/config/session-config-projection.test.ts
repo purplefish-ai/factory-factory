@@ -18,9 +18,7 @@ const catalogModel: ModelCatalog[number] = {
   isDefault: true,
 };
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 vi.mock('@/backend/services/settings', () => ({ userSettingsService: {} }));
 
 function ready(resolved: ResolvedSessionConfigProjection) {
@@ -30,15 +28,7 @@ function ready(resolved: ResolvedSessionConfigProjection) {
   }
   return current;
 }
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
+
 function options(model = 'stored'): SessionConfigOption[] {
   return [
     {
@@ -85,9 +75,8 @@ function setup() {
   const domain = {
     finishLoad: vi.fn(),
     emitDelta: vi.fn(),
-    consumeInitialMessage: vi.fn(() => null),
   };
-  const config = new SessionConfigService({
+  const { reader: config } = new SessionConfigService({
     repository: unsafeCoerce(repository),
     runtimeManager: unsafeCoerce(runtime),
     launchOptionsService: launchOptions,
@@ -136,7 +125,7 @@ function setup() {
   };
 }
 function blockCatalog(test: ReturnType<typeof setup>, result: Promise<ModelCatalog>) {
-  const discovering = deferred<void>();
+  const discovering = Promise.withResolvers<void>();
   test.fetchModels.mockImplementationOnce(() => {
     discovering.resolve();
     return result;
@@ -158,7 +147,7 @@ function pauseProjection(
     test.fetchModels.mockResolvedValue([catalogModel]);
   }
   if (stage === 'catalog') {
-    const catalog = deferred<ModelCatalog>();
+    const catalog = Promise.withResolvers<ModelCatalog>();
     const discovering = blockCatalog(test, catalog.promise);
     return {
       async reached() {
@@ -169,8 +158,8 @@ function pauseProjection(
         catalogFails ? catalog.reject(catalogError) : catalog.resolve([catalogModel]),
     };
   }
-  const blocked = deferred<typeof session>();
-  const reading = deferred<void>();
+  const blocked = Promise.withResolvers<typeof session>();
+  const reading = Promise.withResolvers<void>();
   if (stage === 'latest read') {
     test.repository.getSessionById.mockResolvedValueOnce(session);
   }
@@ -275,11 +264,6 @@ describe('load configuration projection', () => {
           calls.push('publish');
           test.domain.emitDelta(_id, event);
         },
-        consumeInitialMessage: () => {
-          calls.push('consume');
-          return 'Initial text';
-        },
-        enqueue: () => ({ position: 0 }),
       };
       const load = new SessionLoadService(
         unsafeCoerce({
@@ -289,10 +273,6 @@ describe('load configuration projection', () => {
           getCachedCommands: () => {
             calls.push('commands');
             return Promise.resolve([]);
-          },
-          tryDispatchNextMessage: () => {
-            calls.push('dispatch');
-            return Promise.resolve();
           },
         })
       );
@@ -314,17 +294,8 @@ describe('load configuration projection', () => {
           ]),
         },
         { type: 'slash_commands' },
-        { type: 'message_state_changed' },
       ]);
-      expect(calls).toEqual([
-        'runtime',
-        'publish',
-        'publish',
-        'publish',
-        'consume',
-        'publish',
-        'dispatch',
-      ]);
+      expect(calls).toEqual(['runtime', 'publish', 'publish', 'publish']);
       expect(test.fetchModels).toHaveBeenCalledTimes(1);
       expect(test.repository.getSessionById).toHaveBeenCalledTimes(
         origin === 'live after initial read' ? 3 : 2
@@ -340,8 +311,8 @@ describe('load configuration projection', () => {
       test.setHandle(options('retired'));
       test.repository.getSessionById.mockResolvedValue(row('CODEX', options('durable')));
       // The convenience readers resolve through the reader that owns them.
-      const resolve = test.config.reader.getSessionConfigProjection.bind(test.config.reader);
-      vi.spyOn(test.config.reader, 'getSessionConfigProjection').mockImplementation(async (id) => {
+      const resolve = test.config.getSessionConfigProjection.bind(test.config);
+      vi.spyOn(test.config, 'getSessionConfigProjection').mockImplementation(async (id) => {
         const resolved = await resolve(id);
         queueMicrotask(test.retireHandle);
         return resolved;
@@ -404,7 +375,7 @@ describe('load configuration projection', () => {
     expect(test.repository.updateSession).not.toHaveBeenCalled();
   });
 
-  it('bounds repeated retirement without config publication or consuming initial text', async () => {
+  it('bounds repeated retirement without config publication', async () => {
     const test = setup();
     test.setHandle();
     test.repository.getSessionById.mockImplementation(() => {
@@ -432,7 +403,6 @@ describe('load configuration projection', () => {
     });
     await expect(test.load.completeLoad(prepared)).rejects.toThrow('retired repeatedly');
     expect(test.domain.emitDelta).not.toHaveBeenCalled();
-    expect(test.domain.consumeInitialMessage).not.toHaveBeenCalled();
     expect(test.repository.getSessionById).toHaveBeenCalledTimes(3);
     expect(test.repository.updateSession).not.toHaveBeenCalled();
   });
@@ -459,7 +429,6 @@ describe('load configuration projection', () => {
       await expect(test.load.completeLoad(prepared)).rejects.toThrow('storage unavailable');
       expect(test.fetchModels).toHaveBeenCalledTimes(stage === 'latest' ? 1 : 0);
       expect(test.domain.emitDelta).not.toHaveBeenCalled();
-      expect(test.domain.consumeInitialMessage).not.toHaveBeenCalled();
       expect(test.repository.updateSession).not.toHaveBeenCalled();
     }
   );
@@ -526,7 +495,7 @@ describe('load configuration projection', () => {
 
   it('uses the latest stored options and observed model after catalog lookup', async () => {
     const test = setup();
-    const catalog = deferred<[]>();
+    const catalog = Promise.withResolvers<[]>();
     const discovering = blockCatalog(test, catalog.promise);
     const reading = test.config.getSessionConfigProjection('session');
     await discovering;
@@ -618,7 +587,7 @@ describe('load configuration projection', () => {
 
   it('coalesces concurrent successful catalog discovery and keeps cached reads passive', async () => {
     const test = setup();
-    const discovery = deferred<ModelCatalog>();
+    const discovery = Promise.withResolvers<ModelCatalog>();
     const discovering = blockCatalog(test, discovery.promise);
     const reads = [
       test.config.getSessionConfigProjection('session'),
@@ -705,7 +674,7 @@ describe('load configuration projection', () => {
     'preserves latest native display options without consuming launch effort %j',
     async (reasoningEffort) => {
       const test = setup();
-      const catalog = deferred<ModelCatalog>();
+      const catalog = Promise.withResolvers<ModelCatalog>();
       const discovering = blockCatalog(test, catalog.promise);
       const reading = test.config.getSessionConfigProjection('session');
       await discovering;
@@ -858,7 +827,6 @@ describe('load configuration projection', () => {
       }
       await expect(test.load.completeLoad(prepared)).rejects.toThrow('storage unavailable');
       expect(test.domain.emitDelta).not.toHaveBeenCalled();
-      expect(test.domain.consumeInitialMessage).not.toHaveBeenCalled();
       expect(test.repository.updateSession).not.toHaveBeenCalled();
     }
   );

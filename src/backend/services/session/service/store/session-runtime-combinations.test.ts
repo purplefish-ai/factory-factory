@@ -50,18 +50,18 @@ describe('session runtime combination report', () => {
   it('counts each write and logs a meaningless combination once per caller within the interval', () => {
     const domain = new SessionDomainService();
 
-    // A prompt starts, then a runtime error arrives while it is still working:
-    // markError keeps the previous process state and activity.
+    // Legacy snapshots can still contain this combination. Keep observing
+    // the snapshot boundary even though the prompt writer no longer emits it.
+    const legacy = snapshot('error', 'alive', 'WORKING');
     domain.markRunning('s1');
-    domain.markError('s1', 'Provider failed');
+    domain.setRuntimeSnapshot('s1', legacy);
     domain.markRunning('s1');
-    domain.markError('s1', 'Provider failed again');
+    domain.setRuntimeSnapshot('s1', legacy);
 
     expect(domain.getRuntimeSnapshot('s1')).toMatchObject({
       phase: 'error',
       processState: 'alive',
       activity: 'WORKING',
-      errorMessage: 'Provider failed again',
     });
     const report = domain.runtimeCombinations.counts();
     expect(report.combinations).toMatchObject({
@@ -77,7 +77,7 @@ describe('session runtime combination report', () => {
       {
         combination: 'error/alive/WORKING',
         verdict: 'meaningless',
-        caller: 'markError',
+        caller: 'setRuntimeSnapshot',
         count: 2,
       },
     ]);
@@ -89,7 +89,7 @@ describe('session runtime combination report', () => {
           combination: 'error/alive/WORKING',
           verdict: 'meaningless',
           previous: 'running/alive/WORKING',
-          caller: 'markError',
+          caller: 'setRuntimeSnapshot',
           occurrences: 1,
           suppressedSinceLastLog: 0,
         },
@@ -98,12 +98,12 @@ describe('session runtime combination report', () => {
 
     vi.advanceTimersByTime(FLAGGED_LOG_INTERVAL_MS);
     domain.markRunning('s2');
-    domain.markError('s2');
+    domain.setRuntimeSnapshot('s2', legacy);
 
     expect(flaggedLines()).toHaveLength(2);
     expect(flaggedLines()[1]?.[1]).toMatchObject({
       sessionId: 's2',
-      caller: 'markError',
+      caller: 'setRuntimeSnapshot',
       occurrences: 3,
       suppressedSinceLastLog: 1,
     });
@@ -166,6 +166,7 @@ describe('session runtime combination report', () => {
     domain.markIdle('s1', 'alive');
     release();
     domain.markRunning('s1');
+    domain.markError('s1', 'Provider failed');
     domain.setRuntimeSnapshot('s1', { ...snapshot('stopping', 'alive', 'IDLE') });
     domain.markProcessExit('s1', 0);
     domain.setRuntimeSnapshot('s1', snapshot('idle', 'stopped', 'IDLE'));

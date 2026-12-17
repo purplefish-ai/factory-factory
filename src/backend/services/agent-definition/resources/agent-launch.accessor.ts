@@ -1,7 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
 import { ApplicationError } from '@/backend/lib/application-error';
 import { agentClaimResultSchema, agentResolvedExecutionConfigSchema } from '@/shared/agent-runtime';
-import { initialAttemptSchema, initialDeliveryEvidenceSchema } from '@/shared/event-agent-delivery';
+import {
+  initialAttemptFields,
+  sameInitialSend,
+  initialAttemptSchema,
+  initialDeliveryEvidenceSchema,
+} from '@/shared/event-agent-delivery';
 import { eventAgentExecutionSchema } from '@/shared/event-agent-launch';
 import {
   eventLaunchPreparationSchema,
@@ -56,22 +61,14 @@ export function launchSnapshot(run: Awaited<ReturnType<typeof currentLaunch>>) {
   if (run.eventId !== null && input.eventId !== run.eventId) {
     launchConflict();
   }
-  const attempt = initialAttemptSchema.parse({
-    runId: run.id,
-    sessionId: run.reservedSessionId,
-    workerGeneration: run.workerGeneration,
-    attemptGeneration: run.attemptGeneration,
-    messageId: run.initialDelivery.messageId,
-    sendAttemptId: run.initialDelivery.sendAttemptId,
-  });
+  const attempt = initialAttemptSchema.parse(initialAttemptFields(run));
   const evidence =
     run.initialDelivery.evidence === null
       ? null
       : initialDeliveryEvidenceSchema.parse(run.initialDelivery.evidence);
   if (
     run.initialDelivery.attemptGeneration !== run.attemptGeneration ||
-    (evidence &&
-      !isDeepStrictEqual({ ...evidence.attempt, workerGeneration: run.workerGeneration }, attempt))
+    (evidence && !sameInitialSend(evidence.attempt, attempt))
   ) {
     launchConflict();
   }

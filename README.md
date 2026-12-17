@@ -89,6 +89,11 @@ Then:
 
 ## Updating
 
+**Upgrading from 0.5.18 or earlier?** Pause new submissions and
+[drain the running server](CONTRIBUTING.md#upgrading-a-server-with-in-memory-prompt-queues)
+before updating. A database backup cannot recover messages that were still in
+memory when the old server stopped.
+
 When a newer stable release is available, the app shows a release notice.
 Supported installations include an **Update** button; other installations show a
 **How to update** button that expands installation instructions and the restart
@@ -102,10 +107,12 @@ Restarting stops terminals and run scripts. If another Factory Factory server
 was using the same installation when this server started, close the other
 servers and restart this `ff serve` server to enable automatic updates.
 Eligibility is checked at startup. The browser reconnects and reloads after the
-replacement is ready. Failed preparation keeps the current app running; failed
-migration or startup restores the previous package and database. On Linux the
-update allows node-pty's install script itself, so terminals keep working under
-npm 12.
+replacement is ready. Failed preparation keeps the current app running. If
+migration or startup fails, the updater attempts to restore the previous package
+and database. If that version cannot read the durable prompt schema, rollback
+stops. Preserve both database copies and recover with a compatible release. On
+Linux the update allows node-pty's install script itself, so terminals keep
+working under npm 12.
 
 Claude and Codex are bundled with Factory Factory. When a release includes newer
 runtime packages, their notices appear together and share the application
@@ -153,6 +160,29 @@ Project (a local git repository)
     ├── Agent sessions (Claude or Codex over ACP)
     └── Terminal, files, changes, and pull request state
 ```
+
+### Queued messages and uncertain delivery
+
+These controls are part of the upcoming 0.6.0 release. In 0.5.18, queued
+messages stay in memory and are lost when the server exits.
+
+Once the server accepts a message, you can close the tab. The server keeps the
+message and its attachments across restarts and sends it when the session is
+ready.
+
+If you see **Delivery unknown**, check the agent's work before deciding. An
+interrupted request may already have changed files or run a command. When the
+server cannot confirm an earlier send, later messages in that session wait.
+Other sessions can continue.
+
+- **Continue without resending** leaves the earlier result unknown and lets the
+  queue proceed once all uncertainties are resolved.
+- **Send again** starts a new attempt. It can repeat the earlier action.
+- **Discard local copy** removes a draft whose acceptance the browser could not
+  confirm. It cannot cancel work the server already accepted.
+
+After restoring a backup, review the waiting messages and cancel any that
+already ran before choosing **Resume waiting messages**.
 
 ### Local Claude accounts
 

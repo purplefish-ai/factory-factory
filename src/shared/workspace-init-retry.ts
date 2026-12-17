@@ -1,6 +1,33 @@
 import { z } from 'zod';
-import { initialAttemptSchema, initialDeliveryFenceSchema } from './event-agent-delivery';
+import type { WorkspaceStatus } from './core/enums';
+import {
+  initialAttemptFields,
+  sameInitialSend,
+  initialAttemptSchema,
+  initialDeliveryFenceSchema,
+} from './event-agent-delivery';
 import { eventLaunchPreparationSchema } from './event-agent-preparation';
+
+export const MAX_WORKSPACE_INIT_RETRIES = 3;
+
+export type WorkspaceRetryTransition =
+  | { from: 'FAILED'; to: 'NEW' | 'PROVISIONING' }
+  | { from: 'READY'; to: 'PROVISIONING' };
+
+/** The write also checks the retry budget atomically with the transition. */
+export function workspaceRetryBlocker(workspace: {
+  status: WorkspaceStatus;
+  worktreePath: string | null;
+  initErrorMessage: string | null;
+  archiveIncomplete: boolean;
+}) {
+  if (workspace.status === 'FAILED') {
+    return workspace.archiveIncomplete ? 'ARCHIVE_INCOMPLETE' : null;
+  }
+  return workspace.status === 'READY' && (!workspace.worktreePath || workspace.initErrorMessage)
+    ? null
+    : 'NOT_RETRYABLE';
+}
 
 export const workspaceRetryAvailabilitySchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('AVAILABLE') }),
@@ -72,14 +99,7 @@ export function parseWorkspaceRetryContext(
   ) {
     throw new Error('Event workspace retry identity changed');
   }
-  const attempt = initialAttemptSchema.parse({
-    runId: run.id,
-    sessionId: run.reservedSessionId,
-    workerGeneration: run.workerGeneration,
-    attemptGeneration: run.attemptGeneration,
-    messageId: run.initialDelivery.messageId,
-    sendAttemptId: run.initialDelivery.sendAttemptId,
-  });
+  const attempt = initialAttemptSchema.parse(initialAttemptFields(run));
   const context = workspaceRetryContextSchema.parse({
     projectId: target.projectId,
     workspaceId: target.workspaceId,
@@ -93,14 +113,7 @@ export function parseWorkspaceRetryContext(
     preparation: run.launchPreparation,
   });
   const recorded = context.fence.evidence?.attempt;
-  if (
-    recorded &&
-    (recorded.runId !== attempt.runId ||
-      recorded.sessionId !== attempt.sessionId ||
-      recorded.attemptGeneration !== attempt.attemptGeneration ||
-      recorded.messageId !== attempt.messageId ||
-      recorded.sendAttemptId !== attempt.sendAttemptId)
-  ) {
+  if (recorded && !sameInitialSend(recorded, attempt)) {
     throw new Error('Event delivery evidence identity changed');
   }
   return context;

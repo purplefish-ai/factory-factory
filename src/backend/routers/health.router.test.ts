@@ -9,7 +9,6 @@ import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 const mockQueryRaw = vi.fn();
 const mockGetEnvironment = vi.fn();
 const mockGetAppVersion = vi.fn();
-const mockGetApiUsageStats = vi.fn();
 const mockGetRuntimeCombinationReport = vi.fn();
 
 import { createHealthRouter } from './health.router';
@@ -35,9 +34,6 @@ describe('healthRouter', () => {
           warn: vi.fn(),
           error: vi.fn(),
         }),
-        rateLimiter: {
-          getApiUsageStats: () => mockGetApiUsageStats(),
-        },
         sessionDomainService: {
           runtimeCombinations: { counts: () => mockGetRuntimeCombinationReport() },
         },
@@ -50,13 +46,6 @@ describe('healthRouter', () => {
     mockGetEnvironment.mockReturnValue('development');
     mockGetAppVersion.mockReturnValue('0.1.0');
     mockQueryRaw.mockResolvedValue([{ '1': 1 }]);
-    mockGetApiUsageStats.mockReturnValue({
-      requestsLastMinute: 10,
-      requestsLastHour: 100,
-      totalRequests: 500,
-      queueDepth: 0,
-      isRateLimited: false,
-    });
   });
 
   describe('GET / (basic health)', () => {
@@ -140,13 +129,6 @@ describe('healthRouter', () => {
   describe('GET /all (comprehensive)', () => {
     it('returns overall status ok when all checks pass', async () => {
       mockQueryRaw.mockResolvedValue([{ '1': 1 }]);
-      mockGetApiUsageStats.mockReturnValue({
-        requestsLastMinute: 10,
-        requestsLastHour: 100,
-        totalRequests: 500,
-        queueDepth: 0,
-        isRateLimited: false,
-      });
 
       const response = await sendTestRequest(app, { path: '/health/all' });
 
@@ -155,18 +137,10 @@ describe('healthRouter', () => {
       expect(response.body).toHaveProperty('timestamp');
       expect(response.body).toHaveProperty('checks');
       expect(response.body).toHaveProperty('checks.database.status', 'ok');
-      expect(response.body).toHaveProperty('checks.rateLimiter.status', 'ok');
     });
 
     it('includes event-loop lag without affecting the overall status', async () => {
       mockQueryRaw.mockResolvedValue([{ '1': 1 }]);
-      mockGetApiUsageStats.mockReturnValue({
-        requestsLastMinute: 10,
-        requestsLastHour: 100,
-        totalRequests: 500,
-        queueDepth: 0,
-        isRateLimited: false,
-      });
       eventLoopMonitor.start();
 
       try {
@@ -213,34 +187,8 @@ describe('healthRouter', () => {
       expect(response.body).toHaveProperty('sessionRuntimeCombinations', counts);
     });
 
-    it('returns status degraded when rate limited', async () => {
-      mockQueryRaw.mockResolvedValue([{ '1': 1 }]);
-      mockGetApiUsageStats.mockReturnValue({
-        requestsLastMinute: 60,
-        requestsLastHour: 1000,
-        totalRequests: 5000,
-        queueDepth: 10,
-        isRateLimited: true,
-      });
-
-      const response = await sendTestRequest(app, { path: '/health/all' });
-
-      expect(response.status).toBe(200);
-      expect(response.body).toHaveProperty('status', 'degraded');
-      expect(response.body).toHaveProperty('checks.database.status', 'ok');
-      expect(response.body).toHaveProperty('checks.rateLimiter.status', 'degraded');
-      expect(response.body).toHaveProperty('checks.rateLimiter.details.isRateLimited', true);
-    });
-
     it('returns status error when database fails', async () => {
       mockQueryRaw.mockRejectedValue(new Error('Database connection lost'));
-      mockGetApiUsageStats.mockReturnValue({
-        requestsLastMinute: 10,
-        requestsLastHour: 100,
-        totalRequests: 500,
-        queueDepth: 0,
-        isRateLimited: false,
-      });
 
       const response = await sendTestRequest(app, { path: '/health/all' });
 
@@ -248,55 +196,10 @@ describe('healthRouter', () => {
       expect(response.body).toHaveProperty('status', 'error');
       expect(response.body).toHaveProperty('checks.database.status', 'error');
       expect(response.body).toHaveProperty('checks.database.details', 'Database connection lost');
-      expect(response.body).toHaveProperty('checks.rateLimiter.status', 'ok');
-    });
-
-    it('returns error status over degraded when both database fails and rate limited', async () => {
-      mockQueryRaw.mockRejectedValue(new Error('Database error'));
-      mockGetApiUsageStats.mockReturnValue({
-        requestsLastMinute: 60,
-        requestsLastHour: 1000,
-        totalRequests: 5000,
-        queueDepth: 10,
-        isRateLimited: true,
-      });
-
-      const response = await sendTestRequest(app, { path: '/health/all' });
-
-      expect(response.status).toBe(503);
-      expect(response.body).toHaveProperty('status', 'error');
-      expect(response.body).toHaveProperty('checks.database.status', 'error');
-      expect(response.body).toHaveProperty('checks.rateLimiter.status', 'degraded');
-    });
-
-    it('includes rate limiter stats', async () => {
-      mockQueryRaw.mockResolvedValue([{ '1': 1 }]);
-      mockGetApiUsageStats.mockReturnValue({
-        requestsLastMinute: 25,
-        requestsLastHour: 200,
-        totalRequests: 1000,
-        queueDepth: 5,
-        isRateLimited: false,
-      });
-
-      const response = await sendTestRequest(app, { path: '/health/all' });
-
-      expect(response.status).toBe(200);
-      expect(response.body).toHaveProperty('checks.rateLimiter.details', {
-        requestsLastMinute: 25,
-        isRateLimited: false,
-      });
     });
 
     it('handles unknown database error types', async () => {
       mockQueryRaw.mockRejectedValue('String error');
-      mockGetApiUsageStats.mockReturnValue({
-        requestsLastMinute: 10,
-        requestsLastHour: 100,
-        totalRequests: 500,
-        queueDepth: 0,
-        isRateLimited: false,
-      });
 
       const response = await sendTestRequest(app, { path: '/health/all' });
 

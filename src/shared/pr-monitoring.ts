@@ -8,7 +8,6 @@ export const PR_DEDICATED_WORKFLOW = 'pr-monitoring';
 export type {
   PRDeliveryRequest,
   PRFactPayload,
-  PRMonitoringControlPayload,
   PRMonitoringEventPayload,
   PRObservation,
   PRPauseReason,

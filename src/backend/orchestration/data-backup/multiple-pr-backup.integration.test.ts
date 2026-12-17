@@ -1,21 +1,12 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { exportDataSchema } from '@/shared/schemas/export-data.schema';
-import type { PrismaClient } from '@prisma-gen/client';
 import { dataBackupService } from './data-backup.service';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing test database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
 // Explicit published field mapping: v5 f16a9bd8e, v6 c2c6cce6a.
@@ -90,12 +81,7 @@ function publishedVersion5(exported: Awaited<ReturnType<typeof dataBackupService
     },
   };
 }
-let db: IntegrationDatabase;
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
-afterAll(async () => destroyIntegrationDatabase(db));
+const db = useIntegrationDatabase();
 beforeEach(async () => {
   await clearIntegrationDatabase(db.prisma);
   await db.prisma.project.create({

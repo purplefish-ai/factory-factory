@@ -19,10 +19,8 @@ import { executeSessionLoad } from './chat-load-adapter';
 export interface ChatMessageRouterServices {
   factories: SessionCommandFactories;
   execution: SessionExecutionCommandServices;
-  runtime: Parameters<SessionCommandFactories['createUserInputHandler']>[0]['acpRuntimeManager'];
   config: SessionCommandConfigService;
   permission: SessionPermissionCommandService;
-  prompt: Parameters<SessionCommandFactories['createUserInputHandler']>[0]['sessionService'];
   startup: Parameters<SessionCommandFactories['createStartHandler']>[0]['startupService'];
   dispatch: Pick<
     SessionDispatchService,
@@ -53,7 +51,6 @@ export function createChatCommandRegistry(
     createStartHandler,
     createStopHandler,
     createSteerQueuedMessageHandler,
-    createUserInputHandler,
   } = services.factories;
   const dispatch = (sessionId: string) => services.dispatch.tryDispatchNextMessage(sessionId);
   const registry: ChatCommandRegistry = {
@@ -63,14 +60,20 @@ export function createChatCommandRegistry(
       domain: services.execution.domain,
       backgroundDelivery: services.execution.backgroundDelivery,
     }),
-    user_input: createUserInputHandler({
-      humanMessageAccepted: services.execution.humanMessageAccepted,
-      acpRuntimeManager: services.runtime,
-      sessionService: services.prompt,
-      backgroundDelivery: services.execution.backgroundDelivery,
+    user_input: () => ({
+      replies: [
+        {
+          type: 'error',
+          error: {
+            kind: 'queue_input_invalid',
+            reason:
+              'Upgrade Factory Factory and reload this page to send a message with delivery tracking.',
+          },
+        },
+      ],
     }),
     queue_message: createQueueMessageHandler({
-      humanMessageAccepted: services.execution.humanMessageAccepted,
+      submitHuman: services.execution.submitHuman,
       domain: services.execution.domain,
       backgroundDelivery: services.execution.backgroundDelivery,
       tryDispatchNextMessage: dispatch,
@@ -78,7 +81,10 @@ export function createChatCommandRegistry(
     steer_queued_message: createSteerQueuedMessageHandler({
       steerQueuedMessage: (id, messageId) => services.dispatch.steerQueuedMessage(id, messageId),
     }),
-    remove_queued_message: createRemoveQueuedMessageHandler({ domain: services.execution.domain }),
+    remove_queued_message: createRemoveQueuedMessageHandler({
+      cancelHuman: services.execution.cancelHuman,
+      domain: services.execution.domain,
+    }),
     resume_queued_messages: createResumeQueuedMessagesHandler({
       backgroundDelivery: services.execution.backgroundDelivery,
       tryDispatchNextMessage: dispatch,
@@ -103,9 +109,9 @@ export function createChatCommandRegistry(
     permission_response: createPermissionResponseHandler({
       sessionPermissionService: services.permission,
     }),
-    set_model: createSetModelHandler({ sessionConfigService: services.config }),
-    set_thinking_budget: createSetThinkingBudgetHandler({ sessionConfigService: services.config }),
-    set_config_option: createSetConfigOptionHandler({ sessionConfigService: services.config }),
+    set_model: createSetModelHandler(services.config),
+    set_thinking_budget: createSetThinkingBudgetHandler(services.config.mutations),
+    set_config_option: createSetConfigOptionHandler(services.config.mutations),
   };
   return registry;
 }
@@ -179,32 +185,30 @@ export function createChatMessageRouterForApplication(
     | 'sessionLifecycleService'
     | 'sessionBackgroundDeliveryService'
     | 'chatEventForwarderService'
-    | 'acpRuntimeManager'
     | 'sessionConfigService'
     | 'sessionPermissionService'
-    | 'sessionService'
     | 'sessionDispatchService'
     | 'sessionLoadService'
     | 'sessionEventBus'
     | 'sessionFileLogger'
-    | 'acceptWorkspaceFollowUp'
+    | 'humanPrompts'
     | 'chatImageStore'
   >
 ) {
   return createChatMessageRouter({
     factories: services.sessionCommandFactories,
     execution: {
-      humanMessageAccepted: services.acceptWorkspaceFollowUp,
+      submitHuman: (input) => services.humanPrompts.submitHuman(input),
+      cancelHuman: (sessionId, messageId) =>
+        services.humanPrompts.cancelHuman(sessionId, messageId),
       domain: services.sessionDomainService,
       lifecycle: services.sessionLifecycleService,
       backgroundDelivery: services.sessionBackgroundDeliveryService,
       clearPendingRequest: (sessionId) =>
         services.chatEventForwarderService.clearPendingRequest(sessionId),
     },
-    runtime: services.acpRuntimeManager,
     config: services.sessionConfigService,
     permission: services.sessionPermissionService,
-    prompt: services.sessionService,
     startup: {
       getSessionClient: (sessionId) => services.sessionLifecycleService.getSessionClient(sessionId),
       getOrCreateSessionClient: (sessionId, options) =>

@@ -6,8 +6,13 @@ import type { WebSocket, WebSocketServer } from 'ws';
 import type { AppContext } from '@/backend/app-context';
 import { WS_READY_STATE } from '@/backend/constants/websocket';
 import { createPostRunLogsUpgradeHandler, postRunLogsConnections } from './log-stream.handler';
-
-const allowedOrigin = 'http://localhost:3000';
+import {
+  allowedOrigin,
+  expectUpgradeRejected,
+  workspaceUpgradeRejections,
+  missingWorkspaceId,
+  createRejectionContext,
+} from './upgrade-rejection.test-helpers';
 
 class MockWebSocket extends EventEmitter {
   readyState: number = WS_READY_STATE.OPEN;
@@ -49,156 +54,28 @@ describe('createPostRunLogsUpgradeHandler', () => {
     vi.clearAllMocks();
   });
 
+  function setupRejectedUpgrade() {
+    const { appContext, logger } = createRejectionContext({
+      runScriptService: {
+        getPostRunOutputBuffer: vi.fn(() => ''),
+        subscribeToPostRunOutput: vi.fn(),
+      },
+    });
+    return { handler: createPostRunLogsUpgradeHandler(appContext), logger };
+  }
+
   it('rejects upgrades when workspaceId is missing', () => {
-    const logger = createLogger();
-    const runScriptService = {
-      getPostRunOutputBuffer: vi.fn(() => ''),
-      subscribeToPostRunOutput: vi.fn(),
-    };
-    const appContext = {
-      services: {
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-        runScriptService,
-      },
-    } as unknown as AppContext;
-
-    const handler = createPostRunLogsUpgradeHandler(appContext);
-    const request = {
-      headers: { origin: allowedOrigin },
-      socket: { remoteAddress: '127.0.0.1' },
-    } as unknown as IncomingMessage;
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wss = { handleUpgrade: vi.fn() } as unknown as WebSocketServer;
-
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/post-run-logs'),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
+    const { handler, logger } = setupRejectedUpgrade();
+    expectUpgradeRejected(handler, '/post-run-logs', missingWorkspaceId);
     expect(logger.warn).toHaveBeenCalledWith('post-run logs WebSocket missing workspaceId');
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('400 Bad Request'));
-    expect(socket.destroy).toHaveBeenCalledTimes(1);
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
   });
 
-  it('rejects unauthorized origins before checking workspaceId', () => {
-    const logger = createLogger();
-    const runScriptService = {
-      getPostRunOutputBuffer: vi.fn(() => ''),
-      subscribeToPostRunOutput: vi.fn(),
-    };
-    const appContext = {
-      services: {
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-        runScriptService,
-      },
-    } as unknown as AppContext;
-
-    const handler = createPostRunLogsUpgradeHandler(appContext);
-    const request = { headers: { origin: 'https://attacker.example' } } as IncomingMessage;
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wss = { handleUpgrade: vi.fn() } as unknown as WebSocketServer;
-
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/post-run-logs'),
-      wss,
-      new WeakMap<WebSocket, boolean>()
+  it.each(workspaceUpgradeRejections)('rejects $name before checking workspaceId', (test) => {
+    const { handler, logger } = setupRejectedUpgrade();
+    expectUpgradeRejected(handler, `/post-run-logs${test.query}`, test);
+    expect(logger.warn).not.toHaveBeenCalledWith(
+      expect.stringMatching(/post-run logs WebSocket missing workspaceId/i)
     );
-
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('Unauthorized origin'));
-    expect(logger.warn).not.toHaveBeenCalledWith('post-run logs WebSocket missing workspaceId');
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-  });
-
-  it('rejects untrusted remote addresses before opening a WebSocket', () => {
-    const logger = createLogger();
-    const runScriptService = {
-      getPostRunOutputBuffer: vi.fn(() => ''),
-      subscribeToPostRunOutput: vi.fn(),
-    };
-    const appContext = {
-      services: {
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin], trustedLocalCidrs: [] })),
-        },
-        createLogger: vi.fn(() => logger),
-        runScriptService,
-      },
-    } as unknown as AppContext;
-
-    const handler = createPostRunLogsUpgradeHandler(appContext);
-    const request = {
-      headers: { origin: allowedOrigin },
-      socket: { remoteAddress: '203.0.113.10' },
-    } as unknown as IncomingMessage;
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wss = { handleUpgrade: vi.fn() } as unknown as WebSocketServer;
-
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/post-run-logs?workspaceId=workspace-1'),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('403 Forbidden'));
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('Untrusted remote address'));
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-  });
-
-  it('rejects forwarded local upgrades before opening a WebSocket', () => {
-    const logger = createLogger();
-    const runScriptService = {
-      getPostRunOutputBuffer: vi.fn(() => ''),
-      subscribeToPostRunOutput: vi.fn(),
-    };
-    const appContext = {
-      services: {
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin], trustedLocalCidrs: [] })),
-        },
-        createLogger: vi.fn(() => logger),
-        runScriptService,
-      },
-    } as unknown as AppContext;
-
-    const handler = createPostRunLogsUpgradeHandler(appContext);
-    const request = {
-      headers: { origin: allowedOrigin, 'x-forwarded-for': '203.0.113.10' },
-      socket: { remoteAddress: '127.0.0.1' },
-    } as unknown as IncomingMessage;
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wss = { handleUpgrade: vi.fn() } as unknown as WebSocketServer;
-
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/post-run-logs?workspaceId=workspace-1'),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('403 Forbidden'));
-    expect(socket.write).toHaveBeenCalledWith(
-      expect.stringContaining('Forwarded WebSocket upgrades are not trusted')
-    );
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
   });
 
   it('streams buffered/live output and cleans up subscription on close', () => {

@@ -110,7 +110,7 @@ describe('live thinking sequences', () => {
       payload: { messageId: 'old', order: 5, offset: 0, text: 'Old text' },
     });
     expect(state.latestThinking).toBe('New turn');
-    state = chatReducer(state, { type: 'RESET_FOR_SESSION_SWITCH' });
+    state = chatReducer(state, { type: 'SESSION_SWITCH_START' });
     state = chatReducer(state, {
       type: 'WS_AGENT_MESSAGE',
       payload: { message: thought('New session'), order: 0 },

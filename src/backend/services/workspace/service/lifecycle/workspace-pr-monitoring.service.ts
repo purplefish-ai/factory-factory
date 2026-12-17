@@ -25,7 +25,6 @@ export const workspacePRMonitoringService = {
   cancelRecoveredDelivery: workspacePrDeliveryAccessor.cancelRecoveredDelivery.bind(
     workspacePrDeliveryAccessor
   ),
-  addEnabledControl: workspacePrEventAccessor.addEnabledControl.bind(workspacePrEventAccessor),
   cancelUndeliverable: workspacePrEventAccessor.cancelUndeliverable.bind(workspacePrEventAccessor),
   deferBusy: workspacePrDeliveryAccessor.deferBusy.bind(workspacePrDeliveryAccessor),
   discardBlockedDeliveries: workspacePrDeliveryAccessor.discardBlockedDeliveries.bind(
@@ -50,6 +49,7 @@ export const workspacePRMonitoringService = {
   ),
   listPending: workspacePrEventAccessor.listPending.bind(workspacePrEventAccessor),
   claimDelivery: workspacePrDeliveryAccessor.claimDelivery.bind(workspacePrDeliveryAccessor),
+  bindAttempt: workspacePrDeliveryAccessor.bindAttempt.bind(workspacePrDeliveryAccessor),
   settleDelivery: workspacePrDeliveryAccessor.settleDelivery.bind(workspacePrDeliveryAccessor),
   recoverClaim: workspacePrDeliveryAccessor.recoverClaim.bind(workspacePrDeliveryAccessor),
 };

@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
 import { externalizeChatImages } from '@/backend/lib/chat-image-externalizer';
+import { promptStorageScope } from '@/backend/lib/prompt-storage-scope';
 import { getProviderUnavailableMessage } from '@/backend/lib/provider-cli-availability';
 import { sessionStopTargetParamsSchema } from '@/shared/acp-protocol/subagents';
 import {
@@ -30,6 +32,7 @@ const createSessionInputSchema = sessionLaunchSettingsSchema.extend({
   model: z.string().optional(),
   provider: z.nativeEnum(SessionProvider).optional(),
   initialMessage: z.string().optional(),
+  initialSubmissionId: z.uuid().optional(),
   codexAccountId: z.string().trim().min(1).optional(),
   claudeAccountId: z.string().trim().min(1).optional(),
 });
@@ -60,6 +63,35 @@ function toSubagentApplicationError(error: unknown): unknown {
   return error;
 }
 
+// Capture only the original client request. Resolved defaults and the session
+// itself can both change after a successful admission.
+function initialRequest(input: z.infer<typeof createSessionInputSchema>) {
+  if (!input.initialSubmissionId) {
+    return undefined;
+  }
+  if (!input.initialMessage?.trim()) {
+    throw new ApplicationError('INVALID_INPUT', 'A submission ID requires an initial message');
+  }
+  const digest = createHash('sha256')
+    .update(
+      JSON.stringify([
+        input.workspaceId,
+        input.workflow,
+        input.name,
+        input.initialMessage.trim(),
+        input.provider,
+        input.model,
+        input.codexAccountId,
+        input.claudeAccountId,
+        input.reasoningEffort,
+        input.planModeEnabled,
+        input.accessMode,
+      ])
+    )
+    .digest('hex');
+  return { id: input.initialSubmissionId, digest };
+}
+
 function createAgentSessionFromInput(
   ctx: Context,
   input: z.infer<typeof createSessionInputSchema>
@@ -76,12 +108,17 @@ async function createAdmittedAgentSession(
   if (input.codexAccountId !== undefined || input.claudeAccountId !== undefined) {
     assertTrustedLocalContext(ctx);
   }
-  const {
-    configService,
-    sessionDataService,
-    sessionDomainService,
-    sessionProviderResolverService,
-  } = ctx.appContext.services;
+  const { configService, sessionDataService, sessionProviderResolverService } =
+    ctx.appContext.services;
+  // Replaying an accepted request does not depend on current account or CLI
+  // availability. Creation checks again under the write lock for racing retries.
+  const request = initialRequest(input);
+  if (request) {
+    const session = await sessionDataService.findInitialSession(input.workspaceId, request);
+    if (session) {
+      return { outcome: 'created' as const, session, duplicate: true as const };
+    }
+  }
   const maxSessions = configService.getMaxSessionsPerWorkspace();
 
   const provider = await sessionProviderResolverService.resolveSessionProvider({
@@ -108,6 +145,8 @@ async function createAdmittedAgentSession(
     workspaceId: input.workspaceId,
     name: input.name,
     workflow: input.workflow,
+    ...(request ? { initialRequest: request } : {}),
+    ...(input.initialMessage?.trim() ? { initialMessage: input.initialMessage } : {}),
     model: input.model,
     ...(input.reasoningEffort !== undefined ? { reasoningEffort: input.reasoningEffort } : {}),
     ...(input.planModeEnabled !== undefined ? { planModeEnabled: input.planModeEnabled } : {}),
@@ -123,14 +162,35 @@ async function createAdmittedAgentSession(
     });
   }
 
-  const session = creation.session;
-  if (input.initialMessage) {
-    sessionDomainService.storeInitialMessage(session.id, input.initialMessage);
-  }
-  return session;
+  return creation;
 }
 
 export const sessionRouter = router({
+  promptStatus: publicProcedure
+    .input(
+      z.object({ sessionId: z.string().min(1), messageIds: z.array(z.string().min(1)).max(256) })
+    )
+    .query(({ ctx, input }) => ctx.appContext.services.humanPrompts.promptStatus(input)),
+  resolvePrompt: publicProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        id: z.string().min(1),
+        revision: z.number().int().nonnegative(),
+        action: z.enum(['continue', 'resend']),
+        generation: z.string().min(1),
+      })
+    )
+    .mutation(({ ctx, input }) => ctx.appContext.services.humanPrompts.decide(input)),
+  resumePrompts: publicProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        generation: z.string().min(1),
+        revision: z.number().int().nonnegative(),
+      })
+    )
+    .mutation(({ ctx, input }) => ctx.appContext.services.humanPrompts.decide(input)),
   getLaunchOptions: trustedLocalProcedure
     .input(
       z
@@ -322,9 +382,11 @@ export const sessionRouter = router({
     }),
 
   // Create a new session
-  createSession: publicProcedure.input(createSessionInputSchema).mutation(({ ctx, input }) => {
-    return createAgentSessionFromInput(ctx, input);
-  }),
+  createSession: publicProcedure
+    .input(createSessionInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      return (await createAgentSessionFromInput(ctx, input)).session;
+    }),
 
   // Create and start a session as one atomic user action.
   createAndStartSession: publicProcedure
@@ -335,10 +397,27 @@ export const sessionRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const { sessionDataService, sessionLifecycleService } = ctx.appContext.services;
-      const session = await createAgentSessionFromInput(ctx, input);
-      await startFreshAgentSession(ctx, session.id, () =>
-        sessionLifecycleService.startSession(session.id, { initialPrompt: input.initialPrompt })
-      );
+      if (input.initialMessage?.trim() && input.initialPrompt?.trim()) {
+        throw new ApplicationError('INVALID_INPUT', 'Specify only one initial message');
+      }
+      const initialMessage = input.initialMessage?.trim() || input.initialPrompt?.trim();
+      const { session, duplicate } = await createAgentSessionFromInput(ctx, {
+        ...input,
+        initialMessage,
+      });
+      if (duplicate) {
+        return session;
+      }
+      const start = () =>
+        sessionLifecycleService.startSession(session.id, {
+          initialPrompt: initialMessage ? '' : input.initialPrompt,
+        });
+      if (initialMessage) {
+        // Admission already committed. Keep the session available for reconciliation on startup failure.
+        await start().catch(() => undefined);
+      } else {
+        await startFreshAgentSession(ctx, session.id, start);
+      }
 
       return (await sessionDataService.findAgentSessionById(session.id)) ?? session;
     }),
@@ -420,7 +499,8 @@ export const sessionRouter = router({
       await sessionLifecycleService.persistClosedSession(input.id);
       // Clear any in-memory session store state
       sessionDomainService.clearSession(input.id);
-      return sessionDataService.deleteAgentSession(input.id);
+      const deleted = await sessionDataService.deleteAgentSession(input.id);
+      return { ...deleted, storageScope: promptStorageScope() };
     }),
 
   // Terminal Sessions

@@ -4,7 +4,6 @@ import { computePendingRequestType, WorkspaceSnapshotStore } from '@/backend/ser
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import type { PendingRequestSummaryInput } from '@/shared/pending-request-types';
 import { selectPendingSession } from '@/shared/session-runtime';
-import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { deferred } from '@/test-utils/deferred';
 import {
   createEventCollectorOrchestrator,
@@ -141,11 +140,6 @@ describe('event collector session refreshes', () => {
   function createStore() {
     const store = new WorkspaceSnapshotStore();
     store.configure({
-      deriveFlowState: (input) =>
-        deriveWorkspaceFlowState({
-          ...input,
-          prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-        }),
       deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
     return store;

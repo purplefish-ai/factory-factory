@@ -102,6 +102,7 @@ export const sessionModules: Record<
       'errors',
       'event-agent',
       'logging',
+      'prompt',
       'store',
       'voice',
     ],

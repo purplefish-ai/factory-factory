@@ -1,29 +1,18 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
 import { prFactPayloadSchema } from '@/shared/schemas/pr-event.schema';
-import type { PrismaClient } from '@prisma-gen/client';
 import { workspacePRMonitoringService } from './workspace-pr-monitoring.service';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing test database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: {
       id: 'project',
@@ -43,11 +32,6 @@ beforeAll(async () => {
     },
   });
 }, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
 
 const review = {
   identity: 'r1',

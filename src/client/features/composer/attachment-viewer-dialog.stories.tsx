@@ -57,7 +57,7 @@ Returns categorized file changes compared to the default branch.
 Basic service status, version, and environment.
 
 ### GET /health/all
-Aggregated health checks (database + rate limiter).
+Database health and runtime diagnostics.
 
 ## Error Shape
 tRPC errors expose structured data:

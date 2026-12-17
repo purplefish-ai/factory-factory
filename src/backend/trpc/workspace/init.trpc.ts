@@ -4,7 +4,11 @@ import { toError } from '@/backend/lib/error-utils';
 import type { WorkspaceWithProject } from '@/backend/orchestration/types';
 import { getWorkspaceInitPolicy } from '@/backend/services/workspace';
 import { type Context, publicProcedure, router, trustedLocalProcedure } from '@/backend/trpc/trpc';
-import type { WorkspaceInitGuard } from '@/shared/workspace-init-retry';
+import {
+  MAX_WORKSPACE_INIT_RETRIES,
+  workspaceRetryBlocker,
+  type WorkspaceInitGuard,
+} from '@/shared/workspace-init-retry';
 
 const getLogger = (ctx: Context) => ctx.appContext.services.createLogger('workspace-init-trpc');
 
@@ -256,19 +260,8 @@ export const workspaceInitRouter = router({
         });
       }
 
-      const isRetryableFromFailed = workspace.status === 'FAILED';
-      const isRetryableFromReadyWarning =
-        workspace.status === 'READY' && !!workspace.initErrorMessage;
-      // The init policy blocks a READY workspace whose worktree is missing and
-      // offers retry, which recreates the worktree.
-      const isRetryableFromReadyWithoutWorktree =
-        workspace.status === 'READY' && !workspace.worktreePath;
-
-      if (!(
-        isRetryableFromFailed ||
-        isRetryableFromReadyWarning ||
-        isRetryableFromReadyWithoutWorktree
-      )) {
+      const blocker = workspaceRetryBlocker(workspace);
+      if (blocker === 'NOT_RETRYABLE') {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'Can only retry failed, setup-warning, or missing-worktree initializations',
@@ -276,7 +269,7 @@ export const workspaceInitRouter = router({
       }
 
       // The worktree may be partly removed; only archiving again may follow.
-      if (isRetryableFromFailed && workspace.archiveIncomplete) {
+      if (blocker === 'ARCHIVE_INCOMPLETE') {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'The archive did not finish. Archive the workspace again to finish.',
@@ -284,7 +277,7 @@ export const workspaceInitRouter = router({
       }
 
       const guard = await ctx.appContext.services.captureWorkspaceRetryGuard(workspace);
-      const maxRetries = 3;
+      const maxRetries = MAX_WORKSPACE_INIT_RETRIES;
 
       // If worktree wasn't created (early failure) or is missing, re-run full initialization
       if (!workspace.worktreePath) {
@@ -300,7 +293,7 @@ export const workspaceInitRouter = router({
 
       // READY+warning: workspace is functional but setup script failed.
       // Retry by re-running the full startup script pipeline.
-      if (isRetryableFromReadyWarning) {
+      if (workspace.status === 'READY') {
         const worktreePath = workspace.worktreePath;
         const { enqueueWorkspaceInitializationTask, expectWorkspaceSlotRequest } =
           ctx.appContext.services;

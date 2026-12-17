@@ -12,34 +12,27 @@ import type { Prisma, Workspace, WorkspaceProviderSelection } from '@prisma-gen/
 import { AcceptedBranchPublisher, type AcceptedWorkspaceBranch } from './accepted-branch';
 
 class WorkspaceDataService {
-  restorePeriodicTaskLinks(...args: Parameters<typeof workspaceAccessor.restorePeriodicTaskLinks>) {
-    return workspaceAccessor.restorePeriodicTaskLinks(...args);
-  }
+  readonly restorePeriodicTaskLinks: typeof workspaceAccessor.restorePeriodicTaskLinks = (
+    ...args
+  ) => workspaceAccessor.restorePeriodicTaskLinks(...args);
+  readonly readBackupIdentities: typeof backupCollisionsAccessor.readIdentities = (tx, input) =>
+    backupCollisionsAccessor.readIdentities(tx, input);
+  readonly findBackupEventConflicts: typeof backupCollisionsAccessor.findEventConflicts = (
+    tx,
+    events
+  ) => backupCollisionsAccessor.findEventConflicts(tx, events);
 
-  readBackupIdentities(
-    tx: Prisma.TransactionClient,
-    input: Parameters<typeof backupCollisionsAccessor.readIdentities>[1]
-  ) {
-    return backupCollisionsAccessor.readIdentities(tx, input);
-  }
-  findBackupEventConflicts(
-    tx: Prisma.TransactionClient,
-    events: Parameters<typeof backupCollisionsAccessor.findEventConflicts>[1]
-  ) {
-    return backupCollisionsAccessor.findEventConflicts(tx, events);
-  }
   private deletionCapture: WorkspaceDeletionCapture | null = null;
 
   configureDeletionCapture(capture: WorkspaceDeletionCapture) {
     this.deletionCapture = capture;
   }
-  reserveMetadata(workspaceId: string, requestId: string) {
-    return workspaceMetadataAccessor.reserve(workspaceId, requestId);
-  }
 
-  acceptMetadata(input: Parameters<typeof workspaceMetadataAccessor.accept>[0]) {
-    return workspaceMetadataAccessor.accept(input);
-  }
+  readonly reserveMetadata = (workspaceId: string, requestId: string) =>
+    workspaceMetadataAccessor.reserve(workspaceId, requestId);
+  readonly acceptMetadata: typeof workspaceMetadataAccessor.accept = (input) =>
+    workspaceMetadataAccessor.accept(input);
+
   private readonly acceptedBranches = new AcceptedBranchPublisher();
 
   subscribeAcceptedBranch(listener: (row: AcceptedWorkspaceBranch) => void): () => void {
@@ -65,81 +58,32 @@ class WorkspaceDataService {
     return workspaceLaunchOriginAccessor.read(parsed, tx);
   }
 
-  findById(id: string) {
-    return workspaceAccessor.findById(id);
-  }
-
-  findInitialMessageContext(id: string) {
-    return workspaceDetailReadAccessor.findInitialMessageContext(id);
-  }
-
-  findMetadataContext(id: string) {
-    return workspaceMetadataAccessor.findContext(id);
-  }
-
-  findByIdWithProject(id: string) {
-    return workspaceAccessor.findByIdWithProject(id);
-  }
-
-  findDetailById(id: string) {
-    return workspaceDetailReadAccessor.findDetailById(id);
-  }
-
-  findWorktreeContext(id: string) {
-    return workspaceDetailReadAccessor.findWorktreeContext(id);
-  }
-
-  findLinkedLinearIssueContext(id: string) {
-    return workspaceDetailReadAccessor.findLinkedLinearIssueContext(id);
-  }
-
-  findPRRecoveryContext(id: string) {
-    return workspaceDetailReadAccessor.findPRRecoveryContext(id);
-  }
-
-  findInitStatus(id: string) {
-    return workspaceDetailReadAccessor.findInitStatus(id);
-  }
-
-  exists(id: string) {
-    return workspaceAccessor.exists(id);
-  }
-
-  findProviderSelection(id: string) {
-    return workspaceAccessor.findProviderSelection(id);
-  }
-
-  findFixerContext(id: string) {
-    return workspaceAccessor.findFixerContext(id);
-  }
-
-  findStatusSnapshot(id: string) {
-    return workspaceAccessor.findStatusSnapshot(id);
-  }
-
-  findPRContext(id: string) {
-    return workspaceAccessor.findPRContext(id);
-  }
-
-  findPRState(id: string, prId?: string) {
-    return workspacePrAccessor.findPRState(id, prId);
-  }
-
-  findRatchetProjection(id: string) {
-    return workspaceRatchetAccessor.findSnapshotProjection(id);
-  }
-
-  findByProjectId(projectId: string) {
-    return workspaceAccessor.findByProjectId(projectId);
-  }
-
-  findIssueLinksByProjectId(projectId: string) {
-    return workspaceAccessor.findIssueLinksByProjectId(projectId);
-  }
-
-  findByIdsWithProject(ids: string[]) {
-    return workspaceAccessor.findByIdsWithProject(ids);
-  }
+  readonly findById = (id: string) => workspaceAccessor.findById(id);
+  readonly bindInitialInstruction: typeof workspaceAccessor.bindInitialInstruction = (...args) =>
+    workspaceAccessor.bindInitialInstruction(...args);
+  readonly findInitialMessageContext = (id: string) =>
+    workspaceDetailReadAccessor.findInitialMessageContext(id);
+  readonly findMetadataContext = (id: string) => workspaceMetadataAccessor.findContext(id);
+  readonly findByIdWithProject = (id: string) => workspaceAccessor.findByIdWithProject(id);
+  readonly findDetailById = (id: string) => workspaceDetailReadAccessor.findDetailById(id);
+  readonly findWorktreeContext = (id: string) =>
+    workspaceDetailReadAccessor.findWorktreeContext(id);
+  readonly findLinkedLinearIssueContext = (id: string) =>
+    workspaceDetailReadAccessor.findLinkedLinearIssueContext(id);
+  readonly findPRRecoveryContext = (id: string) =>
+    workspaceDetailReadAccessor.findPRRecoveryContext(id);
+  readonly findInitStatus = (id: string) => workspaceDetailReadAccessor.findInitStatus(id);
+  readonly exists = (id: string) => workspaceAccessor.exists(id);
+  readonly findFixerContext = (id: string) => workspaceAccessor.findFixerContext(id);
+  readonly findStatusSnapshot = (id: string) => workspaceAccessor.findStatusSnapshot(id);
+  readonly findPRContext = (id: string) => workspaceAccessor.findPRContext(id);
+  readonly findPRState = (id: string, prId?: string) => workspacePrAccessor.findPRState(id, prId);
+  readonly findRatchetProjection = (id: string) =>
+    workspaceRatchetAccessor.findSnapshotProjection(id);
+  readonly findByProjectId = (projectId: string) => workspaceAccessor.findByProjectId(projectId);
+  readonly findIssueLinksByProjectId = (projectId: string) =>
+    workspaceAccessor.findIssueLinksByProjectId(projectId);
+  readonly findByIdsWithProject = (ids: string[]) => workspaceAccessor.findByIdsWithProject(ids);
 
   /** Persist the board's observed entry into Done so the order survives restarts. */
   recordDoneEntry(id: string, doneSince: string | null): Promise<void> {

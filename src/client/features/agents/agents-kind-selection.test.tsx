@@ -27,13 +27,7 @@ const scheduled = {
   updatedAt: new Date('2026-11-04'),
   executions: [],
 };
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
+
 let container: HTMLDivElement;
 let root: Root;
 let scheduledWait: Promise<void> | undefined;
@@ -114,8 +108,8 @@ afterEach(async () => {
 it.each(['scheduled', 'event'] as const)(
   'retains an event index when %s resolves first',
   async (first) => {
-    const scheduledRequest = deferred();
-    const eventRequest = deferred();
+    const scheduledRequest = Promise.withResolvers<void>();
+    const eventRequest = Promise.withResolvers<void>();
     scheduledWait = scheduledRequest.promise;
     eventWait = eventRequest.promise;
     await render();
@@ -168,7 +162,7 @@ it('keeps the event kind and destination owner after switching projects', async 
 });
 
 it('keeps a loaded rail free of list-loading feedback while the selected event loads', async () => {
-  const detail = deferred();
+  const detail = Promise.withResolvers<void>();
   detailWait = detail.promise;
   await render(`/${event.id}?kind=event`);
   await waitForReact(() =>

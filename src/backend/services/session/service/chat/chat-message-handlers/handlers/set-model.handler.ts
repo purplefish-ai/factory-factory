@@ -1,31 +1,36 @@
 import { createLogger } from '@/backend/services/logger.service';
 import type {
   SessionCommandHandler,
-  SessionModelCommandService,
+  SessionCommandConfigService,
 } from '@/backend/services/session/service/chat/session-command.types';
 import { DEBUG_CHAT_WS } from '@/backend/services/session/service/logging/chat-websocket-debug';
 import type { SetModelMessage } from '@/shared/websocket';
 
 const logger = createLogger('chat-message-handlers');
 
-export function createSetModelHandler(deps: {
-  sessionConfigService: SessionModelCommandService;
+export function createSetModelHandler({
+  reader,
+  mutations,
+}: {
+  reader: SessionCommandConfigService['reader'];
+  mutations: Pick<
+    SessionCommandConfigService['mutations'],
+    'setSessionModel' | 'setSessionReasoningEffort'
+  >;
 }): SessionCommandHandler<SetModelMessage> {
-  const { sessionConfigService } = deps;
-
   return async ({ sessionId }, message) => {
     try {
       if (message.model !== undefined) {
-        await sessionConfigService.setSessionModel(sessionId, message.model, 'user');
+        await mutations.setSessionModel(sessionId, message.model, 'user');
       }
       if ('reasoningEffort' in message) {
-        await sessionConfigService.setSessionReasoningEffort(
+        await mutations.setSessionReasoningEffort(
           sessionId,
           message.reasoningEffort ?? null,
           'user'
         );
       }
-      const capabilities = await sessionConfigService.getChatBarCapabilities(sessionId);
+      const capabilities = await reader.getChatBarCapabilities(sessionId);
       if (DEBUG_CHAT_WS) {
         logger.info('[Chat WS] Set model', {
           sessionId,

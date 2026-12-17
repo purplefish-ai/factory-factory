@@ -71,13 +71,13 @@ describe('inactive Codex model intent before first startup', () => {
     'persists an advertised model via %s without inventing a native snapshot',
     async (endpoint) => {
       const f = fixture();
-      const options = await f.service.getSessionConfigOptionsWithFallback('session');
+      const options = await f.service.reader.getSessionConfigOptionsWithFallback('session');
       expect(options.find((option) => option.category === 'model')?.currentValue).toBe('first');
       expect(f.repository.updateSession).not.toHaveBeenCalled();
       if (endpoint === 'generic') {
-        await f.service.setSessionConfigOption('session', 'model', 'second');
+        await f.service.mutations.setSessionConfigOption('session', 'model', 'second');
       } else {
-        await f.service.setSessionModel('session', 'second');
+        await f.service.mutations.setSessionModel('session', 'second');
       }
       expect(f.session.model).toBe('second');
       expect(f.session.providerSessionId).toBeNull();
@@ -115,7 +115,9 @@ describe('inactive Codex model intent before first startup', () => {
     ['reasoning_effort', 'high'],
   ])('rejects unavailable %s choices without cached native configuration', async (id, value) => {
     const f = fixture();
-    await expect(f.service.setSessionConfigOption('session', id, value)).rejects.toThrow();
+    await expect(
+      f.service.mutations.setSessionConfigOption('session', id, value)
+    ).rejects.toThrow();
     expect(f.repository.updateSession).not.toHaveBeenCalled();
     expect(f.domain.emitDelta).not.toHaveBeenCalled();
   });
@@ -130,7 +132,7 @@ describe('inactive Codex model intent before first startup', () => {
         awaitingStartup.resolve();
         return pending.promise;
       });
-      const setting = f.service
+      const setting = f.service.mutations
         .setSessionConfigOption('session', 'model', 'second')
         .catch((error: unknown) => error);
       await awaitingStartup.promise;
@@ -169,7 +171,7 @@ describe('inactive Codex model intent before first startup', () => {
         return Promise.resolve(f.session);
       }
     );
-    await f.service.setSessionConfigOption('session', 'model', 'second');
+    await f.service.mutations.setSessionConfigOption('session', 'model', 'second');
     expect(guarded).toBe(true);
     expect(f.runtime.setSessionModel).toHaveBeenCalledWith('session', 'second');
     expect(f.session.model).toBe('second');
@@ -178,7 +180,7 @@ describe('inactive Codex model intent before first startup', () => {
   it('preserves the legacy native-default intent instead of storing the displayed catalog default', async () => {
     const f = fixture();
     f.session.model = 'second';
-    await f.service.setSessionModel('session', 'default');
+    await f.service.mutations.setSessionModel('session', 'default');
     expect(f.session.model).toBe('default');
     expect(f.session.providerMetadata).toBeNull();
     expect(f.domain.emitDelta).toHaveBeenCalledWith(
@@ -200,7 +202,7 @@ describe('inactive Codex model intent before first startup', () => {
       discoveryStarted.resolve();
       return discovering.promise;
     });
-    const setting = f.service.setSessionConfigOption('session', 'model', 'second');
+    const setting = f.service.mutations.setSessionConfigOption('session', 'model', 'second');
     await discoveryStarted.promise;
     const handle = createTestProcessHandle({ provider: 'CODEX', providerSessionId: 'thread' });
     handle.configOptions = [

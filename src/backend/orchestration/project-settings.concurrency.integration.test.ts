@@ -1,17 +1,13 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   updateProjectSettings,
   type ProjectSettingsPorts,
 } from '@/backend/orchestration/project-settings.orchestrator';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import type { Project } from '@prisma-gen/client';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let projects: typeof import('@/backend/services/workspace').projectManagementService;
 type StartupState = Pick<Project, 'startupScriptCommand' | 'startupScriptPath'>;
 
@@ -24,16 +20,12 @@ function gate() {
 }
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ projectManagementService: projects } = await vi.importActual<
     typeof import('@/backend/services/workspace')
   >('@/backend/services/workspace'));
 }, 30_000);
 afterEach(async () => {
   await clearIntegrationDatabase(db.prisma);
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 function createProject(slug = 'demo') {

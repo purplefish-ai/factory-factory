@@ -30,7 +30,6 @@ import {
 } from '@/client/data/workspace-cache-reconciler';
 import { groupWorkspacesForSidebar } from '@/client/layouts/app-shell/workspace-sidebar-grouping';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
-import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import type { PrismaClient } from '@prisma-gen/client';
 
@@ -47,24 +46,10 @@ const logger = createLogger('workspace-creation-publication-test');
 let db: IntegrationDatabase;
 let service: PeriodicTaskService;
 let cleanup: (() => void) | undefined;
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((finish, fail) => {
-    resolve = finish;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
 
 function collect() {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
   });
   const collector = createEventCollectorOrchestrator(
@@ -228,8 +213,8 @@ describe('committed workspace creation publication', () => {
     async (outcome) => {
       const { store, changes } = collect();
       const creation = new WorkspaceCreationService({ logger });
-      const sessionStarted = deferred<void>();
-      const sessionGate = deferred<void>();
+      const sessionStarted = Promise.withResolvers<void>();
+      const sessionGate = Promise.withResolvers<void>();
       const initializeWorktree = vi.fn(() => Promise.resolve());
       service = new PeriodicTaskService(logger);
       service.configure({

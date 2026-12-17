@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
 import { act, createElement, type ReactNode, useSyncExternalStore } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { MainViewTab } from '@/client/features/workspace';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 
 // Render counters for the real container and view. Each mocked component or
 // hook below is called once per render of the component that owns it.
@@ -13,7 +13,7 @@ const probes = vi.hoisted(() => ({
   archiveDialog: vi.fn((_props: { open: boolean }) => null),
   tabBar: vi.fn((_props: { sessionSummariesById: ReadonlyMap<string, unknown> }) => null),
   rightPanel: vi.fn(),
-  chat: vi.fn((_props: { transcript: { messages: unknown[] } }) => null),
+  chat: vi.fn((_props: { messages: unknown[] }) => null),
 }));
 
 // A chat hook driven by an external stream, so a streamed event re-renders
@@ -221,8 +221,7 @@ vi.mock('./workspace-detail-chat-content', () => ({ ChatContent: probes.chat }))
 
 import { WorkspaceDetailContainer } from './workspace-detail-container';
 
-let root: Root;
-let host: HTMLDivElement;
+let root: TestRoot;
 
 function renderCounts() {
   return {
@@ -235,18 +234,14 @@ function renderCounts() {
 }
 
 beforeEach(async () => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.clearAllMocks();
   stream.reset();
-  host = document.createElement('div');
-  document.body.appendChild(host);
-  root = createRoot(host);
+  root = createTestRoot();
+
   await act(() => root.render(createElement(WorkspaceDetailContainer)));
 });
 afterEach(async () => {
-  await act(() => root.unmount());
-  host.remove();
-  vi.unstubAllGlobals();
+  await root.cleanup();
 });
 
 it('renders only the chat for a streamed event, not the container, header, tab bar or panel', async () => {
@@ -260,7 +255,7 @@ it('renders only the chat for a streamed event, not the container, header, tab b
   const after = renderCounts();
 
   expect(after.chat).toBe(before.chat + 1);
-  expect(probes.chat.mock.lastCall?.[0].transcript.messages).toEqual([{ id: 'streamed' }]);
+  expect(probes.chat.mock.lastCall?.[0].messages).toEqual([{ id: 'streamed' }]);
   expect(after.container).toBe(before.container);
   expect(after.header).toBe(before.header);
   expect(after.tabBar).toBe(before.tabBar);

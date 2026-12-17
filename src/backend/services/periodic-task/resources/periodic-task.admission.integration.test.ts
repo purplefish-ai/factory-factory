@@ -1,15 +1,10 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import type { PeriodicTask } from '@prisma-gen/client';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let accessor: typeof import('./periodic-task.accessor').periodicTaskAccessor;
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ periodicTaskAccessor: accessor } = await vi.importActual<
     typeof import('./periodic-task.accessor')
   >('./periodic-task.accessor'));
@@ -31,9 +26,6 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.useRealTimers();
   await db.prisma.periodicTask.deleteMany();
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 function createTask(data: Partial<PeriodicTask> = {}) {

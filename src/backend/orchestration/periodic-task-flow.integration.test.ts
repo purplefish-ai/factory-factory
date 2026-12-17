@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   launchWorkspace,
   type PeriodicTaskLaunchSource,
@@ -8,37 +8,20 @@ import { createLogger } from '@/backend/services/logger.service';
 import { PeriodicTaskService, type PeriodicTaskTimerEvent } from '@/backend/services/periodic-task';
 import { sessionDataService } from '@/backend/services/session';
 import { WorkspaceCreationService } from '@/backend/services/workspace';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
-import type { PrismaClient } from '@prisma-gen/client';
 import { dispatchBackgroundAction } from './background-action-dispatch.orchestrator';
 
-const state = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!state.prisma) {
-      throw new Error('Missing test database');
-    }
-    return state.prisma;
+    return db.prisma;
   },
 }));
 
 const logger = createLogger('periodic-task-flow-test');
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let service: PeriodicTaskService;
 const events: PeriodicTaskTimerEvent[] = [];
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((finish) => {
-    resolve = finish;
-  });
-  return { promise, resolve };
-}
 
 function configure(
   launch: (source: PeriodicTaskLaunchSource) => Promise<{ workspace: { id: string } }>
@@ -73,8 +56,6 @@ async function runCycle() {
 }
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  state.prisma = db.prisma;
   await db.prisma.project.create({
     data: {
       id: 'project',
@@ -95,10 +76,6 @@ afterEach(async () => {
   await service.stop();
   await db.prisma.workspace.deleteMany();
   await db.prisma.periodicTask.deleteMany();
-});
-
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 describe('due periodic tasks through shared dispatch', () => {
@@ -273,8 +250,8 @@ describe('due periodic tasks through shared dispatch', () => {
 
   it('dispatches the canonical prompt and name when edited after the due read', async () => {
     const stale = await createTask();
-    const read = deferred<void>();
-    const resume = deferred<void>();
+    const read = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
     vi.spyOn(db.prisma.periodicTask, 'findMany').mockImplementationOnce(() => {
       read.resolve();
       return unsafeCoerce<ReturnType<typeof db.prisma.periodicTask.findMany>>(
@@ -325,8 +302,8 @@ describe('due periodic tasks through shared dispatch', () => {
 
   it('defers a calendar edit made while the due read is paused', async () => {
     const stale = await createTask();
-    const read = deferred<void>();
-    const resume = deferred<void>();
+    const read = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
     vi.spyOn(db.prisma.periodicTask, 'findMany').mockImplementationOnce(() => {
       read.resolve();
       return unsafeCoerce<ReturnType<typeof db.prisma.periodicTask.findMany>>(
@@ -422,8 +399,8 @@ describe('due periodic tasks through shared dispatch', () => {
       creation.create(source).then((workspace) => ({ workspace }))
     );
     configure(launch);
-    const lookupStarted = deferred<void>();
-    const overlap = deferred<number>();
+    const lookupStarted = Promise.withResolvers<void>();
+    const overlap = Promise.withResolvers<number>();
     vi.spyOn(db.prisma.periodicTaskExecution, 'count').mockImplementationOnce(() => {
       lookupStarted.resolve();
       return unsafeCoerce<ReturnType<typeof db.prisma.periodicTaskExecution.count>>(
@@ -452,8 +429,8 @@ describe('due periodic tasks through shared dispatch', () => {
   it('drains an admitted launch and its link on stop, without admitting the next due task', async () => {
     await createTask('First');
     await createTask('Second');
-    const admitted = deferred<void>();
-    const finish = deferred<{ workspace: { id: string } }>();
+    const admitted = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<{ workspace: { id: string } }>();
     configure(() => {
       admitted.resolve();
       return finish.promise;

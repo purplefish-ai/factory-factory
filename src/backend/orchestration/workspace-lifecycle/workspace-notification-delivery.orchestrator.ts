@@ -37,10 +37,8 @@ export interface DeliverWorkspaceNotificationInput extends WorkspaceMailSendMeta
 }
 
 interface WorkspaceNotificationDispatchDependencies {
-  sessionDispatch: Pick<
-    typeof sessionDispatchService,
-    'tryDispatchNextMessage' | 'steerWorkspaceMailSignal'
-  >;
+  sessionDispatch: Partial<Pick<typeof sessionDispatchService, 'hasHumanHold'>> &
+    Pick<typeof sessionDispatchService, 'tryDispatchNextMessage' | 'steerWorkspaceMailSignal'>;
 }
 
 const defaultWorkspaceNotificationDispatchDependencies: WorkspaceNotificationDispatchDependencies =
@@ -97,7 +95,7 @@ export async function recoverWorkspaceMail(
   const activeSession = [...sessions]
     .reverse()
     .find((session) => session.status === 'RUNNING' || session.status === 'IDLE');
-  if (!activeSession) {
+  if (!activeSession || (await dependencies.sessionDispatch.hasHumanHold?.(activeSession.id))) {
     return { queued: false };
   }
   const { dispatchableCount } = await sessionNotificationDeliveryService.recoverPending({

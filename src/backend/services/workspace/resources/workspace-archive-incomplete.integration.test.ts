@@ -1,25 +1,17 @@
-import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let workspaceAccessor: typeof import('./workspace.accessor').workspaceAccessor;
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ workspaceAccessor } =
     await vi.importActual<typeof import('./workspace.accessor')>('./workspace.accessor'));
 }, 30_000);
 afterEach(async () => {
   await db.prisma.workspace.deleteMany();
   await clearIntegrationDatabase(db.prisma);
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 async function createFailedWorkspace(initErrorMessage: string | null, archiveIncomplete = false) {
@@ -35,9 +27,10 @@ async function createFailedWorkspace(initErrorMessage: string | null, archiveInc
 }
 
 it.each([
-  ['retry setup', 'startProvisioningRetryIfAllowed'],
-  ['recreate the worktree', 'resetToNewIfAllowed'],
-] as const)('a racing %s cannot restart an incomplete archive', async (_name, method) => {
+  ['retry setup', 'PROVISIONING'],
+  ['recreate the worktree', 'NEW'],
+] as const)('a racing %s cannot restart an incomplete archive', async (_name, to) => {
+  const retry = (id: string) => workspaceAccessor.retryInitIfAllowed(id, { from: 'FAILED', to }, 3);
   const incomplete = await createFailedWorkspace(
     'Archive incomplete: remove failed. Archive again to finish.',
     true
@@ -45,11 +38,11 @@ it.each([
   const withoutMessage = await createFailedWorkspace(null);
   const setupFailure = await createFailedWorkspace('Archive incomplete: setup script failed');
 
-  await expect(workspaceAccessor[method](incomplete, 3)).resolves.toEqual({ count: 0 });
-  await expect(workspaceAccessor[method](withoutMessage, 3)).resolves.toEqual({
+  await expect(retry(incomplete)).resolves.toEqual({ count: 0 });
+  await expect(retry(withoutMessage)).resolves.toEqual({
     count: 1,
   });
-  await expect(workspaceAccessor[method](setupFailure, 3)).resolves.toEqual({ count: 1 });
+  await expect(retry(setupFailure)).resolves.toEqual({ count: 1 });
   expect(await db.prisma.workspace.findUnique({ where: { id: incomplete } })).toMatchObject({
     status: 'FAILED',
     initRetryCount: 0,

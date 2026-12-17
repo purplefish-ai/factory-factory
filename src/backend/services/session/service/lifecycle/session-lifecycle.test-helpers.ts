@@ -230,6 +230,7 @@ export type TerminationHarnessOverrides = Pick<
   'session' | 'getSessionById' | 'getSessionsByWorkspaceId'
 > & {
   onBeforeStopSession?: (sessionId: string) => void;
+  stopPrompts?: SessionTerminationCoordinatorDependencies['stopPrompts'];
 };
 
 export function mockCreatedAcpClient(
@@ -409,6 +410,7 @@ export function createTerminationHarness(
     permissions: sessionPermissionService,
   });
   const coordinator = new SessionTerminationCoordinator({
+    stopPrompts: overrides.stopPrompts,
     repository,
     retryService,
     runtimeManager,
@@ -446,6 +448,11 @@ export function createLifecycleTestSession(
   overrides: Partial<AgentSessionRecord> = {}
 ): AgentSessionRecord {
   return {
+    runtimeOwnerId: null,
+    runtimeIncarnationId: null,
+    runtimeGroupId: null,
+    runtimeStartedAt: null,
+    runtimeBlockReason: null,
     attentionDismissal: null,
     inferredAction: null,
     actionSourceHash: null,

@@ -4,6 +4,7 @@ import {
   getProviderUnavailableMessage,
   type ProviderCliHealthStatus,
 } from '@/backend/lib/provider-cli-availability';
+import type { InteractiveWorkspaceSource } from '@/backend/lib/workspace-creation-source';
 import type { initializeWorkspaceWorktree } from '@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator';
 import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import type { createLogger } from '@/backend/services/logger.service';
@@ -22,10 +23,6 @@ export type ChildWorkspaceLaunchSource = Extract<
   { type: 'CHILD_WORKSPACE' }
 >;
 export type PeriodicTaskLaunchSource = Extract<WorkspaceLaunchSource, { type: 'PERIODIC_TASK' }>;
-type InteractiveLaunchSource = Exclude<
-  WorkspaceLaunchSource,
-  ChildWorkspaceLaunchSource | PeriodicTaskLaunchSource
->;
 export type WorkspaceLaunchResult = {
   workspace: CreatedWorkspace;
   defaultSessionId: string | null;
@@ -139,7 +136,7 @@ async function launchPeriodicTask(
 }
 
 function explicitSessionModel(
-  source: InteractiveLaunchSource
+  source: InteractiveWorkspaceSource
 ): SessionLaunchSettings & { model?: string; codexAccountId?: string; claudeAccountId?: string } {
   if (source.type !== 'MANUAL') {
     return {};
@@ -155,7 +152,7 @@ function explicitSessionModel(
 }
 
 async function preflightInteractiveLaunch(
-  source: InteractiveLaunchSource,
+  source: InteractiveWorkspaceSource,
   capacity: number,
   ports: WorkspaceLaunchPorts
 ): Promise<Awaited<ReturnType<WorkspaceLaunchPorts['resolveProvider']>> | undefined> {
@@ -277,7 +274,7 @@ async function validateLaunchAccess(
 
 /** Coordinate the existing interactive launch policy. */
 async function launchInteractiveWorkspace(
-  source: InteractiveLaunchSource,
+  source: InteractiveWorkspaceSource,
   ports: WorkspaceLaunchPorts
 ): Promise<{ workspace: CreatedWorkspace; defaultSessionId: string | null }> {
   const capacity = ports.getMaxSessionsPerWorkspace();

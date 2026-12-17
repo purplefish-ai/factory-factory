@@ -102,20 +102,56 @@ describe('SessionTerminationCoordinator.suspendIdleSession', () => {
     held?.release();
   });
 
-  it('treats a user stop during a suspend as already in progress', async () => {
-    const { coordinator, runtimeManager, lifecycleEventService } = createTerminationHarness();
-    const stopping = createDeferred<void>();
-    runtimeManager.stopAndQuiesce.mockImplementationOnce(() => stopping.promise);
+  it.each([
+    ['USER_STOP', 'stop'],
+    ['WORKSPACE_ARCHIVED', 'archive'],
+    ['SESSION_CLOSED', 'delete'],
+  ] as const)(
+    'revokes %s during idle suspension before acknowledging it',
+    async (reason, revocation) => {
+      const finish = vi.fn(async () => undefined);
+      const stopPrompts = vi.fn(async () => finish);
+      const { coordinator, runtimeManager, lifecycleEventService } = createTerminationHarness({
+        stopPrompts,
+      });
+      const stopping = createDeferred<void>();
+      runtimeManager.stopAndQuiesce.mockImplementationOnce(() => stopping.promise);
+      const suspended = coordinator.suspendIdleSession('session-1', idle);
+      await vi.waitFor(() => expect(runtimeManager.stopAndQuiesce).toHaveBeenCalledTimes(1));
+      const acknowledged = vi.fn();
+      const stop = coordinator.stopSession('session-1', { reason }).then(acknowledged);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const early = acknowledged.mock.calls.length;
+      stopping.resolve();
+      await expect(suspended).resolves.toBe(true);
+      await stop;
+      expect(early).toBe(0);
+      expect(stopPrompts).toHaveBeenCalledExactlyOnceWith('session-1', revocation);
+      expect(lifecycleEventService.record).toHaveBeenCalledTimes(1);
+      expect(finish).toHaveBeenCalledOnce();
+    }
+  );
 
-    const suspended = coordinator.suspendIdleSession('session-1', idle);
-    await vi.waitFor(() => expect(runtimeManager.stopAndQuiesce).toHaveBeenCalledTimes(1));
-    await coordinator.stopSession('session-1', { reason: 'USER_STOP' });
-    expect(lifecycleEventService.record).not.toHaveBeenCalled();
+  it('reports an explicit stop blocked by another reservation', async () => {
+    const { coordinator, lifecycleGate } = createTerminationHarness();
+    const held = lifecycleGate.reserveStop('s');
+    try {
+      await expect(coordinator.stopSession('s', { reason: 'USER_STOP' })).rejects.toThrow(/stop/i);
+    } finally {
+      held?.release();
+    }
+  });
 
-    stopping.resolve();
-    await expect(suspended).resolves.toBe(true);
-    await coordinator.stopSession('session-1', { reason: 'USER_STOP' });
-    expect(lifecycleEventService.record).toHaveBeenCalledTimes(1);
+  it('keeps the durable stop fenced when physical termination fails', async () => {
+    const finish = vi.fn(async () => undefined);
+    const { coordinator, runtimeManager } = createTerminationHarness({
+      stopPrompts: async () => finish,
+    });
+    runtimeManager.stopAndQuiesce.mockRejectedValueOnce(new Error('still alive'));
+    await expect(coordinator.stopSession('session-1', { reason: 'USER_STOP' })).rejects.toThrow(
+      /unconfirmed/
+    );
+    expect(finish).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it('still settles the session when the runtime fails to stop cleanly', async () => {

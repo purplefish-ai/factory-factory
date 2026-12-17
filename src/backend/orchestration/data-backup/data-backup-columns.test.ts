@@ -159,6 +159,21 @@ const exportColumns: Record<string, ModelColumns> = {
     providerSessionId: exported(),
     providerProjectPath: exported(),
     providerProcessPid: exported(),
+    runtimeOwnerId: excluded(
+      'Runtime ownership and recovery hold state are local to this installation.'
+    ),
+    runtimeIncarnationId: excluded(
+      'Runtime ownership and recovery hold state are local to this installation.'
+    ),
+    runtimeGroupId: excluded(
+      'Runtime ownership and recovery hold state are local to this installation.'
+    ),
+    runtimeStartedAt: excluded(
+      'Runtime ownership and recovery hold state are local to this installation.'
+    ),
+    runtimeBlockReason: excluded(
+      'Runtime ownership and recovery hold state are local to this installation.'
+    ),
     providerMetadata: exported(),
     attentionDismissal: excluded('Dismissals reference local turn and workspace state.'),
     actionTurnId: excluded('Local inference reservations do not survive a backup restore.'),
@@ -168,6 +183,58 @@ const exportColumns: Record<string, ModelColumns> = {
     createdAt: exported(),
     updatedAt: exported(),
   }),
+  PromptAuthority: model(
+    Prisma.PromptAuthorityScalarFieldEnum,
+    ['data', 'recovery', 'prompts', 'sessions'],
+    {
+      sessionId: exported(),
+      revision: exported(),
+      hold: exported(),
+      generation: excluded('Rotated at import.'),
+    }
+  ),
+  PromptAttempt: model(
+    Prisma.PromptAttemptScalarFieldEnum,
+    ['data', 'recovery', 'prompts', 'sessions', 'attempts'],
+    {
+      sessionId: excluded(PARENT_KEY),
+      generation: excluded('Retired on restore.'),
+      runtimeId: excluded(LIVE_PID),
+      id: exported(),
+      createdAt: exported(),
+      members: exported(),
+      mode: exported(),
+      settings: exported(),
+      digest: exported(),
+      binding: exported(),
+      evidence: exported(),
+      outcome: exported(),
+      decision: exported(),
+      revision: exported(),
+    }
+  ),
+  HumanSubmission: model(
+    Prisma.HumanSubmissionScalarFieldEnum,
+    ['data', 'recovery', 'prompts', 'sessions', 'submissions'],
+    {
+      sessionId: excluded(PARENT_KEY),
+      generation: excluded('Rotated at import.'),
+      sequence: excluded('Array order preserves acceptance order.'),
+      messageId: exported(),
+      acceptedAt: exported(),
+      fingerprint: exported(),
+      submitted: exported(),
+      desired: exported(),
+      binding: exported(),
+      revision: exported(),
+      position: exported(),
+      retryAt: exported(),
+      replaces: exported(),
+      groupId: exported(),
+      disposition: exported(),
+      attemptId: exported(),
+    }
+  ),
   SessionQuestionResponse: model(
     Prisma.SessionQuestionResponseScalarFieldEnum,
     ['data', 'recovery', 'questionResponses', 'responses'],

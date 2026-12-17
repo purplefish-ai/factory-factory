@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import { IconButton } from '@/client/components/icon-button';
 import { trpc } from '@/client/data/trpc';
 import { attentionDismissal, type AttentionRow } from '@/client/lib/workspace-attention';
-import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
@@ -61,7 +60,7 @@ export function useMarkAttentionDone() {
  * check that reads as a button on roomier surfaces such as the board card, and
  * `menu` an item for an overflow menu.
  */
-type MarkDoneVariant = 'icon' | 'outline' | 'menu' | 'label';
+type MarkDoneVariant = 'icon' | 'outline' | 'menu';
 
 export function MarkAttentionDone({
   workspace,
@@ -93,19 +92,6 @@ function MarkDoneControl({
     e.stopPropagation();
     markDone(workspace, target);
   };
-  if (variant === 'label') {
-    return (
-      <Button
-        size="xs"
-        variant="outline"
-        className="relative z-10 ml-auto"
-        pending={pending}
-        onClick={onClick}
-      >
-        <CheckIcon /> Mark done
-      </Button>
-    );
-  }
   if (variant === 'menu') {
     return (
       <DropdownMenuItem disabled={pending} onSelect={() => markDone(workspace, target)}>
@@ -120,7 +106,7 @@ function MarkDoneControl({
       size="icon-xs"
       variant={variant === 'outline' ? 'outline' : 'ghost'}
       className={cn('relative z-10 shrink-0', variant === 'icon' && 'text-muted-foreground')}
-      disabled={pending}
+      pending={pending}
       onClick={onClick}
     >
       <CheckIcon />

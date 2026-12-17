@@ -28,10 +28,12 @@ export type AggregateAgentSession = {
 
 export type AgentSessionAvgAggregateOutputType = {
   providerProcessPid: number | null
+  runtimeGroupId: number | null
 }
 
 export type AgentSessionSumAggregateOutputType = {
   providerProcessPid: number | null
+  runtimeGroupId: number | null
 }
 
 export type AgentSessionMinAggregateOutputType = {
@@ -48,6 +50,11 @@ export type AgentSessionMinAggregateOutputType = {
   providerSessionId: string | null
   providerProjectPath: string | null
   providerProcessPid: number | null
+  runtimeOwnerId: string | null
+  runtimeIncarnationId: string | null
+  runtimeGroupId: number | null
+  runtimeStartedAt: string | null
+  runtimeBlockReason: string | null
   actionTurnId: string | null
   actionSourceHash: string | null
   createdAt: Date | null
@@ -68,6 +75,11 @@ export type AgentSessionMaxAggregateOutputType = {
   providerSessionId: string | null
   providerProjectPath: string | null
   providerProcessPid: number | null
+  runtimeOwnerId: string | null
+  runtimeIncarnationId: string | null
+  runtimeGroupId: number | null
+  runtimeStartedAt: string | null
+  runtimeBlockReason: string | null
   actionTurnId: string | null
   actionSourceHash: string | null
   createdAt: Date | null
@@ -88,6 +100,11 @@ export type AgentSessionCountAggregateOutputType = {
   providerSessionId: number
   providerProjectPath: number
   providerProcessPid: number
+  runtimeOwnerId: number
+  runtimeIncarnationId: number
+  runtimeGroupId: number
+  runtimeStartedAt: number
+  runtimeBlockReason: number
   providerMetadata: number
   actionTurnId: number
   actionSourceHash: number
@@ -102,10 +119,12 @@ export type AgentSessionCountAggregateOutputType = {
 
 export type AgentSessionAvgAggregateInputType = {
   providerProcessPid?: true
+  runtimeGroupId?: true
 }
 
 export type AgentSessionSumAggregateInputType = {
   providerProcessPid?: true
+  runtimeGroupId?: true
 }
 
 export type AgentSessionMinAggregateInputType = {
@@ -122,6 +141,11 @@ export type AgentSessionMinAggregateInputType = {
   providerSessionId?: true
   providerProjectPath?: true
   providerProcessPid?: true
+  runtimeOwnerId?: true
+  runtimeIncarnationId?: true
+  runtimeGroupId?: true
+  runtimeStartedAt?: true
+  runtimeBlockReason?: true
   actionTurnId?: true
   actionSourceHash?: true
   createdAt?: true
@@ -142,6 +166,11 @@ export type AgentSessionMaxAggregateInputType = {
   providerSessionId?: true
   providerProjectPath?: true
   providerProcessPid?: true
+  runtimeOwnerId?: true
+  runtimeIncarnationId?: true
+  runtimeGroupId?: true
+  runtimeStartedAt?: true
+  runtimeBlockReason?: true
   actionTurnId?: true
   actionSourceHash?: true
   createdAt?: true
@@ -162,6 +191,11 @@ export type AgentSessionCountAggregateInputType = {
   providerSessionId?: true
   providerProjectPath?: true
   providerProcessPid?: true
+  runtimeOwnerId?: true
+  runtimeIncarnationId?: true
+  runtimeGroupId?: true
+  runtimeStartedAt?: true
+  runtimeBlockReason?: true
   providerMetadata?: true
   actionTurnId?: true
   actionSourceHash?: true
@@ -273,6 +307,11 @@ export type AgentSessionGroupByOutputType = {
   providerSessionId: string | null
   providerProjectPath: string | null
   providerProcessPid: number | null
+  runtimeOwnerId: string | null
+  runtimeIncarnationId: string | null
+  runtimeGroupId: number | null
+  runtimeStartedAt: string | null
+  runtimeBlockReason: string | null
   providerMetadata: runtime.JsonValue | null
   actionTurnId: string | null
   actionSourceHash: string | null
@@ -320,6 +359,11 @@ export type AgentSessionWhereInput = {
   providerSessionId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProjectPath?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProcessPid?: Prisma.IntNullableFilter<"AgentSession"> | number | null
+  runtimeOwnerId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  runtimeIncarnationId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  runtimeGroupId?: Prisma.IntNullableFilter<"AgentSession"> | number | null
+  runtimeStartedAt?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  runtimeBlockReason?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerMetadata?: Prisma.JsonNullableFilter<"AgentSession">
   actionTurnId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   actionSourceHash?: Prisma.StringNullableFilter<"AgentSession"> | string | null
@@ -328,6 +372,7 @@ export type AgentSessionWhereInput = {
   attentionDismissal?: Prisma.JsonNullableFilter<"AgentSession">
   createdAt?: Prisma.DateTimeFilter<"AgentSession"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AgentSession"> | Date | string
+  promptAuthority?: Prisma.XOR<Prisma.PromptAuthorityNullableScalarRelationFilter, Prisma.PromptAuthorityWhereInput> | null
   questionResponses?: Prisma.SessionQuestionResponseListRelationFilter
   dedicatedPRBinding?: Prisma.XOR<Prisma.WorkspacePRDedicatedSessionNullableScalarRelationFilter, Prisma.WorkspacePRDedicatedSessionWhereInput> | null
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringListRelationFilter
@@ -350,6 +395,11 @@ export type AgentSessionOrderByWithRelationInput = {
   providerSessionId?: Prisma.SortOrderInput | Prisma.SortOrder
   providerProjectPath?: Prisma.SortOrderInput | Prisma.SortOrder
   providerProcessPid?: Prisma.SortOrderInput | Prisma.SortOrder
+  runtimeOwnerId?: Prisma.SortOrderInput | Prisma.SortOrder
+  runtimeIncarnationId?: Prisma.SortOrderInput | Prisma.SortOrder
+  runtimeGroupId?: Prisma.SortOrderInput | Prisma.SortOrder
+  runtimeStartedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  runtimeBlockReason?: Prisma.SortOrderInput | Prisma.SortOrder
   providerMetadata?: Prisma.SortOrderInput | Prisma.SortOrder
   actionTurnId?: Prisma.SortOrderInput | Prisma.SortOrder
   actionSourceHash?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -358,6 +408,7 @@ export type AgentSessionOrderByWithRelationInput = {
   attentionDismissal?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  promptAuthority?: Prisma.PromptAuthorityOrderByWithRelationInput
   questionResponses?: Prisma.SessionQuestionResponseOrderByRelationAggregateInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionOrderByWithRelationInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringOrderByRelationAggregateInput
@@ -383,6 +434,11 @@ export type AgentSessionWhereUniqueInput = Prisma.AtLeast<{
   providerSessionId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProjectPath?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProcessPid?: Prisma.IntNullableFilter<"AgentSession"> | number | null
+  runtimeOwnerId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  runtimeIncarnationId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  runtimeGroupId?: Prisma.IntNullableFilter<"AgentSession"> | number | null
+  runtimeStartedAt?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  runtimeBlockReason?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerMetadata?: Prisma.JsonNullableFilter<"AgentSession">
   actionTurnId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   actionSourceHash?: Prisma.StringNullableFilter<"AgentSession"> | string | null
@@ -391,6 +447,7 @@ export type AgentSessionWhereUniqueInput = Prisma.AtLeast<{
   attentionDismissal?: Prisma.JsonNullableFilter<"AgentSession">
   createdAt?: Prisma.DateTimeFilter<"AgentSession"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AgentSession"> | Date | string
+  promptAuthority?: Prisma.XOR<Prisma.PromptAuthorityNullableScalarRelationFilter, Prisma.PromptAuthorityWhereInput> | null
   questionResponses?: Prisma.SessionQuestionResponseListRelationFilter
   dedicatedPRBinding?: Prisma.XOR<Prisma.WorkspacePRDedicatedSessionNullableScalarRelationFilter, Prisma.WorkspacePRDedicatedSessionWhereInput> | null
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringListRelationFilter
@@ -413,6 +470,11 @@ export type AgentSessionOrderByWithAggregationInput = {
   providerSessionId?: Prisma.SortOrderInput | Prisma.SortOrder
   providerProjectPath?: Prisma.SortOrderInput | Prisma.SortOrder
   providerProcessPid?: Prisma.SortOrderInput | Prisma.SortOrder
+  runtimeOwnerId?: Prisma.SortOrderInput | Prisma.SortOrder
+  runtimeIncarnationId?: Prisma.SortOrderInput | Prisma.SortOrder
+  runtimeGroupId?: Prisma.SortOrderInput | Prisma.SortOrder
+  runtimeStartedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  runtimeBlockReason?: Prisma.SortOrderInput | Prisma.SortOrder
   providerMetadata?: Prisma.SortOrderInput | Prisma.SortOrder
   actionTurnId?: Prisma.SortOrderInput | Prisma.SortOrder
   actionSourceHash?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -445,6 +507,11 @@ export type AgentSessionScalarWhereWithAggregatesInput = {
   providerSessionId?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
   providerProjectPath?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
   providerProcessPid?: Prisma.IntNullableWithAggregatesFilter<"AgentSession"> | number | null
+  runtimeOwnerId?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
+  runtimeIncarnationId?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
+  runtimeGroupId?: Prisma.IntNullableWithAggregatesFilter<"AgentSession"> | number | null
+  runtimeStartedAt?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
+  runtimeBlockReason?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
   providerMetadata?: Prisma.JsonNullableWithAggregatesFilter<"AgentSession">
   actionTurnId?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
   actionSourceHash?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
@@ -466,6 +533,11 @@ export type AgentSessionCreateInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -474,6 +546,7 @@ export type AgentSessionCreateInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseCreateNestedManyWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
@@ -496,6 +569,11 @@ export type AgentSessionUncheckedCreateInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -504,6 +582,7 @@ export type AgentSessionUncheckedCreateInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedCreateNestedManyWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedCreateNestedManyWithoutRecipientInput
@@ -520,6 +599,11 @@ export type AgentSessionUpdateInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -528,6 +612,7 @@ export type AgentSessionUpdateInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUpdateManyWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
@@ -550,6 +635,11 @@ export type AgentSessionUncheckedUpdateInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -558,6 +648,7 @@ export type AgentSessionUncheckedUpdateInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedUpdateManyWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedUpdateManyWithoutRecipientNestedInput
@@ -577,6 +668,11 @@ export type AgentSessionCreateManyInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -598,6 +694,11 @@ export type AgentSessionUpdateManyMutationInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -622,6 +723,11 @@ export type AgentSessionUncheckedUpdateManyInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -661,6 +767,11 @@ export type AgentSessionCountOrderByAggregateInput = {
   providerSessionId?: Prisma.SortOrder
   providerProjectPath?: Prisma.SortOrder
   providerProcessPid?: Prisma.SortOrder
+  runtimeOwnerId?: Prisma.SortOrder
+  runtimeIncarnationId?: Prisma.SortOrder
+  runtimeGroupId?: Prisma.SortOrder
+  runtimeStartedAt?: Prisma.SortOrder
+  runtimeBlockReason?: Prisma.SortOrder
   providerMetadata?: Prisma.SortOrder
   actionTurnId?: Prisma.SortOrder
   actionSourceHash?: Prisma.SortOrder
@@ -673,6 +784,7 @@ export type AgentSessionCountOrderByAggregateInput = {
 
 export type AgentSessionAvgOrderByAggregateInput = {
   providerProcessPid?: Prisma.SortOrder
+  runtimeGroupId?: Prisma.SortOrder
 }
 
 export type AgentSessionMaxOrderByAggregateInput = {
@@ -689,6 +801,11 @@ export type AgentSessionMaxOrderByAggregateInput = {
   providerSessionId?: Prisma.SortOrder
   providerProjectPath?: Prisma.SortOrder
   providerProcessPid?: Prisma.SortOrder
+  runtimeOwnerId?: Prisma.SortOrder
+  runtimeIncarnationId?: Prisma.SortOrder
+  runtimeGroupId?: Prisma.SortOrder
+  runtimeStartedAt?: Prisma.SortOrder
+  runtimeBlockReason?: Prisma.SortOrder
   actionTurnId?: Prisma.SortOrder
   actionSourceHash?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -709,6 +826,11 @@ export type AgentSessionMinOrderByAggregateInput = {
   providerSessionId?: Prisma.SortOrder
   providerProjectPath?: Prisma.SortOrder
   providerProcessPid?: Prisma.SortOrder
+  runtimeOwnerId?: Prisma.SortOrder
+  runtimeIncarnationId?: Prisma.SortOrder
+  runtimeGroupId?: Prisma.SortOrder
+  runtimeStartedAt?: Prisma.SortOrder
+  runtimeBlockReason?: Prisma.SortOrder
   actionTurnId?: Prisma.SortOrder
   actionSourceHash?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -717,6 +839,7 @@ export type AgentSessionMinOrderByAggregateInput = {
 
 export type AgentSessionSumOrderByAggregateInput = {
   providerProcessPid?: Prisma.SortOrder
+  runtimeGroupId?: Prisma.SortOrder
 }
 
 export type AgentSessionScalarRelationFilter = {
@@ -904,6 +1027,20 @@ export type AgentSessionUpdateOneRequiredWithoutQuestionResponsesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.AgentSessionUpdateToOneWithWhereWithoutQuestionResponsesInput, Prisma.AgentSessionUpdateWithoutQuestionResponsesInput>, Prisma.AgentSessionUncheckedUpdateWithoutQuestionResponsesInput>
 }
 
+export type AgentSessionCreateNestedOneWithoutPromptAuthorityInput = {
+  create?: Prisma.XOR<Prisma.AgentSessionCreateWithoutPromptAuthorityInput, Prisma.AgentSessionUncheckedCreateWithoutPromptAuthorityInput>
+  connectOrCreate?: Prisma.AgentSessionCreateOrConnectWithoutPromptAuthorityInput
+  connect?: Prisma.AgentSessionWhereUniqueInput
+}
+
+export type AgentSessionUpdateOneRequiredWithoutPromptAuthorityNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentSessionCreateWithoutPromptAuthorityInput, Prisma.AgentSessionUncheckedCreateWithoutPromptAuthorityInput>
+  connectOrCreate?: Prisma.AgentSessionCreateOrConnectWithoutPromptAuthorityInput
+  upsert?: Prisma.AgentSessionUpsertWithoutPromptAuthorityInput
+  connect?: Prisma.AgentSessionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgentSessionUpdateToOneWithWhereWithoutPromptAuthorityInput, Prisma.AgentSessionUpdateWithoutPromptAuthorityInput>, Prisma.AgentSessionUncheckedUpdateWithoutPromptAuthorityInput>
+}
+
 export type AgentSessionCreateWithoutWorkspaceInput = {
   id?: string
   name?: string | null
@@ -915,6 +1052,11 @@ export type AgentSessionCreateWithoutWorkspaceInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -923,6 +1065,7 @@ export type AgentSessionCreateWithoutWorkspaceInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseCreateNestedManyWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
@@ -943,6 +1086,11 @@ export type AgentSessionUncheckedCreateWithoutWorkspaceInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -951,6 +1099,7 @@ export type AgentSessionUncheckedCreateWithoutWorkspaceInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedCreateNestedManyWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedCreateNestedManyWithoutRecipientInput
@@ -998,6 +1147,11 @@ export type AgentSessionScalarWhereInput = {
   providerSessionId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProjectPath?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProcessPid?: Prisma.IntNullableFilter<"AgentSession"> | number | null
+  runtimeOwnerId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  runtimeIncarnationId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  runtimeGroupId?: Prisma.IntNullableFilter<"AgentSession"> | number | null
+  runtimeStartedAt?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  runtimeBlockReason?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerMetadata?: Prisma.JsonNullableFilter<"AgentSession">
   actionTurnId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   actionSourceHash?: Prisma.StringNullableFilter<"AgentSession"> | string | null
@@ -1019,6 +1173,11 @@ export type AgentSessionCreateWithoutPrMonitoringBindingsInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1027,6 +1186,7 @@ export type AgentSessionCreateWithoutPrMonitoringBindingsInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseCreateNestedManyWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionCreateNestedOneWithoutSessionInput
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAgentSessionsInput
@@ -1048,6 +1208,11 @@ export type AgentSessionUncheckedCreateWithoutPrMonitoringBindingsInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1056,6 +1221,7 @@ export type AgentSessionUncheckedCreateWithoutPrMonitoringBindingsInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedCreateNestedManyWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedCreateNestedOneWithoutSessionInput
 }
@@ -1087,6 +1253,11 @@ export type AgentSessionUpdateWithoutPrMonitoringBindingsInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1095,6 +1266,7 @@ export type AgentSessionUpdateWithoutPrMonitoringBindingsInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUpdateManyWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUpdateOneWithoutSessionNestedInput
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAgentSessionsNestedInput
@@ -1116,6 +1288,11 @@ export type AgentSessionUncheckedUpdateWithoutPrMonitoringBindingsInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1124,6 +1301,7 @@ export type AgentSessionUncheckedUpdateWithoutPrMonitoringBindingsInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedUpdateManyWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedUpdateOneWithoutSessionNestedInput
 }
@@ -1139,6 +1317,11 @@ export type AgentSessionCreateWithoutDedicatedPRBindingInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1147,6 +1330,7 @@ export type AgentSessionCreateWithoutDedicatedPRBindingInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseCreateNestedManyWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAgentSessionsInput
@@ -1168,6 +1352,11 @@ export type AgentSessionUncheckedCreateWithoutDedicatedPRBindingInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1176,6 +1365,7 @@ export type AgentSessionUncheckedCreateWithoutDedicatedPRBindingInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedCreateNestedManyWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedCreateNestedManyWithoutRecipientInput
 }
@@ -1207,6 +1397,11 @@ export type AgentSessionUpdateWithoutDedicatedPRBindingInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1215,6 +1410,7 @@ export type AgentSessionUpdateWithoutDedicatedPRBindingInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUpdateManyWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAgentSessionsNestedInput
@@ -1236,6 +1432,11 @@ export type AgentSessionUncheckedUpdateWithoutDedicatedPRBindingInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1244,6 +1445,7 @@ export type AgentSessionUncheckedUpdateWithoutDedicatedPRBindingInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedUpdateManyWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedUpdateManyWithoutRecipientNestedInput
 }
@@ -1259,6 +1461,11 @@ export type AgentSessionCreateWithoutCodexAccountInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1267,6 +1474,7 @@ export type AgentSessionCreateWithoutCodexAccountInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseCreateNestedManyWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
@@ -1287,6 +1495,11 @@ export type AgentSessionUncheckedCreateWithoutCodexAccountInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1295,6 +1508,7 @@ export type AgentSessionUncheckedCreateWithoutCodexAccountInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedCreateNestedManyWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedCreateNestedManyWithoutRecipientInput
@@ -1336,6 +1550,11 @@ export type AgentSessionCreateWithoutClaudeAccountInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1344,6 +1563,7 @@ export type AgentSessionCreateWithoutClaudeAccountInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseCreateNestedManyWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
@@ -1364,6 +1584,11 @@ export type AgentSessionUncheckedCreateWithoutClaudeAccountInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1372,6 +1597,7 @@ export type AgentSessionUncheckedCreateWithoutClaudeAccountInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedCreateNestedOneWithoutSessionInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedCreateNestedManyWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedCreateNestedManyWithoutRecipientInput
@@ -1413,6 +1639,11 @@ export type AgentSessionCreateWithoutQuestionResponsesInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1421,6 +1652,7 @@ export type AgentSessionCreateWithoutQuestionResponsesInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityCreateNestedOneWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAgentSessionsInput
@@ -1442,6 +1674,11 @@ export type AgentSessionUncheckedCreateWithoutQuestionResponsesInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1450,6 +1687,7 @@ export type AgentSessionUncheckedCreateWithoutQuestionResponsesInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedCreateNestedOneWithoutSessionInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedCreateNestedManyWithoutRecipientInput
 }
@@ -1481,6 +1719,11 @@ export type AgentSessionUpdateWithoutQuestionResponsesInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1489,6 +1732,7 @@ export type AgentSessionUpdateWithoutQuestionResponsesInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUpdateOneWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAgentSessionsNestedInput
@@ -1510,6 +1754,11 @@ export type AgentSessionUncheckedUpdateWithoutQuestionResponsesInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1518,6 +1767,151 @@ export type AgentSessionUncheckedUpdateWithoutQuestionResponsesInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedUpdateOneWithoutSessionNestedInput
+  dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedUpdateOneWithoutSessionNestedInput
+  prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedUpdateManyWithoutRecipientNestedInput
+}
+
+export type AgentSessionCreateWithoutPromptAuthorityInput = {
+  id?: string
+  name?: string | null
+  workspacePrId?: string | null
+  workflow: string
+  model?: string
+  status?: $Enums.SessionStatus
+  provider: $Enums.SessionProvider
+  providerSessionId?: string | null
+  providerProjectPath?: string | null
+  providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
+  providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  actionTurnId?: string | null
+  actionSourceHash?: string | null
+  actionContext?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  inferredAction?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  questionResponses?: Prisma.SessionQuestionResponseCreateNestedManyWithoutSessionInput
+  dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionCreateNestedOneWithoutSessionInput
+  prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
+  workspace: Prisma.WorkspaceCreateNestedOneWithoutAgentSessionsInput
+  codexAccount?: Prisma.CodexAccountCreateNestedOneWithoutSessionsInput
+  claudeAccount?: Prisma.ClaudeAccountCreateNestedOneWithoutSessionsInput
+}
+
+export type AgentSessionUncheckedCreateWithoutPromptAuthorityInput = {
+  id?: string
+  workspaceId: string
+  name?: string | null
+  workspacePrId?: string | null
+  workflow: string
+  model?: string
+  status?: $Enums.SessionStatus
+  provider: $Enums.SessionProvider
+  codexAccountId?: string | null
+  claudeAccountId?: string | null
+  providerSessionId?: string | null
+  providerProjectPath?: string | null
+  providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
+  providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  actionTurnId?: string | null
+  actionSourceHash?: string | null
+  actionContext?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  inferredAction?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  questionResponses?: Prisma.SessionQuestionResponseUncheckedCreateNestedManyWithoutSessionInput
+  dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedCreateNestedOneWithoutSessionInput
+  prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedCreateNestedManyWithoutRecipientInput
+}
+
+export type AgentSessionCreateOrConnectWithoutPromptAuthorityInput = {
+  where: Prisma.AgentSessionWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentSessionCreateWithoutPromptAuthorityInput, Prisma.AgentSessionUncheckedCreateWithoutPromptAuthorityInput>
+}
+
+export type AgentSessionUpsertWithoutPromptAuthorityInput = {
+  update: Prisma.XOR<Prisma.AgentSessionUpdateWithoutPromptAuthorityInput, Prisma.AgentSessionUncheckedUpdateWithoutPromptAuthorityInput>
+  create: Prisma.XOR<Prisma.AgentSessionCreateWithoutPromptAuthorityInput, Prisma.AgentSessionUncheckedCreateWithoutPromptAuthorityInput>
+  where?: Prisma.AgentSessionWhereInput
+}
+
+export type AgentSessionUpdateToOneWithWhereWithoutPromptAuthorityInput = {
+  where?: Prisma.AgentSessionWhereInput
+  data: Prisma.XOR<Prisma.AgentSessionUpdateWithoutPromptAuthorityInput, Prisma.AgentSessionUncheckedUpdateWithoutPromptAuthorityInput>
+}
+
+export type AgentSessionUpdateWithoutPromptAuthorityInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspacePrId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workflow?: Prisma.StringFieldUpdateOperationsInput | string
+  model?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
+  providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  actionContext?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  inferredAction?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  questionResponses?: Prisma.SessionQuestionResponseUpdateManyWithoutSessionNestedInput
+  dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUpdateOneWithoutSessionNestedInput
+  prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
+  workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAgentSessionsNestedInput
+  codexAccount?: Prisma.CodexAccountUpdateOneWithoutSessionsNestedInput
+  claudeAccount?: Prisma.ClaudeAccountUpdateOneWithoutSessionsNestedInput
+}
+
+export type AgentSessionUncheckedUpdateWithoutPromptAuthorityInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspacePrId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workflow?: Prisma.StringFieldUpdateOperationsInput | string
+  model?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
+  codexAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  claudeAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  actionContext?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  inferredAction?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  questionResponses?: Prisma.SessionQuestionResponseUncheckedUpdateManyWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedUpdateManyWithoutRecipientNestedInput
 }
@@ -1535,6 +1929,11 @@ export type AgentSessionCreateManyWorkspaceInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1556,6 +1955,11 @@ export type AgentSessionUpdateWithoutWorkspaceInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1564,6 +1968,7 @@ export type AgentSessionUpdateWithoutWorkspaceInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUpdateManyWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
@@ -1584,6 +1989,11 @@ export type AgentSessionUncheckedUpdateWithoutWorkspaceInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1592,6 +2002,7 @@ export type AgentSessionUncheckedUpdateWithoutWorkspaceInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedUpdateManyWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedUpdateManyWithoutRecipientNestedInput
@@ -1610,6 +2021,11 @@ export type AgentSessionUncheckedUpdateManyWithoutWorkspaceInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1633,6 +2049,11 @@ export type AgentSessionCreateManyCodexAccountInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1654,6 +2075,11 @@ export type AgentSessionUpdateWithoutCodexAccountInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1662,6 +2088,7 @@ export type AgentSessionUpdateWithoutCodexAccountInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUpdateManyWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
@@ -1682,6 +2109,11 @@ export type AgentSessionUncheckedUpdateWithoutCodexAccountInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1690,6 +2122,7 @@ export type AgentSessionUncheckedUpdateWithoutCodexAccountInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedUpdateManyWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedUpdateManyWithoutRecipientNestedInput
@@ -1708,6 +2141,11 @@ export type AgentSessionUncheckedUpdateManyWithoutCodexAccountInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1731,6 +2169,11 @@ export type AgentSessionCreateManyClaudeAccountInput = {
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
+  runtimeOwnerId?: string | null
+  runtimeIncarnationId?: string | null
+  runtimeGroupId?: number | null
+  runtimeStartedAt?: string | null
+  runtimeBlockReason?: string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: string | null
   actionSourceHash?: string | null
@@ -1752,6 +2195,11 @@ export type AgentSessionUpdateWithoutClaudeAccountInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1760,6 +2208,7 @@ export type AgentSessionUpdateWithoutClaudeAccountInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUpdateManyWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
@@ -1780,6 +2229,11 @@ export type AgentSessionUncheckedUpdateWithoutClaudeAccountInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1788,6 +2242,7 @@ export type AgentSessionUncheckedUpdateWithoutClaudeAccountInput = {
   attentionDismissal?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  promptAuthority?: Prisma.PromptAuthorityUncheckedUpdateOneWithoutSessionNestedInput
   questionResponses?: Prisma.SessionQuestionResponseUncheckedUpdateManyWithoutSessionNestedInput
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedUpdateManyWithoutRecipientNestedInput
@@ -1806,6 +2261,11 @@ export type AgentSessionUncheckedUpdateManyWithoutClaudeAccountInput = {
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeOwnerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeIncarnationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeGroupId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  runtimeStartedAt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runtimeBlockReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   actionTurnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   actionSourceHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1870,6 +2330,11 @@ export type AgentSessionSelect<ExtArgs extends runtime.Types.Extensions.Internal
   providerSessionId?: boolean
   providerProjectPath?: boolean
   providerProcessPid?: boolean
+  runtimeOwnerId?: boolean
+  runtimeIncarnationId?: boolean
+  runtimeGroupId?: boolean
+  runtimeStartedAt?: boolean
+  runtimeBlockReason?: boolean
   providerMetadata?: boolean
   actionTurnId?: boolean
   actionSourceHash?: boolean
@@ -1878,6 +2343,7 @@ export type AgentSessionSelect<ExtArgs extends runtime.Types.Extensions.Internal
   attentionDismissal?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  promptAuthority?: boolean | Prisma.AgentSession$promptAuthorityArgs<ExtArgs>
   questionResponses?: boolean | Prisma.AgentSession$questionResponsesArgs<ExtArgs>
   dedicatedPRBinding?: boolean | Prisma.AgentSession$dedicatedPRBindingArgs<ExtArgs>
   prMonitoringBindings?: boolean | Prisma.AgentSession$prMonitoringBindingsArgs<ExtArgs>
@@ -1901,6 +2367,11 @@ export type AgentSessionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   providerSessionId?: boolean
   providerProjectPath?: boolean
   providerProcessPid?: boolean
+  runtimeOwnerId?: boolean
+  runtimeIncarnationId?: boolean
+  runtimeGroupId?: boolean
+  runtimeStartedAt?: boolean
+  runtimeBlockReason?: boolean
   providerMetadata?: boolean
   actionTurnId?: boolean
   actionSourceHash?: boolean
@@ -1928,6 +2399,11 @@ export type AgentSessionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   providerSessionId?: boolean
   providerProjectPath?: boolean
   providerProcessPid?: boolean
+  runtimeOwnerId?: boolean
+  runtimeIncarnationId?: boolean
+  runtimeGroupId?: boolean
+  runtimeStartedAt?: boolean
+  runtimeBlockReason?: boolean
   providerMetadata?: boolean
   actionTurnId?: boolean
   actionSourceHash?: boolean
@@ -1955,6 +2431,11 @@ export type AgentSessionSelectScalar = {
   providerSessionId?: boolean
   providerProjectPath?: boolean
   providerProcessPid?: boolean
+  runtimeOwnerId?: boolean
+  runtimeIncarnationId?: boolean
+  runtimeGroupId?: boolean
+  runtimeStartedAt?: boolean
+  runtimeBlockReason?: boolean
   providerMetadata?: boolean
   actionTurnId?: boolean
   actionSourceHash?: boolean
@@ -1965,8 +2446,9 @@ export type AgentSessionSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AgentSessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "workspaceId" | "name" | "workspacePrId" | "workflow" | "model" | "status" | "provider" | "codexAccountId" | "claudeAccountId" | "providerSessionId" | "providerProjectPath" | "providerProcessPid" | "providerMetadata" | "actionTurnId" | "actionSourceHash" | "actionContext" | "inferredAction" | "attentionDismissal" | "createdAt" | "updatedAt", ExtArgs["result"]["agentSession"]>
+export type AgentSessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "workspaceId" | "name" | "workspacePrId" | "workflow" | "model" | "status" | "provider" | "codexAccountId" | "claudeAccountId" | "providerSessionId" | "providerProjectPath" | "providerProcessPid" | "runtimeOwnerId" | "runtimeIncarnationId" | "runtimeGroupId" | "runtimeStartedAt" | "runtimeBlockReason" | "providerMetadata" | "actionTurnId" | "actionSourceHash" | "actionContext" | "inferredAction" | "attentionDismissal" | "createdAt" | "updatedAt", ExtArgs["result"]["agentSession"]>
 export type AgentSessionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  promptAuthority?: boolean | Prisma.AgentSession$promptAuthorityArgs<ExtArgs>
   questionResponses?: boolean | Prisma.AgentSession$questionResponsesArgs<ExtArgs>
   dedicatedPRBinding?: boolean | Prisma.AgentSession$dedicatedPRBindingArgs<ExtArgs>
   prMonitoringBindings?: boolean | Prisma.AgentSession$prMonitoringBindingsArgs<ExtArgs>
@@ -1989,6 +2471,7 @@ export type AgentSessionIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types
 export type $AgentSessionPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AgentSession"
   objects: {
+    promptAuthority: Prisma.$PromptAuthorityPayload<ExtArgs> | null
     questionResponses: Prisma.$SessionQuestionResponsePayload<ExtArgs>[]
     dedicatedPRBinding: Prisma.$WorkspacePRDedicatedSessionPayload<ExtArgs> | null
     prMonitoringBindings: Prisma.$WorkspacePRMonitoringPayload<ExtArgs>[]
@@ -2010,6 +2493,11 @@ export type $AgentSessionPayload<ExtArgs extends runtime.Types.Extensions.Intern
     providerSessionId: string | null
     providerProjectPath: string | null
     providerProcessPid: number | null
+    runtimeOwnerId: string | null
+    runtimeIncarnationId: string | null
+    runtimeGroupId: number | null
+    runtimeStartedAt: string | null
+    runtimeBlockReason: string | null
     providerMetadata: runtime.JsonValue | null
     actionTurnId: string | null
     actionSourceHash: string | null
@@ -2412,6 +2900,7 @@ readonly fields: AgentSessionFieldRefs;
  */
 export interface Prisma__AgentSessionClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  promptAuthority<T extends Prisma.AgentSession$promptAuthorityArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentSession$promptAuthorityArgs<ExtArgs>>): Prisma.Prisma__PromptAuthorityClient<runtime.Types.Result.GetResult<Prisma.$PromptAuthorityPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   questionResponses<T extends Prisma.AgentSession$questionResponsesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentSession$questionResponsesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SessionQuestionResponsePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   dedicatedPRBinding<T extends Prisma.AgentSession$dedicatedPRBindingArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentSession$dedicatedPRBindingArgs<ExtArgs>>): Prisma.Prisma__WorkspacePRDedicatedSessionClient<runtime.Types.Result.GetResult<Prisma.$WorkspacePRDedicatedSessionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   prMonitoringBindings<T extends Prisma.AgentSession$prMonitoringBindingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentSession$prMonitoringBindingsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WorkspacePRMonitoringPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -2460,6 +2949,11 @@ export interface AgentSessionFieldRefs {
   readonly providerSessionId: Prisma.FieldRef<"AgentSession", 'String'>
   readonly providerProjectPath: Prisma.FieldRef<"AgentSession", 'String'>
   readonly providerProcessPid: Prisma.FieldRef<"AgentSession", 'Int'>
+  readonly runtimeOwnerId: Prisma.FieldRef<"AgentSession", 'String'>
+  readonly runtimeIncarnationId: Prisma.FieldRef<"AgentSession", 'String'>
+  readonly runtimeGroupId: Prisma.FieldRef<"AgentSession", 'Int'>
+  readonly runtimeStartedAt: Prisma.FieldRef<"AgentSession", 'String'>
+  readonly runtimeBlockReason: Prisma.FieldRef<"AgentSession", 'String'>
   readonly providerMetadata: Prisma.FieldRef<"AgentSession", 'Json'>
   readonly actionTurnId: Prisma.FieldRef<"AgentSession", 'String'>
   readonly actionSourceHash: Prisma.FieldRef<"AgentSession", 'String'>
@@ -2864,6 +3358,25 @@ export type AgentSessionDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.
    * Limit how many AgentSessions to delete.
    */
   limit?: number
+}
+
+/**
+ * AgentSession.promptAuthority
+ */
+export type AgentSession$promptAuthorityArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PromptAuthority
+   */
+  select?: Prisma.PromptAuthoritySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PromptAuthority
+   */
+  omit?: Prisma.PromptAuthorityOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PromptAuthorityInclude<ExtArgs> | null
+  where?: Prisma.PromptAuthorityWhereInput
 }
 
 /**

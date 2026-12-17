@@ -1,17 +1,11 @@
 import { expect, it, vi } from 'vitest';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
-import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { WorkspaceSnapshotStore, SNAPSHOT_CHANGED } from './workspace-snapshot-store.service';
 
 it('does not publish another snapshot when reconciliation reloads identical summary values', () => {
   const store = new WorkspaceSnapshotStore();
   store.configure({
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
   });
   const summary = {
     title: 'Login fix',

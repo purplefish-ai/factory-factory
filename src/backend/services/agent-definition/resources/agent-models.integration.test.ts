@@ -1,22 +1,12 @@
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { afterEach, expect, it } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-}, 30_000);
+const db = useIntegrationDatabase();
 afterEach(async () => {
   await db.prisma.agentDefinition.deleteMany();
   await db.prisma.agentConnection.deleteMany();
   await clearIntegrationDatabase(db.prisma);
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 async function createAgent() {

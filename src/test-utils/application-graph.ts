@@ -33,12 +33,10 @@ const { withAutoStubs } = await vi.hoisted(() =>
 
 const hoistedApplicationGraphMocks = vi.hoisted(() => ({
   computePendingRequestType: vi.fn(),
-  deriveWorkspaceFlowStateFromWorkspace: vi.fn(),
 }));
 
 export interface ApplicationGraphMocks {
   computePendingRequestType: Mock<(...args: unknown[]) => unknown>;
-  deriveWorkspaceFlowStateFromWorkspace: Mock<(...args: unknown[]) => unknown>;
 }
 
 export const applicationGraphMocks: ApplicationGraphMocks = hoistedApplicationGraphMocks;
@@ -268,9 +266,6 @@ vi.mock('@/backend/services/periodic-task', () =>
 vi.mock('@/backend/services/port.service', () =>
   withAutoStubs('port.service', { findAvailablePort: vi.fn() })
 );
-vi.mock('@/backend/services/rate-limiter.service', () =>
-  withAutoStubs('rate-limiter.service', { rateLimiter: { stop: vi.fn(async () => undefined) } })
-);
 vi.mock('@/backend/services/run-script', () =>
   withAutoStubs('run-script', {
     createRunScriptService: vi.fn(() => ({ cleanup: vi.fn(async () => undefined) })),
@@ -363,8 +358,6 @@ vi.mock('@/backend/services/workspace', async () =>
     workspacePRMonitoringService: { get: vi.fn(), listLegacyRetirementCandidates: vi.fn() },
     computePendingRequestType: (...args: unknown[]) =>
       applicationGraphMocks.computePendingRequestType(...args),
-    deriveWorkspaceFlowStateFromWorkspace: (...args: unknown[]) =>
-      applicationGraphMocks.deriveWorkspaceFlowStateFromWorkspace(...args),
     getWorkspaceInitPolicy: vi.fn(),
     gitCloneService: {},
     gitOpsService: {},
@@ -442,12 +435,6 @@ const fakeSystemConfig = {
   maxSessionsPerWorkspace: 2,
   prDiscovery: { candidateLimit: 50, repositoryLimit: 10 },
   logger: { level: 'debug' as const, prettyPrint: false, serviceName: 'test' },
-  rateLimiter: {
-    claudeRequestsPerMinute: 10,
-    claudeRequestsPerHour: 100,
-    maxQueueSize: 10,
-    queueTimeoutMs: 1000,
-  },
   notification: { soundEnabled: false, pushEnabled: false },
   cors: { allowedOrigins: [] },
   debug: { chatWebSocket: false },
@@ -531,7 +518,14 @@ export function createFakeApplicationGraph(label = 'test'): FakeApplicationGraph
     slackConnectionService,
     createLogger,
     createWorkspaceCreationService: () => ({ create: vi.fn() }),
-    acceptWorkspaceFollowUp: vi.fn().mockResolvedValue(undefined),
+    humanPrompts: {
+      promptStatus: vi.fn(),
+      decide: vi.fn(),
+      submitHuman: vi.fn(),
+      cancelHuman: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+    },
     searchGitHubIssues: vi.fn().mockResolvedValue({ results: [], errors: [] }),
     agentAuthoring: createAgentAuthoring(() => services),
     agentManagement: createAgentManagement(() => services),

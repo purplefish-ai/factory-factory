@@ -1,49 +1,10 @@
-/**
- * Streaming utilities for processing Claude stream events.
- *
- * This module contains helpers for:
- * - Tool input accumulation during streaming
- * - Stream event extraction and validation
- */
-
 import { z } from 'zod';
-import type { AgentMessage, AgentStreamEvent } from '@/lib/chat-protocol';
-import { isStreamEventMessage } from '@/lib/chat-protocol';
+import { type AgentMessage, isStreamEventMessage } from '@/lib/chat-protocol';
 import { createDebugLogger, DEBUG_CHAT_WS } from '@/lib/debug';
 import type { ChatAction } from './reducer';
 
-// =============================================================================
-// Debug Logging
-// =============================================================================
-
-const DEBUG_STREAMING = DEBUG_CHAT_WS;
-const debug = createDebugLogger(DEBUG_STREAMING);
-
-/** A streamed tool input fragment; other deltas, or one without its JSON, are skipped. */
-const InputJsonDeltaSchema = z.object({
-  type: z.literal('input_json_delta'),
-  partial_json: z.string(),
-});
+const debug = createDebugLogger(DEBUG_CHAT_WS);
 const ToolInputSchema = z.record(z.string(), z.unknown());
-
-// =============================================================================
-// Stream Event Extraction
-// =============================================================================
-
-/**
- * Get stream event data from a Claude message.
- * Returns the event if the message is a stream_event type, null otherwise.
- */
-function getStreamEvent(claudeMsg: AgentMessage): AgentStreamEvent | null {
-  if (!isStreamEventMessage(claudeMsg)) {
-    return null;
-  }
-  return claudeMsg.event;
-}
-
-// =============================================================================
-// Tool Input Streaming
-// =============================================================================
 
 export interface ToolInputAccumulatorState {
   toolUseIdByIndex: Map<number, string>;
@@ -63,101 +24,56 @@ export function clearToolInputAccumulator(state: ToolInputAccumulatorState): voi
 }
 
 /**
- * Handle tool_use block start - initialize accumulator.
- */
-function handleToolUseStart(
-  event: AgentStreamEvent,
-  toolInputAccumulatorRef: React.MutableRefObject<ToolInputAccumulatorState>
-): void {
-  if (event.type !== 'content_block_start') {
-    return;
-  }
-  const block = event.content_block;
-  if (block.type === 'tool_use' && block.id) {
-    const toolUseId = block.id;
-    toolInputAccumulatorRef.current.toolUseIdByIndex.set(event.index, toolUseId);
-    toolInputAccumulatorRef.current.inputJsonByToolUseId.set(toolUseId, '');
-    debug.log('Tool use started:', toolUseId, block.name);
-  }
-}
-
-/**
- * Handle tool input JSON delta - accumulate and try to parse.
- * Returns a TOOL_INPUT_UPDATE action if valid JSON was accumulated, null otherwise.
- */
-function handleToolInputDelta(
-  event: AgentStreamEvent,
-  toolInputAccumulatorRef: React.MutableRefObject<ToolInputAccumulatorState>
-): ChatAction | null {
-  if (event.type !== 'content_block_delta') {
-    return null;
-  }
-
-  // Text and thinking deltas are the common case; skip them before parsing.
-  if (event.delta.type !== 'input_json_delta') {
-    return null;
-  }
-  const delta = InputJsonDeltaSchema.safeParse(event.delta);
-  if (!delta.success) {
-    return null;
-  }
-
-  const toolUseId = toolInputAccumulatorRef.current.toolUseIdByIndex.get(event.index);
-  if (!toolUseId) {
-    return null;
-  }
-
-  const currentJson = toolInputAccumulatorRef.current.inputJsonByToolUseId.get(toolUseId) ?? '';
-  const newJson = currentJson + delta.data.partial_json;
-  toolInputAccumulatorRef.current.inputJsonByToolUseId.set(toolUseId, newJson);
-
-  // Try to parse the accumulated JSON and create update action
-  try {
-    const parsed = JSON.parse(newJson);
-    const parsedInput = ToolInputSchema.parse(parsed);
-    debug.log('Tool input updated:', toolUseId, Object.keys(parsedInput));
-    return { type: 'TOOL_INPUT_UPDATE', payload: { toolUseId, input: parsedInput } };
-  } catch {
-    // JSON incomplete/invalid - expected during streaming or if structure is wrong
-    return null;
-  }
-}
-
-function handleToolUseStop(
-  event: AgentStreamEvent,
-  toolInputAccumulatorRef: React.MutableRefObject<ToolInputAccumulatorState>
-): void {
-  if (event.type !== 'content_block_stop') {
-    return;
-  }
-
-  const toolUseId = toolInputAccumulatorRef.current.toolUseIdByIndex.get(event.index);
-  if (!toolUseId) {
-    return;
-  }
-  toolInputAccumulatorRef.current.toolUseIdByIndex.delete(event.index);
-  toolInputAccumulatorRef.current.inputJsonByToolUseId.delete(toolUseId);
-}
-
-/**
- * Handle tool input accumulation from stream events.
- * Returns a TOOL_INPUT_UPDATE action if input was accumulated, null otherwise.
+ * The Claude CLI streams tool inputs in JSON fragments. ACP tool starts
+ * carry their complete input and go through normal message handling.
  */
 export function handleToolInputStreaming(
-  claudeMsg: AgentMessage,
-  toolInputAccumulatorRef: React.MutableRefObject<ToolInputAccumulatorState>
+  message: AgentMessage,
+  { current: state }: React.MutableRefObject<ToolInputAccumulatorState>
 ): ChatAction | null {
-  const event = getStreamEvent(claudeMsg);
-  if (!event) {
+  if (!isStreamEventMessage(message)) {
     return null;
   }
-
-  // Initialize accumulator for tool_use start events
-  handleToolUseStart(event, toolInputAccumulatorRef);
-
-  // Release per-tool buffers when tool_use streaming completes.
-  handleToolUseStop(event, toolInputAccumulatorRef);
-
-  // Handle input JSON deltas
-  return handleToolInputDelta(event, toolInputAccumulatorRef);
+  const { event } = message;
+  switch (event.type) {
+    case 'content_block_start': {
+      const block = event.content_block;
+      if (block.type === 'tool_use' && block.id) {
+        state.toolUseIdByIndex.set(event.index, block.id);
+        state.inputJsonByToolUseId.set(block.id, '');
+        debug.log('Tool use started:', block.id, block.name);
+      }
+      return null;
+    }
+    case 'content_block_stop': {
+      const id = state.toolUseIdByIndex.get(event.index);
+      if (id) {
+        state.toolUseIdByIndex.delete(event.index);
+        state.inputJsonByToolUseId.delete(id);
+      }
+      return null;
+    }
+    case 'content_block_delta': {
+      const { delta } = event;
+      if (delta.type !== 'input_json_delta' || typeof delta.partial_json !== 'string') {
+        return null;
+      }
+      const toolUseId = state.toolUseIdByIndex.get(event.index);
+      if (!toolUseId) {
+        return null;
+      }
+      const json = (state.inputJsonByToolUseId.get(toolUseId) ?? '') + delta.partial_json;
+      state.inputJsonByToolUseId.set(toolUseId, json);
+      try {
+        const input = ToolInputSchema.parse(JSON.parse(json));
+        debug.log('Tool input updated:', toolUseId, Object.keys(input));
+        return { type: 'TOOL_INPUT_UPDATE', payload: { toolUseId, input } };
+      } catch {
+        // More fragments can still complete the object.
+        return null;
+      }
+    }
+    default:
+      return null;
+  }
 }

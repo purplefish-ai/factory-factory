@@ -1,34 +1,16 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { exportDataSchema } from '@/shared/schemas/export-data.schema';
-import type { PrismaClient } from '@prisma-gen/client';
 import { dataBackupService } from './data-backup.service';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing test database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
+const db = useIntegrationDatabase();
 
 const timestamp = new Date('2026-11-10T10:00:00.000Z');
 const identity = { sessionId: 'session', providerSessionId: 'provider-session', toolUseId: 'tool' };
@@ -91,7 +73,7 @@ it('roundtrips safe summaries under their exact session and provider identities'
     { ...identity, providerSessionId: 'prior-provider-session', timestamp, summary },
     { ...identity, timestamp, summary },
   ];
-  expect(backup.meta).toHaveProperty('recovery.profile', 'base-json-question-responses-1');
+  expect(backup.meta).toHaveProperty('recovery.profile', 'base-json-prompts-1');
   expect(backup.data).toHaveProperty('recovery.questionResponses', {
     version: 1,
     responses: rows.map((row) => ({ ...row, timestamp: timestamp.toISOString() })),
@@ -177,4 +159,50 @@ it.each([
     },
   };
   expect(exportDataSchema.safeParse(invalid).success).toBe(false);
+});
+
+it('preserves waiting prompts but rotates permission on every restore', async () => {
+  const sessionId = 'session';
+  const settings = {
+    selectedModel: null,
+    reasoningEffort: null,
+    thinkingEnabled: false,
+    planModeEnabled: false,
+  };
+  await db.prisma.promptAuthority.create({
+    data: { sessionId, generation: 'original', revision: 1 },
+  });
+  await db.prisma.humanSubmission.create({
+    data: {
+      sessionId,
+      messageId: 'first',
+      generation: 'original',
+      submitted: { text: 'review', settings, voiceMode: false, attachments: [] },
+      binding: {
+        provider: 'CODEX',
+        providerSessionId: 'provider-session',
+        codexAccountId: null,
+        claudeAccountId: null,
+      },
+      desired: settings,
+      fingerprint: 'a'.repeat(64),
+      position: 1,
+    },
+  });
+  const backup = await dataBackupService.exportData('test');
+  const generations = new Set(['original']);
+  for (let i = 0; i < 2; i++) {
+    await clearIntegrationDatabase(db.prisma);
+    await dataBackupService.importData(backup);
+    const row = await db.prisma.promptAuthority.findUniqueOrThrow({
+      where: { sessionId },
+      include: { submissions: true },
+    });
+    expect(row).toMatchObject({
+      hold: 'restore',
+      submissions: [{ messageId: 'first', disposition: 'queued', generation: row.generation }],
+    });
+    generations.add(row.generation);
+  }
+  expect(generations.size).toBe(3);
 });

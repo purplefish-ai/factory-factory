@@ -17,6 +17,7 @@ import {
 import { join } from 'node:path';
 import { configService } from '@/backend/services/config.service';
 import { createLogger } from '@/backend/services/logger.service';
+import { sessionLogMetadata } from './session-log-metadata';
 
 const logger = createLogger('session-file-logger');
 
@@ -224,8 +225,8 @@ export class SessionFileLogger {
       '-'.repeat(80),
       `[${timestamp}] ${directionIcon}`,
       `Summary: ${summary}`,
-      'Full Data:',
-      JSON.stringify(data, null, 2),
+      'Metadata:',
+      JSON.stringify(sessionLogMetadata(data), null, 2),
       '',
     ].join('\n');
 

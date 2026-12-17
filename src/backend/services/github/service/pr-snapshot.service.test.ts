@@ -161,20 +161,6 @@ it('refreshes every explicit association and reports a sibling failure', async (
   });
   expect(observe).toHaveBeenCalledTimes(2);
 });
-it('does not attach discovery results when their claim is stale', async () => {
-  bridge.attachDiscoveredPRsIfClaimMatches.mockResolvedValue([]);
-  expect(
-    await prSnapshotService.attachDiscoveredPRAndRefresh('w', url, {
-      branchName: 'branch',
-      githubOwner: 'org',
-      githubRepo: 'repo',
-      checkedAt: new Date(),
-      retryCount: 1,
-      nextCheckAt: new Date(),
-    })
-  ).toEqual({ success: false, reason: 'claim_stale' });
-  expect(observe).not.toHaveBeenCalled();
-});
 it('detaches only the explicit target', async () => {
   bridge.detachPR.mockResolvedValue({ removed: true, dispatchReleased: false });
   expect(await prSnapshotService.detachPR({ workspaceId: 'w', prId: 'p' })).toEqual({
@@ -190,20 +176,6 @@ it('returns an error result when listing associations fails', async () => {
     reason: 'error',
   });
 });
-it('returns an error result when a discovery attachment fails', async () => {
-  bridge.attachDiscoveredPRsIfClaimMatches.mockRejectedValueOnce(new Error('database unavailable'));
-  await expect(
-    prSnapshotService.attachDiscoveredPRAndRefresh('w', url, {
-      branchName: 'branch',
-      githubOwner: 'org',
-      githubRepo: 'repo',
-      checkedAt: new Date(),
-      retryCount: 1,
-      nextCheckAt: new Date(),
-    })
-  ).resolves.toEqual({ success: false, reason: 'error' });
-});
-
 it('returns the accepted association fields rather than its pre-refresh cache', async () => {
   bridge.findPR.mockResolvedValueOnce({ ...row, state: 'NONE' }).mockResolvedValueOnce({
     ...row,

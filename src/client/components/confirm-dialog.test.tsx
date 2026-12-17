@@ -1,16 +1,14 @@
 // @vitest-environment jsdom
 
 import { act, type ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Card } from '@/components/ui/card';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { ConfirmDialog } from './confirm-dialog';
 
-let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -19,16 +17,10 @@ beforeEach(() => {
       disconnect = vi.fn();
     }
   );
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
 });
 
-afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanup());
 
 async function render(children: ReactNode) {
   await act(() => root.render(children));

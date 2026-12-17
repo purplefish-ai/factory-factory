@@ -1,23 +1,17 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { MobileBoardSections } from './mobile-board-sections';
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanupSync());
 
 function render({
   form = false,

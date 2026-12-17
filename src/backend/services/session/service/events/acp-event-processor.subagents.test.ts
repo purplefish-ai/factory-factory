@@ -57,28 +57,33 @@ function makeDeps(): AcpEventProcessorDependencies {
 }
 
 describe('AcpEventProcessor sub-agent invalidations', () => {
-  it.each([true, false])(
-    'preserves a terminal prompt error when task activity changes to %s',
-    (active) => {
-      const deps = makeDeps();
-      vi.mocked(deps.sessionDomainService.getRuntimeSnapshot).mockReturnValue({
-        phase: 'error',
-        processState: 'alive',
-        activity: 'IDLE',
-        errorMessage: 'Selected model is at capacity.',
-        updatedAt: '2026-10-28T14:26:26.000Z',
-      });
-      const markRunning = vi.fn();
-      const markIdle = vi.fn();
-      Object.assign(deps.sessionDomainService, { markRunning, markIdle });
-      const { onAcpEvent } = new AcpEventProcessor(deps).createRuntimeEventHandler('db-session-1');
-
-      onAcpEvent?.('db-session-1', { type: 'acp_task_status_changed', active });
-
-      expect(markRunning).not.toHaveBeenCalled();
-      expect(markIdle).not.toHaveBeenCalled();
+  it.each([
+    ['error', false],
+    ['error', true],
+    ['stopping', false],
+    ['stopping', true],
+    ['starting', false],
+  ] as const)('keeps %s visible after a task notification (active: %s)', (phase, active) => {
+    const deps = makeDeps();
+    const domain = new SessionDomainService();
+    deps.sessionDomainService = domain;
+    vi.mocked(deps.runtimeManager.isSessionWorking).mockReturnValue(active);
+    domain.setRuntimeSnapshot('db-session-1', {
+      phase,
+      ...(phase === 'error' && { errorMessage: 'Selected model is at capacity.' }),
+      processState: 'alive',
+      activity: 'IDLE',
+      updatedAt: '2026-10-28T14:26:26.000Z',
+    });
+    const { onAcpEvent } = new AcpEventProcessor(deps).createRuntimeEventHandler('db-session-1');
+    onAcpEvent?.('db-session-1', { type: 'acp_task_status_changed', active });
+    const runtime = domain.getRuntimeSnapshot('db-session-1');
+    expect(runtime).toMatchObject({ phase, activity: 'IDLE' });
+    if (phase === 'error') {
+      expect(runtime.errorMessage).toBe('Selected model is at capacity.');
     }
-  );
+  });
+
   it.each([false, true])(
     'refreshes background work after task completion with a failed turn: %s',
     (failed) => {
@@ -165,9 +170,8 @@ describe('AcpEventProcessor sub-agent invalidations', () => {
     const deps = makeDeps();
     const isSessionWorking = deps.runtimeManager.isSessionWorking as ReturnType<typeof vi.fn>;
     isSessionWorking.mockReturnValue(false);
-    const markRunning = vi.fn();
-    const markIdle = vi.fn();
-    Object.assign(deps.sessionDomainService, { markRunning, markIdle });
+    const domain = new SessionDomainService();
+    deps.sessionDomainService = domain;
     const processor = new AcpEventProcessor(deps);
     const { onAcpEvent } = processor.createRuntimeEventHandler('db-session-1');
     if (!onAcpEvent) {
@@ -175,18 +179,22 @@ describe('AcpEventProcessor sub-agent invalidations', () => {
     }
 
     onAcpEvent('db-session-1', { type: 'acp_task_status_changed', active: true });
+    expect(domain.getRuntimeSnapshot('db-session-1')).toMatchObject({
+      phase: 'running',
+      activity: 'WORKING',
+    });
     onAcpEvent('db-session-1', { type: 'acp_task_status_changed', active: false });
-
-    expect(markRunning).toHaveBeenCalledWith('db-session-1');
-    expect(markIdle).toHaveBeenCalledWith('db-session-1', 'alive');
+    expect(domain.getRuntimeSnapshot('db-session-1')).toMatchObject({
+      phase: 'idle',
+      activity: 'IDLE',
+    });
   });
 
   it('keeps a session running when a task stops during an in-flight prompt', () => {
     const deps = makeDeps();
     vi.mocked(deps.runtimeManager.isSessionWorking).mockReturnValue(true);
-    const markRunning = vi.fn();
-    const markIdle = vi.fn();
-    Object.assign(deps.sessionDomainService, { markRunning, markIdle });
+    const domain = new SessionDomainService();
+    deps.sessionDomainService = domain;
     const processor = new AcpEventProcessor(deps);
     const { onAcpEvent } = processor.createRuntimeEventHandler('db-session-1');
     if (!onAcpEvent) {
@@ -195,16 +203,17 @@ describe('AcpEventProcessor sub-agent invalidations', () => {
 
     onAcpEvent('db-session-1', { type: 'acp_task_status_changed', active: false });
 
-    expect(markRunning).toHaveBeenCalledWith('db-session-1');
-    expect(markIdle).not.toHaveBeenCalled();
+    expect(domain.getRuntimeSnapshot('db-session-1')).toMatchObject({
+      phase: 'running',
+      activity: 'WORKING',
+    });
   });
 
   it('marks an active task running before the runtime handle is installed', () => {
     const deps = makeDeps();
     vi.mocked(deps.runtimeManager.isSessionWorking).mockReturnValue(false);
-    const markRunning = vi.fn();
-    const markIdle = vi.fn();
-    Object.assign(deps.sessionDomainService, { markRunning, markIdle });
+    const domain = new SessionDomainService();
+    deps.sessionDomainService = domain;
     const processor = new AcpEventProcessor(deps);
     const { onAcpEvent } = processor.createRuntimeEventHandler('db-session-1');
     if (!onAcpEvent) {
@@ -213,8 +222,10 @@ describe('AcpEventProcessor sub-agent invalidations', () => {
 
     onAcpEvent('db-session-1', { type: 'acp_task_status_changed', active: true });
 
-    expect(markRunning).toHaveBeenCalledWith('db-session-1');
-    expect(markIdle).not.toHaveBeenCalled();
+    expect(domain.getRuntimeSnapshot('db-session-1')).toMatchObject({
+      phase: 'running',
+      activity: 'WORKING',
+    });
   });
 
   it('publishes one ephemeral session delta without creating transcript state', () => {

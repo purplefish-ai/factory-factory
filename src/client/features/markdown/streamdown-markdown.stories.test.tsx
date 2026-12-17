@@ -1,32 +1,29 @@
 // @vitest-environment jsdom
 
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import replay from './streamdown-markdown.stories';
 
 const StreamingReplay = replay.component;
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
   vi.useFakeTimers();
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
+  await root.cleanup(() => {
+    vi.useRealTimers();
+  });
 });
 
 const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));

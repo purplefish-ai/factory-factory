@@ -366,14 +366,6 @@ describe('configService environment accessors', () => {
     expect(configService.getDatabasePath()).toBe('/tmp/custom.db');
     expect(configService.getDatabasePathFromEnv()).toBe('/tmp/custom.db');
 
-    expect(configService.getRateLimiterConfig()).toEqual(
-      expect.objectContaining({
-        claudeRequestsPerMinute: expect.any(Number),
-        claudeRequestsPerHour: expect.any(Number),
-        maxQueueSize: expect.any(Number),
-        queueTimeoutMs: expect.any(Number),
-      })
-    );
     expect(configService.getCorsConfig()).toEqual({
       allowedOrigins: ['http://localhost:9999', 'https://example.com'],
       trustedLocalCidrs: ['172.17.0.1/32', '172.18.0.0/16'],
@@ -403,7 +395,10 @@ describe('configService environment accessors', () => {
     expect(configService.getFrontendStaticPath()).toBe('/tmp/frontend');
     expect(configService.getMigrationsPath()).toBe('/tmp/migrations');
 
+    process.env.WORKTREE_BASE_DIR = '/launcher/worktrees';
     const childEnv = configService.getChildProcessEnv();
+    expect(childEnv.WORKTREE_BASE_DIR).toBeUndefined();
+    expect(process.env.WORKTREE_BASE_DIR).toBe('/launcher/worktrees');
     childEnv.__TEST_CONFIG_COPY__ = 'mutated';
     expect(process.env.__TEST_CONFIG_COPY__).toBeUndefined();
 

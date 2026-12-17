@@ -1,39 +1,21 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { archivedWorkspaceBlobRetentionService } from '@/backend/services/workspace';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { exportDataSchema } from '@/shared/schemas/export-data.schema';
-import type { PrismaClient } from '@prisma-gen/client';
 import { dataBackupService } from './data-backup.service';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing test database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 const attachment = { id: 'a1', name: 'shot.png', type: 'image/png', size: 4, data: 'iVBORw0K' };
 const prompt = { initialPrompt: 'Fix the login race' };
 const withAttachments = { ...prompt, initialAttachments: [attachment] };
 
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
 beforeEach(async () => {
   await clearIntegrationDatabase(db.prisma);
   await db.prisma.project.create({

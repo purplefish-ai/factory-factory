@@ -1,6 +1,7 @@
 import { type Mock, vi } from 'vitest';
+import type { QueuedMessage } from '@/shared/acp-protocol';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
-
+export const admission = vi.fn<(sessionId: string, message: QueuedMessage) => void>();
 export const mockWorkspaceUpdate: Mock = vi.fn();
 export const mockLogger: Record<'debug' | 'info' | 'warn' | 'error', Mock> = {
   debug: vi.fn(),
@@ -35,6 +36,11 @@ vi.mock('@/backend/services/run-script', () => ({
 }));
 
 vi.mock('@/backend/services/session', () => ({
+  admitInitial: (_tx: unknown, input: { sessionId: string; message: QueuedMessage }) => {
+    admission(input.sessionId, input.message);
+    return { messageId: input.message.id, disposition: 'queued' };
+  },
+  projectQueue: vi.fn(),
   buildChildWorkspaceContext: vi.fn(
     (input: { reportBackOn?: string | null }) =>
       `## Child Workspace Context\nUse send_message_to_parent.${input.reportBackOn ? `\nReport back when: ${input.reportBackOn}` : ''}\n`
@@ -48,8 +54,6 @@ vi.mock('@/backend/services/session', () => ({
   sessionDomainService: {
     beginInitialLaunch: vi.fn(() => vi.fn()),
     enqueue: vi.fn(),
-    enqueueInitialMessage: vi.fn(),
-    emitDelta: vi.fn(),
   },
   sessionLifecycleService: {
     startSession: vi.fn(),
@@ -87,6 +91,7 @@ vi.mock('@/backend/services/workspace', () => ({
     findById: vi.fn(),
     findByIdWithProject: vi.fn(),
     findInitialMessageContext: vi.fn(),
+    bindInitialInstruction: vi.fn(),
   },
   workspaceRelationshipsService: {
     findParent: vi.fn(),
@@ -167,8 +172,38 @@ export function setupHappyPath(overrides = {}) {
   vi.mocked(workspaceStateMachine.startProvisioning).mockResolvedValue(unsafeCoerce(workspace));
   vi.mocked(workspaceDataService.findByIdWithProject).mockResolvedValue(workspace);
   vi.mocked(workspaceDataService.findById).mockResolvedValue(workspace as never);
-  vi.mocked(workspaceDataService.findInitialMessageContext).mockResolvedValue(
-    unsafeCoerce(workspace)
+  type InstructionMetadata = {
+    initialPrompt?: string;
+    initialAttachments?: unknown[];
+    initialInstruction?: {
+      state: string;
+      sessionId?: string;
+      messageId?: string;
+      disposition?: string;
+    };
+  };
+  const metadata = unsafeCoerce<InstructionMetadata | null>(workspace.creationMetadata);
+  const creationMetadata = { ...metadata };
+  if (
+    workspace.parentWorkspaceId ||
+    metadata?.initialPrompt?.trim() ||
+    metadata?.initialAttachments?.length
+  ) {
+    creationMetadata.initialInstruction ??= { state: 'pending' };
+  }
+  const context = vi.mocked(workspaceDataService.findInitialMessageContext);
+  context.mockResolvedValue(unsafeCoerce({ ...workspace, creationMetadata }));
+  vi.mocked(workspaceDataService.bindInitialInstruction).mockImplementation(
+    async (_workspaceId, sessionId, admit) => {
+      const latest = context.mock.results.at(-1);
+      const current = latest?.type === 'return' ? await latest.value : null;
+      const saved = unsafeCoerce<InstructionMetadata | null>(current?.creationMetadata);
+      if (saved?.initialInstruction?.state !== 'pending') {
+        return;
+      }
+      const { messageId, disposition } = await admit(unsafeCoerce({}));
+      saved.initialInstruction = { state: 'admitted', sessionId, messageId, disposition };
+    }
   );
   vi.mocked(mockWorkspaceUpdate).mockResolvedValue(workspace as never);
   vi.mocked(gitOpsService.ensureBaseBranchExists).mockResolvedValue(undefined);

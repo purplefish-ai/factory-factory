@@ -1,7 +1,6 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveSelectedModel } from '@/shared/acp-protocol';
 import { SessionStatus } from '@/shared/core';
 
 const mocks = vi.hoisted(() => ({
@@ -23,7 +22,6 @@ const mocks = vi.hoisted(() => ({
   hasStartupScript: vi.fn(),
   startSession: vi.fn(),
   stopWorkspaceSessions: vi.fn(),
-  enqueueInitialMessage: vi.fn(),
   emitDelta: vi.fn(),
   tryDispatchNextMessage: vi.fn(),
   createTerminalSession: vi.fn(),
@@ -85,7 +83,6 @@ vi.mock('@/backend/services/session', () => ({
   sessionDomainService: {
     beginInitialLaunch: vi.fn(() => vi.fn()),
     enqueue: vi.fn(),
-    enqueueInitialMessage: mocks.enqueueInitialMessage,
     emitDelta: mocks.emitDelta,
   },
   sessionDispatchService: {
@@ -187,7 +184,6 @@ describe('initializeWorkspaceWorktree orchestrator', () => {
     });
     mocks.startSession.mockResolvedValue(undefined);
     mocks.stopWorkspaceSessions.mockResolvedValue(undefined);
-    mocks.enqueueInitialMessage.mockReturnValue({ position: 0 });
     mocks.tryDispatchNextMessage.mockResolvedValue(undefined);
     mocks.createTerminalSession.mockResolvedValue({});
     mocks.clearTerminalPid.mockResolvedValue(undefined);
@@ -240,7 +236,7 @@ describe('initializeWorkspaceWorktree orchestrator', () => {
     expect(mocks.tryDispatchNextMessage).toHaveBeenCalledWith('session-1');
   });
 
-  it('emits accepted delta with resolved selectedModel for auto-issue prompt', async () => {
+  it('does not reconstruct an unmarked issue prompt on retry', async () => {
     mocks.runStartupScript.mockResolvedValue({
       success: true,
       exitCode: 0,
@@ -276,25 +272,14 @@ describe('initializeWorkspaceWorktree orchestrator', () => {
       url: 'https://github.com/owner/repo/issues/123',
     });
     mocks.findByWorkspaceId.mockResolvedValue([{ id: 'session-1', status: SessionStatus.IDLE }]);
-    mocks.enqueueInitialMessage.mockReturnValue({ position: 0 });
 
     await initializeWorkspaceWorktree('workspace-1', {
       branchName: 'main',
       useExistingBranch: false,
     });
 
-    expect(mocks.emitDelta).toHaveBeenCalledWith(
-      'session-1',
-      expect.objectContaining({
-        type: 'message_state_changed',
-        newState: 'ACCEPTED',
-        userMessage: expect.objectContaining({
-          settings: expect.objectContaining({
-            selectedModel: resolveSelectedModel(null),
-          }),
-        }),
-      })
-    );
+    expect(mocks.emitDelta).not.toHaveBeenCalled();
+    expect(mocks.getIssue).not.toHaveBeenCalled();
   });
 
   it('skips auto-start when no idle session exists', async () => {

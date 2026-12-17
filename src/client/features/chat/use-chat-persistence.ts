@@ -69,6 +69,7 @@ export interface UseChatPersistenceReturn {
   /** The latest attachments, including ones set earlier in the same event. */
   inputAttachmentsRef: RefObject<MessageAttachment[]>;
   inputDraftGeneration: number;
+  draftRevision: RefObject<number>;
   /** Set and save the attachments; ignored once another session is selected. */
   setInputAttachments: (attachments: React.SetStateAction<MessageAttachment[]>) => void;
   /** Clear the draft and attachments from the composer and storage. */
@@ -83,6 +84,7 @@ export function useChatPersistence(dbSessionId: string | null): UseChatPersisten
     setComposer(composer);
   }
   const { visit } = composer;
+  const draftRevision = useRef(0);
   const visitRef = useLatestRef(visit);
   const dbSessionIdRef = useLatestRef(dbSessionId);
   const inputAttachmentsRef = useLatestRef(composer.attachments);
@@ -93,6 +95,7 @@ export function useChatPersistence(dbSessionId: string | null): UseChatPersisten
 
   const setInputDraft = useCallback(
     (draft: string) => {
+      draftRevision.current += 1;
       setComposer((current) => ({ ...current, draft }));
       const sessionId = dbSessionIdRef.current;
 
@@ -119,6 +122,7 @@ export function useChatPersistence(dbSessionId: string | null): UseChatPersisten
       }
       const attachments =
         typeof update === 'function' ? update(inputAttachmentsRef.current) : update;
+      draftRevision.current += 1;
       inputAttachmentsRef.current = attachments;
       setComposer((current) => ({
         ...current,
@@ -134,6 +138,7 @@ export function useChatPersistence(dbSessionId: string | null): UseChatPersisten
   );
 
   const clearInput = useCallback(() => {
+    draftRevision.current += 1;
     inputAttachmentsRef.current = [];
     setComposer((current) => ({
       ...current,
@@ -176,6 +181,7 @@ export function useChatPersistence(dbSessionId: string | null): UseChatPersisten
     inputAttachments: composer.attachments,
     inputAttachmentsRef,
     inputDraftGeneration: composer.generation,
+    draftRevision,
     setInputAttachments,
     clearInput,
   };

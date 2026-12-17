@@ -80,12 +80,6 @@ export interface ProcessStatus {
   };
 }
 
-/** ACP tool call location for click-to-open */
-export interface AcpToolLocation {
-  path: string;
-  line?: number | null;
-}
-
 /** Individual entry in an ACP plan */
 export interface AcpPlanEntry {
   content: string;
@@ -97,23 +91,6 @@ export interface AcpPlanEntry {
 export interface AcpPlanState {
   entries: AcpPlanEntry[];
   updatedAt: string;
-}
-
-/** Tool progress tracking for long-running tool executions */
-export interface ToolProgressInfo {
-  toolName: string;
-  elapsedSeconds: number;
-  /** ACP tool call file locations for click-to-open rendering */
-  acpLocations?: AcpToolLocation[];
-  /** ACP tool kind (read, edit, execute, etc.) */
-  acpKind?: string;
-}
-
-/** Task notification from SDK (e.g., Task tool subagent updates) */
-export interface TaskNotification {
-  id: string;
-  message: string;
-  timestamp: string;
 }
 
 export type TranscriptHistoryState =
@@ -151,8 +128,6 @@ export interface ChatState {
   hydratedSessionId: string | null;
   /** The session whose hydration the current connection accepted; cleared on connect and disconnect. */
   controlsHydratedSessionId: string | null;
-  /** Current git branch for the session */
-  gitBranch: string | null;
   /**
    * Pending interactive request awaiting user response.
    * Discriminated union ensures only one request type can be active at a time.
@@ -174,8 +149,6 @@ export interface ChatState {
    * Maps automatically de-dupe: adding the same ID twice simply overwrites.
    */
   queuedMessages: Map<string, RecoverableQueuedMessage>;
-  /** Tool use ID to message index map for O(1) updates */
-  toolUseIdToIndex: Map<string, number>;
   /** Agent transcript order to message index map for O(1) live updates. */
   agentMessageOrderToIndex: Map<number, number>;
   /** Open explicit thinking blocks, by provider block index, within the current turn. */
@@ -197,12 +170,6 @@ export interface ChatState {
   lastRejectedMessage: RejectedMessageInfo | null;
   /** Whether context compaction is in progress */
   isCompacting: boolean;
-  /** Tool progress tracking for long-running tools - Map from tool_use_id to progress info */
-  toolProgress: Map<string, ToolProgressInfo>;
-  /** Whether a compact boundary has been encountered in this session */
-  hasCompactBoundary: boolean;
-  /** Task notifications from SDK (e.g., subagent updates) */
-  taskNotifications: TaskNotification[];
   /** Slash commands from CLI initialize response */
   slashCommands: CommandInfo[];
   /** Whether slash commands have finished loading for this session */
@@ -268,8 +235,6 @@ export type ChatAction =
   | { type: 'SESSION_HYDRATED'; payload: { sessionId: string } }
   // A connection opened or closed; targeted controls wait for its own hydration
   | { type: 'CONNECTION_CHANGED' }
-  // Track tool use message index
-  | { type: 'TOOL_USE_INDEXED'; payload: { toolUseId: string; index: number } }
   // Permission/question response actions
   | { type: 'PERMISSION_RESPONSE'; payload: { allow: boolean } }
   | { type: 'QUESTION_RESPONSE' }
@@ -278,7 +243,6 @@ export type ChatAction =
   // User message action
   | { type: 'USER_MESSAGE_SENT'; payload: ChatMessage }
   // Queue actions (optimistic local state)
-  | { type: 'ADD_TO_QUEUE'; payload: QueuedMessage }
   | {
       type: 'MESSAGE_SENDING';
       payload: {
@@ -290,13 +254,11 @@ export type ChatAction =
     }
   | { type: 'STEER_REQUESTED'; messageId: string; requestId: string }
   | { type: 'STEER_SETTLED'; requestId: string }
+  | { type: 'PENDING_RECONCILED'; ids: string[] }
   | { type: 'CLEAR_REJECTED_MESSAGE' }
   // Settings action
   | { type: 'UPDATE_SETTINGS'; payload: Partial<ChatSettings>; requestId?: string }
   | { type: 'SET_SETTINGS'; payload: ChatSettings }
-  // Clear/reset actions
-  | { type: 'CLEAR_CHAT' }
-  | { type: 'RESET_FOR_SESSION_SWITCH' }
   // Message state machine actions (primary protocol)
   | {
       type: 'SESSION_SNAPSHOT';
@@ -348,24 +310,10 @@ export type ChatAction =
       };
     }
   // SDK message type actions
-  | {
-      type: 'SDK_TOOL_PROGRESS';
-      payload: {
-        toolUseId: string;
-        toolName: string;
-        elapsedSeconds: number;
-        acpLocations?: AcpToolLocation[];
-        acpKind?: string;
-      };
-    }
-  | { type: 'SDK_TASK_NOTIFICATION'; payload: { message: string } }
   | { type: 'SDK_COMPACTING_START' }
   | { type: 'SDK_COMPACTING_END' }
   // System subtype actions
   | { type: 'COMPACT_BOUNDARY' }
-  // Task notification management
-  | { type: 'DISMISS_TASK_NOTIFICATION'; payload: { id: string } }
-  | { type: 'CLEAR_TASK_NOTIFICATIONS' }
   // Slash commands discovery
   | { type: 'WS_SLASH_COMMANDS'; payload: { commands: CommandInfo[] } }
   // ACP plan updates

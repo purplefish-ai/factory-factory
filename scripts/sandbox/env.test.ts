@@ -41,6 +41,7 @@ describe('server environment', () => {
       BASE_DIR: '/tmp/ff-sandbox/sb-1',
       FF_PROJECT_ROOT: '/tmp/ff-sandbox/sb-1',
       WORKTREE_BASE_DIR: '/tmp/ff-sandbox/sb-1/worktrees',
+      WS_LOGS_PATH: '/tmp/ff-sandbox/sb-1/ws-logs',
       CODEX_HOME: '/tmp/ff-sandbox/sb-1/codex-home',
       CODEX_PATH: '/tmp/ff-sandbox/sb-1/bin/codex',
       CLAUDE_CONFIG_DIR: '/tmp/ff-sandbox/sb-1/claude-config',
@@ -265,4 +266,18 @@ describe('git in the sandbox environment', () => {
       await recorder.close();
     }
   }, 120_000);
+});
+
+it('only passes the workspace CORS opt-in when requested', () => {
+  const options = {
+    parentEnv: { DISABLE_CORS_CHECKS: 'true' },
+    baseDir: '/tmp/ff-sandbox/test',
+    scenario: 'echo',
+    egressPort: 1234,
+  };
+  expect(buildServerEnv(options)).not.toHaveProperty('DISABLE_CORS_CHECKS');
+  expect(buildServerEnv({ ...options, workspace: true })).toHaveProperty(
+    'DISABLE_CORS_CHECKS',
+    'true'
+  );
 });

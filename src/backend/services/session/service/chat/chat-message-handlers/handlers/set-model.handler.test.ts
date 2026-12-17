@@ -1,28 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SessionModelCommandService } from '@/backend/services/session/service/chat/session-command.types';
-
-const mocks = vi.hoisted(() => ({
-  setSessionModel: vi.fn(),
-  setSessionReasoningEffort: vi.fn(),
-  getChatBarCapabilities: vi.fn(),
-}));
-
 import { createSetModelHandler } from './set-model.handler';
 
 describe('createSetModelHandler', () => {
-  const deps: { sessionConfigService: SessionModelCommandService } = {
-    sessionConfigService: {
-      setSessionModel: mocks.setSessionModel,
-      setSessionReasoningEffort: mocks.setSessionReasoningEffort,
-      getChatBarCapabilities: mocks.getChatBarCapabilities,
-    },
-  };
+  const reader = { getChatBarCapabilities: vi.fn() };
+  const mutations = { setSessionModel: vi.fn(), setSessionReasoningEffort: vi.fn() };
+  const deps = { reader, mutations };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.setSessionModel.mockResolvedValue(undefined);
-    mocks.setSessionReasoningEffort.mockResolvedValue(undefined);
-    mocks.getChatBarCapabilities.mockResolvedValue({
+    mutations.setSessionModel.mockResolvedValue(undefined);
+    mutations.setSessionReasoningEffort.mockResolvedValue(undefined);
+    reader.getChatBarCapabilities.mockResolvedValue({
       provider: 'CODEX',
       model: { enabled: true, options: [], selected: 'gpt-5' },
       reasoning: { enabled: false, options: [] },
@@ -50,9 +38,9 @@ describe('createSetModelHandler', () => {
       }
     );
 
-    expect(mocks.setSessionModel).toHaveBeenCalledWith('session-1', 'gpt-5.3-codex', 'user');
-    expect(mocks.setSessionReasoningEffort).toHaveBeenCalledWith('session-1', 'high', 'user');
-    expect(mocks.getChatBarCapabilities).toHaveBeenCalledWith('session-1');
+    expect(mutations.setSessionModel).toHaveBeenCalledWith('session-1', 'gpt-5.3-codex', 'user');
+    expect(mutations.setSessionReasoningEffort).toHaveBeenCalledWith('session-1', 'high', 'user');
+    expect(reader.getChatBarCapabilities).toHaveBeenCalledWith('session-1');
     expect(outcome).toEqual({
       replies: [
         {
@@ -87,9 +75,9 @@ describe('createSetModelHandler', () => {
       }
     );
 
-    expect(mocks.setSessionModel).toHaveBeenCalledWith('session-1', 'gpt-5.3-codex', 'user');
-    expect(mocks.setSessionReasoningEffort).not.toHaveBeenCalled();
-    expect(mocks.getChatBarCapabilities).toHaveBeenCalledWith('session-1');
+    expect(mutations.setSessionModel).toHaveBeenCalledWith('session-1', 'gpt-5.3-codex', 'user');
+    expect(mutations.setSessionReasoningEffort).not.toHaveBeenCalled();
+    expect(reader.getChatBarCapabilities).toHaveBeenCalledWith('session-1');
     expect(outcome.replies).toHaveLength(1);
   });
 
@@ -101,15 +89,15 @@ describe('createSetModelHandler', () => {
         reasoningEffort: 'high',
       }
     );
-    expect(mocks.setSessionModel).not.toHaveBeenCalled();
-    expect(mocks.setSessionReasoningEffort).toHaveBeenCalledWith('session-1', 'high', 'user');
+    expect(mutations.setSessionModel).not.toHaveBeenCalled();
+    expect(mutations.setSessionReasoningEffort).toHaveBeenCalledWith('session-1', 'high', 'user');
   });
 
   it.each([undefined, 'model-request'])(
     'returns the model failure with requester correlation %s',
     async (requestId) => {
       const handler = createSetModelHandler(deps);
-      mocks.setSessionModel.mockRejectedValue(new Error('boom'));
+      mutations.setSessionModel.mockRejectedValue(new Error('boom'));
 
       const outcome = await handler(
         {

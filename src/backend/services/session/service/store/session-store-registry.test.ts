@@ -1,6 +1,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX } from '@/shared/workspace-notifications';
+import { projectHumanQueue } from './session-queue';
 import { SessionStoreRegistry } from './session-store-registry';
+
+it('counts dispatching work after it has left the queue', () => {
+  const registry = new SessionStoreRegistry();
+  const store = registry.getOrCreate('session');
+  expect(registry.hasQueuedWork()).toBe(false);
+  store.dispatching = new Map();
+  const message = {
+    id: 'dispatching',
+    text: 'input',
+    timestamp: '2026-02-24T12:00:00.000Z',
+    settings: {
+      selectedModel: null,
+      reasoningEffort: null,
+      thinkingEnabled: false,
+      planModeEnabled: false,
+    },
+  };
+  store.dispatching.set(message, Symbol());
+  expect(store.queue).toEqual([]);
+  expect(registry.hasQueuedWork()).toBe(true);
+  store.dispatching.delete(message);
+  expect(registry.hasQueuedWork()).toBe(false);
+});
 
 it('counts only human messages when checking for a newer prompt', () => {
   const registry = new SessionStoreRegistry();
@@ -98,6 +122,7 @@ describe('SessionStoreRegistry history retry cooldowns', () => {
         planModeEnabled: false,
       },
     });
+    store.promptRevision = 7;
     store.recentRejections = [
       activeRejection,
       {
@@ -111,6 +136,7 @@ describe('SessionStoreRegistry history retry cooldowns', () => {
 
     registry.clearSession('session-1', { preserveRejections: true });
 
+    expect(projectHumanQueue(registry.getOrCreate('session-1'), 6, store.queue)).toBe(false);
     expect(registry.getOrCreate('session-1')).toMatchObject({
       initialized: false,
       queue: [],
@@ -210,13 +236,15 @@ describe('SessionStoreRegistry history retry cooldowns', () => {
     const registry = new SessionStoreRegistry();
 
     for (let i = 0; i < 1024; i += 1) {
-      registry.setHistoryRetryAt(`session-${i}`, nowMs + i + 1);
+      registry.setHistoryRetryAt(`session-${i}`, nowMs + (i === 1 || i === 2 ? 1 : 100));
     }
 
     registry.setHistoryRetryAt('session-overflow', nowMs + 50_000);
 
-    expect(registry.canAttemptHistoryHydration('session-0')).toBe(true);
-    expect(registry.canAttemptHistoryHydration('session-1')).toBe(false);
+    // Ties evict the first inserted among the earliest deadlines.
+    expect(registry.canAttemptHistoryHydration('session-0')).toBe(false);
+    expect(registry.canAttemptHistoryHydration('session-1')).toBe(true);
+    expect(registry.canAttemptHistoryHydration('session-2')).toBe(false);
     expect(registry.canAttemptHistoryHydration('session-overflow')).toBe(false);
   });
 });

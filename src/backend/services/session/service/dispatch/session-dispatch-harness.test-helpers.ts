@@ -3,7 +3,7 @@ import type { AcpProcessHandle } from '@/backend/services/session/service/acp';
 import { sessionDataService } from '@/backend/services/session/service/data/session-data.service';
 import type { SessionNotificationDeliveryService } from '@/backend/services/session/service/delivery/session-notification-delivery.service';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
-import type { AgentContentItem, QueuedMessage } from '@/shared/acp-protocol';
+import type { QueuedMessage } from '@/shared/acp-protocol';
 import { deferred } from '@/test-utils/deferred';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { SessionDispatchService } from './session-dispatch.service';
@@ -50,7 +50,7 @@ export function harness(
 ) {
   let generation = 0;
   const sendSessionMessage = vi
-    .fn<(sessionId: string, content: string | AgentContentItem[]) => Promise<void>>()
+    .fn<SessionDispatchDependencies['promptService']['sendSessionMessage']>()
     .mockResolvedValue(undefined);
   const steerSessionMessage = vi
     .fn<SessionDispatchDependencies['promptService']['steerSessionMessage']>()
@@ -85,6 +85,7 @@ export function harness(
       .mockResolvedValue(undefined),
   };
   const dispatcher = new SessionDispatchService({
+    hasHumanHold: async () => false,
     eventAuthority,
     runtimeManager,
     configService: {

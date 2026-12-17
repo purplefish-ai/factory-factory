@@ -7,9 +7,10 @@ import {
 } from '@/backend/services/session/service/chat/chat-message-handlers/utils';
 import type {
   SessionCommandHandler,
-  SessionCommandOutcome,
   SessionExecutionCommandServices,
 } from '@/backend/services/session/service/chat/session-command.types';
+import { sessionErrorMetadata } from '@/backend/services/session/service/logging/session-log-metadata';
+import { MessageState } from '@/shared/acp-protocol';
 import { PR_EVENT_MESSAGE_ID_PREFIX } from '@/shared/pr-monitoring';
 import type { QueueMessageInput } from '@/shared/websocket';
 import { isWorkspaceNotificationId } from '@/shared/workspace-notifications';
@@ -31,11 +32,11 @@ function validateAttachments(attachments: QueueMessageInput['attachments']): str
   }
 }
 
-function isReservedSubmission(message: QueueMessageInput): boolean {
+function isReservedId(id: string): boolean {
   return (
-    message.source !== undefined ||
-    message.id?.startsWith(PR_EVENT_MESSAGE_ID_PREFIX) ||
-    isWorkspaceNotificationId(message.id)
+    id.startsWith('initial-') ||
+    id.startsWith(PR_EVENT_MESSAGE_ID_PREFIX) ||
+    isWorkspaceNotificationId(id)
   );
 }
 
@@ -52,142 +53,78 @@ function validateQueueMessageInput(
     return 'Missing message id';
   }
 
-  if (isReservedSubmission(message)) {
+  if (
+    message.source !== undefined ||
+    isReservedId(message.id) ||
+    (message.replaces && isReservedId(message.replaces))
+  ) {
     return 'Reserved message id';
   }
 
   return validateAttachments(message.attachments);
 }
 
-function replyToPreviousSubmission(
-  existing: NonNullable<
-    ReturnType<SessionExecutionCommandServices['domain']['existingSubmission']>
-  >,
-  reserved: boolean
-): SessionCommandOutcome {
-  if (existing.kind === 'conflict' || reserved) {
-    return {
-      replies: [
-        {
-          type: 'error',
-          error: {
-            kind: 'queue_input_invalid',
-            reason: reserved
-              ? 'Reserved message id'
-              : 'Message ID is already in use and the submissions could not be matched.',
-          },
-        },
-      ],
-    };
-  }
-  if (existing.kind === 'rejected') {
-    return { replies: [existing.event] };
-  }
-  if (existing.kind === 'queued') {
-    return {
-      replies: [
-        buildAcceptedMessageStateChange(existing.message.id, existing.message, existing.position),
-      ],
-    };
-  }
-  if (existing.kind === 'committed') {
-    return {
-      replies: [
-        {
-          type: 'session_delta',
-          data: {
-            type: 'transcript_message_committed',
-            chatMessage: existing.message,
-            queuedMessages: existing.queue,
-          },
-        },
-      ],
-    };
-  }
-  // The in-progress admission publishes its outcome to all subscribers.
-  return { replies: [] };
-}
-
 export function createQueueMessageHandler(
-  deps: Pick<SessionExecutionCommandServices, 'backgroundDelivery' | 'humanMessageAccepted'> & {
-    domain: Pick<
-      SessionExecutionCommandServices['domain'],
-      | 'enqueue'
-      | 'emitDelta'
-      | 'rejectMessage'
-      | 'existingSubmission'
-      | 'rejectQueuedAdmission'
-      | 'holdMessageForAdmission'
-      | 'hasQueuedMessage'
-    >;
+  deps: Pick<SessionExecutionCommandServices, 'backgroundDelivery' | 'submitHuman'> & {
+    domain: Pick<SessionExecutionCommandServices['domain'], 'emitDelta'>;
     tryDispatchNextMessage: (sessionId: string) => Promise<void>;
   }
 ): SessionCommandHandler<QueueMessageInput> {
   return async ({ sessionId }, message) => {
     const text = message.text?.trim();
     const messageId = message.id;
-    const queuedMsg = buildQueuedMessage(messageId, message, text ?? '');
-    const existing = deps.domain.existingSubmission(sessionId, queuedMsg);
-    if (existing) {
-      return replyToPreviousSubmission(existing, isReservedSubmission(message));
-    }
-    const validationError = validateQueueMessageInput(message, text);
-    if (validationError) {
-      if (message.id) {
-        deps.domain.rejectMessage(sessionId, message.id, validationError);
-        return { replies: [] };
+    const invalid = validateQueueMessageInput(message, text);
+    if (invalid || !message.generation || message.capability !== 'durable-human-prompts-v1') {
+      const reason = invalid ?? 'Refresh this page to use durable messages.';
+      if (!messageId) {
+        return { replies: [{ type: 'error', error: { kind: 'queue_input_invalid', reason } }] };
       }
-
       return {
         replies: [
-          { type: 'error', error: { kind: 'queue_input_invalid', reason: validationError } },
+          {
+            type: 'message_state_changed',
+            id: messageId,
+            newState: MessageState.REJECTED,
+            errorMessage: reason,
+          },
         ],
       };
     }
-
     const isCurrent = deps.backgroundDelivery.captureResumeGuard(sessionId);
-    const acceptedAt = new Date();
-    const releaseAdmission = deps.domain.holdMessageForAdmission(queuedMsg);
-    const result = deps.domain.enqueue(sessionId, queuedMsg);
-
-    if ('error' in result) {
-      releaseAdmission();
-      deps.domain.rejectMessage(sessionId, messageId, result.error);
-      return { replies: [] };
-    }
-
-    try {
-      await deps.humanMessageAccepted?.(sessionId, acceptedAt);
-    } catch (error) {
-      deps.domain.rejectQueuedAdmission(
-        sessionId,
-        queuedMsg,
-        'Could not reopen workspace. Try again.'
-      );
-      logger.warn('Failed to persist workspace follow-up', { sessionId, error });
-      releaseAdmission();
-      await deps.tryDispatchNextMessage(sessionId);
-      return { replies: [] };
-    } finally {
-      releaseAdmission();
-    }
-
-    if (!deps.domain.hasQueuedMessage(sessionId, messageId, queuedMsg)) {
-      return { replies: [] };
-    }
-
-    deps.domain.emitDelta(
+    const result = await deps.submitHuman({
       sessionId,
-      buildAcceptedMessageStateChange(messageId, queuedMsg, result.position)
-    );
-    // Accepted and announced, not yet dispatched: the message lives only in the queue. Every
-    // accepted message reaches this point: dispatch skips a message held for admission, and from
-    // the release above to here nothing awaits (queue-message.crash-point.test.ts).
-    crashAt('after-message-queued');
-
-    void deps.backgroundDelivery.userResume(sessionId, isCurrent).catch((error) => {
-      logger.warn('Failed to resume PR delivery after queued human input', { sessionId, error });
+      generation: message.generation,
+      replaces: message.replaces,
+      message: buildQueuedMessage(messageId, message, text ?? ''),
     });
+    if (!result.current) {
+      const reason = {
+        conflict: 'This message ID has already been used.',
+        full: 'The message queue is full.',
+        stale: 'The session has changed. Review this message before sending again.',
+      }[result.result];
+      return { replies: [{ type: 'error', error: { kind: 'queue_input_invalid', reason } }] };
+    }
+    // A retry can arrive after dispatch. Acknowledge the durable ID without
+    // projecting the message back into the live queue.
+    const accepted =
+      result.position >= 0
+        ? buildAcceptedMessageStateChange(messageId, result.current.message, result.position)
+        : {
+            type: 'message_state_changed' as const,
+            id: messageId,
+            newState: MessageState.ACCEPTED,
+          };
+    if (result.result === 'duplicate') {
+      return { replies: [{ type: 'session_delta', data: accepted }] };
+    }
+    deps.domain.emitDelta(sessionId, accepted);
+    crashAt('after-message-queued');
+    void deps.backgroundDelivery
+      .userResume(sessionId, isCurrent)
+      .catch((error: unknown) =>
+        logger.warn('Background resume deferred', { sessionId, ...sessionErrorMetadata(error) })
+      );
     await deps.tryDispatchNextMessage(sessionId);
     return { replies: [] };
   };

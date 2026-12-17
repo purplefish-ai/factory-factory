@@ -13,9 +13,7 @@ vi.mock('@/backend/db', () => ({
   },
 }));
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import { getWorkspaceInitPolicy, workspaceStateMachine } from '@/backend/services/workspace';
 import { workspaceInitRouter } from './init.trpc';

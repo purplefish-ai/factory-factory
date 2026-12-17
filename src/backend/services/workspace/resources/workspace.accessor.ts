@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import { ApplicationError } from '@/backend/lib/application-error';
 import {
@@ -7,27 +8,23 @@ import {
 } from '@/backend/services/workspace/resources/workspace-pr.accessor';
 import {
   type RunScriptCommandFields,
-  type RunScriptExecutionFields,
-  type RunScriptExecutionUpdate,
   workspaceRunScriptAccessor,
 } from '@/backend/services/workspace/resources/workspace-run-script.accessor';
 import type {
   WorkspaceFixerContext,
   WorkspacePRContext,
-  WorkspaceProviderSelectionSnapshot,
   WorkspaceStatusSnapshot,
   WorkspaceDeletionCapture,
 } from '@/backend/services/workspace/types';
-import type { RunScriptStatus, WorkspaceStatus } from '@/shared/core';
+import type { WorkspaceStatus } from '@/shared/core';
 import {
   eventWorkspaceIdentitySchema,
   eventLaunchIdentifierSchema,
   type EventWorkspaceIdentity,
 } from '@/shared/event-agent-launch';
-import type { WorkspaceInitGuard } from '@/shared/workspace-init-retry';
+import type { WorkspaceInitGuard, WorkspaceRetryTransition } from '@/shared/workspace-init-retry';
 import { selectWorkspacePR } from '@/shared/workspace-pr';
 import { Prisma, type Workspace } from '@prisma-gen/client';
-import { retryableFailedWorkspace } from './workspace-archive-incomplete';
 import { workspaceChildOriginAccessor } from './workspace-child-origin.accessor';
 import { deleteWorkspace } from './workspace-delete.accessor';
 import {
@@ -40,9 +37,7 @@ import { withWorkspaceInitGuard } from './workspace-init-guard';
 import type { CreateWorkspaceInput, UpdateWorkspaceInput } from './workspace-inputs';
 import { workspaceLaunchOriginAccessor } from './workspace-launch-origin.accessor';
 import { flattenPRDiscovery } from './workspace-pr-discovery.accessor';
-
-/** Run-script process fields projected under their existing flat names. */
-export type RunScriptExecutionState = RunScriptExecutionFields;
+import { workspacePRProjectionRows } from './workspace-ratchet.accessor';
 
 /**
  * Threshold for considering a PROVISIONING workspace as stale.
@@ -109,7 +104,7 @@ export type WorkspaceWithSessions = WorkspaceWithAgentSessions;
 const projectAndPR = {
   project: true,
   prMonitoring: { select: { enabled: true } },
-  prs: { orderBy: { id: 'asc' }, omit: { observation: true } },
+  prs: workspacePRProjectionRows,
   prDiscovery: true,
 } satisfies Prisma.WorkspaceInclude;
 type WorkspaceWithProjectInclude = typeof projectAndPR;
@@ -147,7 +142,44 @@ type WorkspaceWithAgentSessionsAndProject = Flattened<
 // Type for Workspace with sessions and project included (used by reconciliation)
 export type WorkspaceWithSessionsAndProject = WorkspaceWithAgentSessionsAndProject;
 
+const pendingInstruction = z.object({
+  initialInstruction: z.object({ state: z.literal('pending') }),
+});
+
 class WorkspaceAccessor {
+  async bindInitialInstruction(
+    workspaceId: string,
+    sessionId: string,
+    admit: (tx: Prisma.TransactionClient) => Promise<{ messageId: string; disposition: string }>
+  ) {
+    return prisma.$transaction(async (tx) => {
+      // Read the marker behind SQLite's write lock. Admission and binding commit together.
+      await tx.$executeRaw`UPDATE "Workspace" SET "id"="id" WHERE 0`;
+      const { creationSource, creationMetadata } = await tx.workspace.findUniqueOrThrow({
+        where: { id: workspaceId },
+        select: { creationSource: true, creationMetadata: true },
+      });
+      if (
+        creationSource === 'EVENT_AGENT' ||
+        !pendingInstruction.safeParse(creationMetadata).success
+      ) {
+        return;
+      }
+      const { messageId, disposition } = await admit(tx);
+      const { initialAttachments: _attachments, ...provenance } =
+        creationMetadata as Prisma.JsonObject;
+      await tx.workspace.update({
+        where: { id: workspaceId },
+        data: {
+          creationMetadata: {
+            ...provenance,
+            initialInstruction: { state: 'admitted', sessionId, messageId, disposition },
+          },
+        },
+      });
+    });
+  }
+
   async restorePeriodicTaskLinks(
     tx: Prisma.TransactionClient,
     sourceRows: readonly { id: string; periodicTaskId: string; updatedAt: string }[],
@@ -336,16 +368,6 @@ class WorkspaceAccessor {
     return workspace !== null;
   }
 
-  findProviderSelection(id: string): Promise<WorkspaceProviderSelectionSnapshot | null> {
-    return prisma.workspace.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        defaultSessionProvider: true,
-      },
-    });
-  }
-
   findFixerContext(id: string): Promise<WorkspaceFixerContext | null> {
     return prisma.workspace.findUnique({
       where: { id },
@@ -407,14 +429,6 @@ class WorkspaceAccessor {
     return prisma.workspace.findUniqueOrThrow({
       where: { id },
     });
-  }
-
-  findRunScriptExecutionState(id: string): Promise<RunScriptExecutionState | null> {
-    return workspaceRunScriptAccessor.findExecutionState(id);
-  }
-
-  findRunScriptExecutionStateOrThrow(id: string): Promise<RunScriptExecutionState> {
-    return workspaceRunScriptAccessor.findExecutionStateOrThrow(id);
   }
 
   findByProjectId(projectId: string): Promise<Workspace[]> {
@@ -539,18 +553,6 @@ class WorkspaceAccessor {
   }
 
   /**
-   * Compare-and-swap update for run script status transitions.
-   * Returns count=1 only when current status matches.
-   */
-  casRunScriptStatusUpdate(
-    id: string,
-    currentStatus: RunScriptStatus,
-    data: RunScriptExecutionUpdate
-  ): Promise<{ count: number }> {
-    return workspaceRunScriptAccessor.casExecutionUpdate(id, currentStatus, data);
-  }
-
-  /**
    * Write the cached `factory-factory.json` commands alongside the worktree the
    * config was read from.
    *
@@ -587,50 +589,10 @@ class WorkspaceAccessor {
     );
   }
 
-  /**
-   * Find workspaces with transient run script statuses (STARTING or STOPPING)
-   * and reset them to IDLE. Called at server startup to recover states left
-   * in-flight by a server crash or restart.
-   * Returns the affected workspaces (id + prior status) for logging/event emission.
-   */
-  resetStaleRunScriptStatuses(): Promise<Array<{ id: string; runScriptStatus: RunScriptStatus }>> {
-    return workspaceRunScriptAccessor.resetStaleTransientStatuses();
-  }
-
-  findRunningRunScriptWorkspaceIds(): Promise<string[]> {
-    return workspaceRunScriptAccessor.findRunningWorkspaceIds();
-  }
-
-  /**
-   * Conditional provisioning retry transition (FAILED -> PROVISIONING).
-   * Returns count=1 when retry is allowed and transition was applied.
-   */
-  startProvisioningRetryIfAllowed(
+  /** Claim one retry only if the same status and budget still permit it. */
+  retryInitIfAllowed(
     id: string,
-    maxRetries: number,
-    guard?: WorkspaceInitGuard
-  ): Promise<{ count: number }> {
-    return withWorkspaceInitGuard(id, guard, (transaction) =>
-      transaction.workspace.updateMany({
-        where: retryableFailedWorkspace(id, maxRetries),
-        data: {
-          status: 'PROVISIONING',
-          initRetryCount: { increment: 1 },
-          initStartedAt: new Date(),
-          initErrorMessage: null,
-          initScriptPid: null,
-        },
-      })
-    );
-  }
-
-  /**
-   * Conditional provisioning retry transition (READY -> PROVISIONING).
-   * Used when a workspace is READY+warning and the user retries the setup script.
-   * Returns count=1 when retry is allowed and transition was applied.
-   */
-  startProvisioningFromReadyIfAllowed(
-    id: string,
+    { from, to }: WorkspaceRetryTransition,
     maxRetries: number,
     guard?: WorkspaceInitGuard
   ): Promise<{ count: number }> {
@@ -638,37 +600,16 @@ class WorkspaceAccessor {
       transaction.workspace.updateMany({
         where: {
           id,
-          status: 'READY',
+          status: from,
           initRetryCount: { lt: maxRetries },
+          // An archive that began removal after the initial read wins the race.
+          ...(from === 'FAILED' && { archiveIncomplete: false }),
         },
         data: {
-          status: 'PROVISIONING',
+          status: to,
           initRetryCount: { increment: 1 },
-          initStartedAt: new Date(),
-          initErrorMessage: null,
-          initScriptPid: null,
-        },
-      })
-    );
-  }
-
-  /**
-   * Conditional reset transition (FAILED -> NEW).
-   * Returns count=1 when retry is allowed and transition was applied.
-   */
-  resetToNewIfAllowed(
-    id: string,
-    maxRetries: number,
-    guard?: WorkspaceInitGuard
-  ): Promise<{ count: number }> {
-    return withWorkspaceInitGuard(id, guard, (transaction) =>
-      transaction.workspace.updateMany({
-        where: retryableFailedWorkspace(id, maxRetries),
-        data: {
-          status: 'NEW',
-          initRetryCount: { increment: 1 },
-          initStartedAt: null,
-          initCompletedAt: null,
+          initStartedAt: to === 'NEW' ? null : new Date(),
+          ...(to === 'NEW' && { initCompletedAt: null }),
           initErrorMessage: null,
           initScriptPid: null,
         },
@@ -863,16 +804,6 @@ class WorkspaceAccessor {
   // ---------------------------------------------------------------------------
   // Parent / child workspace hierarchy
   // ---------------------------------------------------------------------------
-
-  /**
-   * Find non-archived child workspaces for a given parent.
-   */
-  findChildrenByParentId(parentId: string): Promise<Workspace[]> {
-    return prisma.workspace.findMany({
-      where: { parentWorkspaceId: parentId, status: { not: 'ARCHIVED' } },
-      orderBy: { createdAt: 'asc' },
-    });
-  }
 
   /** Child workspaces with their sessions, for the polled status panel, without blob columns. */
   async findChildrenWithStatus(parentId: string) {

@@ -95,6 +95,11 @@ export async function sendArmedWorkspaceMailBatch(input: {
   assertCurrent(): void;
   send(): Promise<void>;
 }): Promise<void> {
+  // A mixed call binds all mail latches in the same transaction as the human claim.
+  if (input.messages.some((message) => message.durable)) {
+    input.assertCurrent();
+    return input.send();
+  }
   const receipts: MailSignalReceipt[] = [];
   let attempted = false;
   try {

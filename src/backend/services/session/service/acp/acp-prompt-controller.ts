@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createLogger } from '@/backend/services/logger.service';
+import type { ProviderSource } from '@/shared/acp-protocol/runtime-observation';
 import type { ContentBlock } from '@/shared/acp-protocol/sdk-types';
 import type { AcpProcessHandle } from './acp-process-handle';
 import { PromptTimeoutError } from './acp-runtime-errors';
@@ -26,6 +27,7 @@ export type AcpPromptRuntimePort = {
 
 /** Transport-neutral durable boundary; full RPC completion is terminal, never early acceptance. */
 export type AcpPromptObservation = {
+  readonly attemptId?: string;
   assertCurrent(): void;
   beforeSend(): Promise<void>;
   outcome(result: {
@@ -33,6 +35,14 @@ export type AcpPromptObservation = {
     result: 'COMPLETED' | 'FAILED' | 'CANCELLED';
   }): Promise<void>;
   ambiguous(): Promise<void>;
+  steeringOutcome?(outcome: 'injected' | 'promptRequired'): Promise<void>;
+  /** This observer can release a claim when we prove the RPC was never entered. */
+  unsent?(): Promise<void>;
+};
+
+export type ObservedAcpPrompt = {
+  lifecycleGeneration: number;
+  createObservation(source: ProviderSource, assertCurrent: () => void): AcpPromptObservation;
 };
 
 export class AcpPromptController {
@@ -53,6 +63,7 @@ export class AcpPromptController {
     }
     let sendingRecorded = false;
     let terminalRecorded = false;
+    let invoked = false;
     try {
       if (observation) {
         observation.assertCurrent();
@@ -66,12 +77,18 @@ export class AcpPromptController {
       }
       assertCallerCurrent?.();
       handle.isPromptInFlight = true;
+      invoked = true;
       const promptPromise = handle.connection.prompt({
         sessionId: handle.acpSessionId,
         prompt,
       });
 
-      const result = await awaitPromptResponse(promptPromise, sessionId, timeoutMs);
+      const result = await awaitPromptResponse(
+        promptPromise,
+        sessionId,
+        timeoutMs,
+        observation?.unsent ? (late) => observation.outcome(terminalOutcome(late)) : undefined
+      );
 
       // ACP v1 can resolve with end_turn even after a terminal provider error.
       // Only the negotiated failure metadata distinguishes that from success.
@@ -79,11 +96,11 @@ export class AcpPromptController {
       const failed =
         failure.success && failure.data._meta.jetbrains.air.sessionFailure.severity === 'error';
       if (observation) {
-        observation.assertCurrent();
-        await observation.outcome({
-          stopReason: result.stopReason,
-          result: promptOutcome(failed, result.stopReason),
-        });
+        // An old runtime cannot initiate work, but its matching terminal response is evidence.
+        if (!observation.unsent) {
+          observation.assertCurrent();
+        }
+        await observation.outcome(terminalOutcome(result));
         terminalRecorded = true;
       }
       if (failed) {
@@ -94,14 +111,18 @@ export class AcpPromptController {
     } catch (error) {
       if (observation && sendingRecorded && !terminalRecorded) {
         // Failed evidence writes must not release the initial-delivery fence.
-        await observation.ambiguous().catch(() => {
+        const settle =
+          !invoked && observation.unsent ? observation.unsent() : observation.ambiguous();
+        await settle.catch(() => {
           logger.warn('Initial delivery ambiguity persistence failed', { sessionId });
         });
       }
-      if (error instanceof PromptTimeoutError && !observation) {
+      if (error instanceof PromptTimeoutError) {
         await this.escalatePromptTimeout(sessionId, handle, timeoutMs);
       }
-      handle.isPromptInFlight = false;
+      if (invoked) {
+        handle.isPromptInFlight = false;
+      }
       throw error;
     } finally {
       this.releasePending(handle, pending);
@@ -196,13 +217,23 @@ export class AcpPromptController {
 async function awaitPromptResponse(
   prompt: Promise<{ stopReason: string }>,
   sessionId: string,
-  timeoutMs?: number
+  timeoutMs?: number,
+  lateOutcome?: (result: { stopReason: string }) => Promise<void>
 ): Promise<{ stopReason: string }> {
   if (timeoutMs == null || timeoutMs <= 0) {
     return await prompt;
   }
   return await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new PromptTimeoutError(sessionId, timeoutMs)), timeoutMs);
+    const timer = setTimeout(() => {
+      if (lateOutcome) {
+        void prompt
+          .then(lateOutcome, () => undefined)
+          .catch(() => {
+            logger.warn('Late provider evidence persistence failed', { sessionId });
+          });
+      }
+      reject(new PromptTimeoutError(sessionId, timeoutMs));
+    }, timeoutMs);
     prompt.then(
       (result) => {
         clearTimeout(timer);
@@ -216,6 +247,14 @@ async function awaitPromptResponse(
   });
 }
 
-function promptOutcome(failed: boolean, reason: string): 'FAILED' | 'CANCELLED' | 'COMPLETED' {
-  return failed ? 'FAILED' : reason === 'cancelled' ? 'CANCELLED' : 'COMPLETED';
+function terminalOutcome(response: {
+  stopReason: string;
+}): Parameters<AcpPromptObservation['outcome']>[0] {
+  const failure = promptFailureSchema.safeParse(response);
+  const failed =
+    failure.success && failure.data._meta.jetbrains.air.sessionFailure.severity === 'error';
+  return {
+    stopReason: response.stopReason,
+    result: failed ? 'FAILED' : response.stopReason === 'cancelled' ? 'CANCELLED' : 'COMPLETED',
+  };
 }

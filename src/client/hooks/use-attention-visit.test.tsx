@@ -85,7 +85,7 @@ it.each(['decision', 'reply'] as const)(
       ...row,
       pendingRequestType: null,
       statusReason: {
-        code: 'TURN_ACTION',
+        code: kind === 'reply' ? 'ANSWER_AVAILABLE' : 'TURN_ACTION',
         needsUser: true,
         label: 'Choose a color',
         tone: 'attention',

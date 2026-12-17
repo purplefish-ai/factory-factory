@@ -1,18 +1,13 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { PrismaClient } from '@prisma-gen/client';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { workspaceDetailReadAccessor } from './workspace-detail-read.accessor';
 import { workspaceMetadataAccessor } from './workspace-metadata.accessor';
 import { workspaceAccessor } from './workspace.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
@@ -27,10 +22,7 @@ const creationMetadata = {
   ],
 };
 
-let db: IntegrationDatabase;
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: { id: 'p', name: 'P', slug: 'p', repoPath: '/tmp/p', worktreeBasePath: '/tmp/w' },
   });
@@ -63,9 +55,6 @@ beforeAll(async () => {
     },
   });
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 const hotReads = [
   ['findById', async () => [await workspaceAccessor.findById('w')]],

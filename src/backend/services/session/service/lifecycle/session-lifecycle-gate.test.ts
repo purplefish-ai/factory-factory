@@ -2,22 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { SessionLifecycleGate, SessionStartupCancelledError } from './session-lifecycle-gate';
 import type { SessionStartupLease } from './session-lifecycle.types';
 
-function createDeferred(): {
-  promise: Promise<void>;
-  resolve: () => void;
-} {
-  let resolve!: () => void;
-  const promise = new Promise<void>((resolvePromise) => {
-    resolve = resolvePromise;
-  });
-  return { promise, resolve };
-}
-
 describe('SessionLifecycleGate', () => {
   it('reuses one generation lease for concurrent startups instead of advancing it', async () => {
     const gate = new SessionLifecycleGate({ isRuntimeStopInProgress: () => false });
-    const firstDeferred = createDeferred();
-    const secondDeferred = createDeferred();
+    const firstDeferred = Promise.withResolvers<void>();
+    const secondDeferred = Promise.withResolvers<void>();
     let firstLease!: SessionStartupLease;
     let secondLease!: SessionStartupLease;
 
@@ -137,7 +126,7 @@ describe('SessionLifecycleGate', () => {
 
   it('does not remove a failed lease while a concurrent startup still references it', async () => {
     const gate = new SessionLifecycleGate({ isRuntimeStopInProgress: () => false });
-    const deferred = createDeferred();
+    const deferred = Promise.withResolvers<void>();
     let retainedLease!: SessionStartupLease;
 
     const retainedStartup = gate.runStartup('session-1', async (lease) => {
@@ -156,7 +145,7 @@ describe('SessionLifecycleGate', () => {
 
   it('retains a successful generation when a failing sibling releases last', async () => {
     const gate = new SessionLifecycleGate({ isRuntimeStopInProgress: () => false });
-    const successfulDeferred = createDeferred();
+    const successfulDeferred = Promise.withResolvers<void>();
     let rejectFailure!: (reason?: unknown) => void;
     const failureBoundary = new Promise<void>((_resolve, reject) => {
       rejectFailure = reject;

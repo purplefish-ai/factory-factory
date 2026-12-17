@@ -1,11 +1,7 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let service: import('./agent-proposal.service').AgentProposalService;
 let workspaceId: string;
 let projectId: string;
@@ -29,7 +25,6 @@ const specification = () => ({
 });
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   const { AgentProposalService } = await vi.importActual<typeof import('./agent-proposal.service')>(
     './agent-proposal.service'
   );
@@ -55,9 +50,6 @@ beforeAll(async () => {
   });
   connectionId = connection.id;
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 it('persists a proposal without creating an agent and scopes reads to its workspace', async () => {
   const proposal = await service.propose({ workspaceId, specification: specification() });

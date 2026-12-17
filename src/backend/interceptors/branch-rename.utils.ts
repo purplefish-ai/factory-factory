@@ -1,5 +1,3 @@
-import type { ValidationLogger } from '@/backend/schemas/tool-inputs.schema';
-import { extractInputValue, isString } from '@/backend/schemas/tool-inputs.schema';
 import type { ToolEvent } from './types';
 
 /**
@@ -31,20 +29,34 @@ export function generateBranchName(context: {
 export function extractMatchingCommands(
   event: ToolEvent,
   commandRegex: RegExp,
-  logger?: ValidationLogger
+  logger?: { warn(message: string, context: Record<string, unknown>): void }
 ): string[] {
-  const command = extractInputValue(event.input, 'command', isString, event.toolName, logger);
-  const cmd = extractInputValue(event.input, 'cmd', isString, event.toolName, logger);
-  const title = extractInputValue(event.input, 'title', isString, event.toolName, logger);
-
-  return [command, cmd, title, event.toolName].filter((candidate): candidate is string => {
-    if (candidate === undefined) {
-      return false;
+  function readCommand(key: string): string | undefined {
+    if (!(key in event.input)) {
+      return undefined;
     }
+    const value = event.input[key];
+    if (typeof value === 'string') {
+      return value;
+    }
+    logger?.warn(`[Tool Input] ${event.toolName}.${key} has unexpected type`, {
+      toolName: event.toolName,
+      key,
+      actualType: typeof value,
+    });
+    return undefined;
+  }
 
-    commandRegex.lastIndex = 0;
-    const matches = commandRegex.test(candidate);
-    commandRegex.lastIndex = 0;
-    return matches;
-  });
+  return [readCommand('command'), readCommand('cmd'), readCommand('title'), event.toolName].filter(
+    (candidate): candidate is string => {
+      if (candidate === undefined) {
+        return false;
+      }
+
+      commandRegex.lastIndex = 0;
+      const matches = commandRegex.test(candidate);
+      commandRegex.lastIndex = 0;
+      return matches;
+    }
+  );
 }

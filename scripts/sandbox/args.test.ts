@@ -8,6 +8,7 @@ describe('command line', () => {
       scenario: 'echo',
       keep: false,
       restartable: false,
+      workspace: false,
       ownerPid: null,
       ttlMinutes: 120,
     });
@@ -16,9 +17,12 @@ describe('command line', () => {
       scenario: 'slow-turn',
       keep: true,
       restartable: true,
+      workspace: false,
       ownerPid: null,
       ttlMinutes: 120,
     });
+    expect(parseArgs(['--workspace'])).toMatchObject({ workspace: true, ttlMinutes: 0 });
+    expect(() => parseArgs(['--workspace', '--restartable'])).toThrow();
     expect(parseArgs(['--clean']).mode).toBe('clean');
     expect(parseArgs(['--help']).mode).toBe('help');
     expect(() => parseArgs(['--scenario'])).toThrow();
@@ -72,7 +76,8 @@ describe('command line', () => {
       '~/.ssh',
       'keychain',
       'not a boundary against a hostile agent',
-      'SIGKILLed launcher',
+      'detached supervisor watches the launcher over IPC',
+      'SIGKILL requires --clean',
       'CODEX_PATH',
     ]) {
       expect(section.replace(/\s+/g, ' ')).toContain(residual);

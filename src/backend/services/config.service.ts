@@ -8,7 +8,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { readAppVersion } from '@/backend/lib/app-version';
-import { expandEnvVars, getDefaultBaseDir } from '@/backend/lib/env';
+import { expandEnvVars, getBaseDir, getWorktreeBaseDir } from '@/backend/lib/env';
 import { shouldAllowOwnLoopbackOrigin } from '@/backend/lib/request-trust';
 import { ConfigEnvSchema } from './env-schemas';
 import { createLogger } from './logger.service';
@@ -28,16 +28,6 @@ export interface LoggerConfig {
   level: LogLevel;
   prettyPrint: boolean;
   serviceName: string;
-}
-
-/**
- * Rate limiter configuration
- */
-export interface RateLimiterConfig {
-  claudeRequestsPerMinute: number;
-  claudeRequestsPerHour: number;
-  maxQueueSize: number;
-  queueTimeoutMs: number;
 }
 
 /**
@@ -158,9 +148,6 @@ interface SystemConfig {
   // Logger settings
   logger: LoggerConfig;
 
-  // Rate limiter settings
-  rateLimiter: RateLimiterConfig;
-
   // CORS settings
   cors: CorsConfig;
 
@@ -194,18 +181,6 @@ function buildLoggerConfig(nodeEnv: string, env: ConfigEnv): LoggerConfig {
     level: env.LOG_LEVEL,
     prettyPrint: nodeEnv !== 'production',
     serviceName: env.SERVICE_NAME,
-  };
-}
-
-/**
- * Build rate limiter configuration from environment
- */
-function buildRateLimiterConfig(env: ConfigEnv): RateLimiterConfig {
-  return {
-    claudeRequestsPerMinute: env.CLAUDE_RATE_LIMIT_PER_MINUTE,
-    claudeRequestsPerHour: env.CLAUDE_RATE_LIMIT_PER_HOUR,
-    maxQueueSize: env.RATE_LIMIT_QUEUE_SIZE,
-    queueTimeoutMs: env.RATE_LIMIT_QUEUE_TIMEOUT_MS,
   };
 }
 
@@ -269,16 +244,9 @@ function resolveShellPath(env: ConfigEnv): string {
  */
 function loadSystemConfig(): SystemConfig {
   const env = ConfigEnvSchema.parse(process.env);
-  // Expand any environment variables in BASE_DIR (e.g., $USER, $HOME)
-  const rawBaseDir = env.BASE_DIR;
-  const baseDir = rawBaseDir ? expandEnvVars(rawBaseDir) : getDefaultBaseDir();
+  const baseDir = getBaseDir();
   const expandedEnv = { ...process.env, BASE_DIR: baseDir };
-
-  // Expand any environment variables in WORKTREE_BASE_DIR
-  const rawWorktreeDir = env.WORKTREE_BASE_DIR;
-  const worktreeBaseDir = rawWorktreeDir
-    ? expandEnvVars(rawWorktreeDir, expandedEnv)
-    : join(baseDir, 'worktrees');
+  const worktreeBaseDir = getWorktreeBaseDir();
 
   const nodeEnv = env.NODE_ENV;
   const debugLogDir = join(baseDir, 'debug');
@@ -334,9 +302,6 @@ function loadSystemConfig(): SystemConfig {
 
     // Logger settings
     logger: buildLoggerConfig(nodeEnv, env),
-
-    // Rate limiter settings
-    rateLimiter: buildRateLimiterConfig(env),
 
     // CORS settings
     cors: buildCorsConfig(env),
@@ -655,8 +620,9 @@ class ConfigService {
    * Get a copy of the current process environment for child process spawning
    */
   getChildProcessEnv(): NodeJS.ProcessEnv {
+    const { WORKTREE_BASE_DIR: _root, FF_DATA_OWNER: _owner, ...env } = process.env;
     return {
-      ...process.env,
+      ...env,
       CODEX_HOME: this.config.codexHome,
       CODEX_SESSIONS_DIR: this.config.codexSessionsDir,
     };
@@ -677,13 +643,6 @@ class ConfigService {
   /** Get pull request discovery limits. */
   getPRDiscoveryLimits(): PRDiscoveryLimits {
     return { ...this.config.prDiscovery };
-  }
-
-  /**
-   * Get rate limiter configuration
-   */
-  getRateLimiterConfig(): RateLimiterConfig {
-    return { ...this.config.rateLimiter };
   }
 
   /**

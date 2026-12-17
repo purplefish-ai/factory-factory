@@ -1,10 +1,6 @@
 {
   "version": 1,
   "production": {
-    "src/backend/lib/file-lock-mutex.ts": {
-      "disposition": "review-required",
-      "reason": "Only mutex tests currently import this implementation; investigate lock ownership before removal."
-    },
     "src/backend/services/service-registry-check.helpers.ts": {
       "disposition": "build-input",
       "reason": "scripts/check-service-registry.ts consumes this verification helper outside production runtime."
@@ -13,29 +9,13 @@
       "disposition": "build-input",
       "reason": "Session module map read by scripts/check-service-registry.ts and the agent metrics script; the application never imports it."
     },
-    "src/backend/services/session/service/acp/codex-plan-usage-loader.ts": {
-      "disposition": "review-required",
-      "reason": "Only loader tests invoke fetchCodexPlanUsage; review provider usage ownership before removal."
-    },
-    "src/backend/services/session/service/acp/codex-plan-usage-spawn.ts": {
-      "disposition": "review-required",
-      "reason": "Spawn resolution is consumed by the test-only plan usage loader; verify provider runtime paths first."
-    },
     "src/backend/services/session/service/acp/disposable-process-cleanup.ts": {
-      "disposition": "review-required",
-      "reason": "Consumed by the test-only plan usage loader and cleanup tests; assess process cleanup contracts first."
+      "disposition": "test-support",
+      "reason": "The manual ACP compaction integration test uses this helper to terminate its disposable process tree."
     },
     "src/client/features/agents/event-dashboard-story.tsx": {
       "disposition": "test-support",
       "reason": "Storybook event-dashboard fixtures consume this shared scenario implementation."
-    },
-    "src/client/features/chat/usage-stats/context-window-indicator.tsx": {
-      "disposition": "review-required",
-      "reason": "Rendered in Storybook but absent from current runtime graph; review chat usage UI before removal."
-    },
-    "src/client/features/chat/usage-stats/usage-stats-popover.tsx": {
-      "disposition": "review-required",
-      "reason": "Used by context-window indicator and Storybook; assess retained usage display before removal."
     },
     "src/client/foundations/rendered-colors.ts": {
       "disposition": "test-support",
@@ -115,30 +95,6 @@
       "disposition": "review-required",
       "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
     },
-    "src/backend/schemas/tool-inputs.schema.ts::types::AskUserQuestionInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/schemas/tool-inputs.schema.ts::types::CanUseToolInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/schemas/tool-inputs.schema.ts::types::CommandToolInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/schemas/tool-inputs.schema.ts::types::ExitPlanModeInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/schemas/tool-inputs.schema.ts::types::HookCallbackInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/schemas/tool-inputs.schema.ts::types::TaskToolInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
     "src/backend/schemas/websocket/index.ts::types::ChatMessageInput": {
       "disposition": "maintained-api",
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
@@ -180,10 +136,6 @@
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
     "src/backend/schemas/websocket/index.ts::types::StopMessage": {
-      "disposition": "maintained-api",
-      "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
-    },
-    "src/backend/schemas/websocket/index.ts::types::UserInputMessage": {
       "disposition": "maintained-api",
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
@@ -259,27 +211,11 @@
       "disposition": "test-support",
       "reason": "Test-support export visibility candidate; inspect fixture consumers before narrowing this helper API."
     },
-    "src/backend/services/terminal/service/terminal-session.service.ts::types::TerminalSession": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
     "src/backend/services/terminal/service/terminal.service.ts::types::TerminalOutput": {
       "disposition": "review-required",
       "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
     },
     "src/backend/services/workspace/resources/workspace-ratchet.accessor.ts::exports::WORKSPACE_RATCHET_DEFAULTS": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/services/workspace/service/state/flow-state.ts::types::WorkspaceCiObservation": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/services/workspace/service/state/flow-state.ts::types::WorkspaceFlowPhase": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/services/workspace/service/state/flow-state.ts::types::WorkspaceFlowStateInput": {
       "disposition": "review-required",
       "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
     },
@@ -355,10 +291,6 @@
       "disposition": "maintained-api",
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
-    "src/client/features/chat/index.ts::exports::PermissionPromptExpanded": {
-      "disposition": "maintained-api",
-      "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
-    },
     "src/client/features/chat/index.ts::exports::QueuedMessages": {
       "disposition": "maintained-api",
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
@@ -376,10 +308,6 @@
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
     "src/client/features/chat/index.ts::types::ChatMessage": {
-      "disposition": "maintained-api",
-      "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
-    },
-    "src/client/features/chat/index.ts::types::TaskNotification": {
       "disposition": "maintained-api",
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
@@ -407,19 +335,11 @@
       "disposition": "maintained-api",
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
-    "src/client/features/chat/reducer/index.ts::types::AcpToolLocation": {
-      "disposition": "maintained-api",
-      "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
-    },
     "src/client/features/chat/reducer/index.ts::types::ProcessStatus": {
       "disposition": "maintained-api",
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
     "src/client/features/chat/reducer/index.ts::types::RejectedMessageInfo": {
-      "disposition": "maintained-api",
-      "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
-    },
-    "src/client/features/chat/reducer/index.ts::types::TaskNotification": {
       "disposition": "maintained-api",
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
@@ -494,10 +414,6 @@
     "src/client/features/workspace/change-panel-shared.tsx::exports::VirtualizedChangeList": {
       "disposition": "review-required",
       "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/client/routes/projects/workspaces/workspace-detail-header/index.ts::exports::AdversarialReviewButton": {
-      "disposition": "maintained-api",
-      "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
     "src/client/routes/projects/workspaces/workspace-detail-header/index.ts::exports::OpenDevAppAction": {
       "disposition": "maintained-api",

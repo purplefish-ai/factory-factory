@@ -79,7 +79,6 @@ export function useChatInputActions({
   onOpenQuickActions,
   onCloseSlashMenu,
   onCloseFileMentionMenu,
-  onChange,
   onSettingsChange,
   capabilities,
   acpConfigOptions,
@@ -128,14 +127,11 @@ export function useChatInputActions({
       const text = inputElement.value.trim();
       if ((text || attachments.length > 0) && !disabled) {
         onSend(text);
-        inputElement.value = '';
-        onChange?.('');
-        setAttachments([]);
         return true;
       }
       return false;
     },
-    [attachments.length, disabled, onChange, onSend, setAttachments]
+    [attachments.length, disabled, onSend]
   );
 
   const handlePlanModeChange = useCallback(

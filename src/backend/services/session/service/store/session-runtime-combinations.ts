@@ -7,9 +7,8 @@ import type {
 } from '@/shared/session-runtime';
 
 /**
- * Observation only: which (phase, process state, activity) combinations the
- * runtime writers produce. Nothing here rejects or changes a write; the counts
- * are evidence for deciding whether the runtime needs a real state machine.
+ * Count the phase, process state and activity in raw snapshots and machine
+ * transitions. Observation never changes a write.
  */
 
 /** The `SessionDomainService` entry point behind each `markRuntime` call. */
@@ -95,9 +94,8 @@ export const SESSION_RUNTIME_COMBINATIONS = {
   },
   'stopping/alive/WORKING': {
     verdict: 'meaningless',
-    reason:
-      'A stop always writes IDLE; the read path copies a stale WORKING into stopping when the handle is gone first.',
-    writers: ['prepareLoad'],
+    reason: 'A stop always writes IDLE. A snapshot can still carry stale WORKING activity.',
+    writers: ['setRuntimeSnapshot', 'prepareLoad'],
   },
   'error/stopped/IDLE': {
     verdict: 'meaningful',
@@ -112,8 +110,8 @@ export const SESSION_RUNTIME_COMBINATIONS = {
   'error/alive/WORKING': {
     verdict: 'meaningless',
     reason:
-      'markError keeps the running activity; an error ends the turn, and the read path rewrites it to IDLE.',
-    writers: ['markError', 'setRuntimeSnapshot', 'prepareLoad'],
+      'A failed turn is IDLE even when the process survives. Legacy snapshots can retain WORKING.',
+    writers: ['setRuntimeSnapshot', 'prepareLoad'],
   },
   'error/unknown/IDLE': {
     verdict: 'undecided',

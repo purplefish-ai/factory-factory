@@ -3,9 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const mockExecFile = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', () => ({ execFile: mockExecFile }));
 vi.mock('node:util', () => ({ promisify: (fn: unknown) => fn }));
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import { githubCLIService } from './github-cli.service';
 

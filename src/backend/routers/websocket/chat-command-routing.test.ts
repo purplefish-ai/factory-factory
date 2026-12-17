@@ -19,8 +19,10 @@ describe('chat command routing from application composition', () => {
   });
 
   it('returns plain model capabilities from the application command registry', async () => {
-    const model = vi.spyOn(sessionConfigService, 'setSessionModel').mockResolvedValue(undefined);
-    vi.spyOn(sessionConfigService, 'getChatBarCapabilities').mockResolvedValue(
+    const model = vi
+      .spyOn(sessionConfigService.mutations, 'setSessionModel')
+      .mockResolvedValue(undefined);
+    vi.spyOn(sessionConfigService.reader, 'getChatBarCapabilities').mockResolvedValue(
       EMPTY_CHAT_BAR_CAPABILITIES
     );
     const outcome = await router.handleMessage('session-command', '/tmp/work', {

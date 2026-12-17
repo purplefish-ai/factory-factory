@@ -1,9 +1,20 @@
 import { ChildProcess, execFile, type Serializable } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { acquireDataOwner, type DataOwner } from '@/backend/lib/data-directory-lock';
 import { updateSupervisorMessageSchema } from '@/shared/application-updates';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import type { PreparedApplicationUpdate } from './application-update-installer';
@@ -53,6 +64,7 @@ interface RunningBackend {
   listening: Promise<void>;
 }
 let directory: string;
+let owner: DataOwner;
 let databasePath: string;
 let packageRoot: string;
 let versionFile: string;
@@ -79,6 +91,7 @@ function databaseValue() {
 
 function start(dev = false) {
   session = runSupervisedServeSession({
+    owner,
     projectRoot: packageRoot,
     databasePath,
     env: { DATABASE_PATH: databasePath, CUSTOM_OPTION: 'preserved' },
@@ -173,6 +186,7 @@ beforeEach(async () => {
   packageRoot = join(directory, 'factory-factory');
   versionFile = join(directory, 'installed-version');
   databasePath = join(directory, 'data.db');
+  owner = await acquireDataOwner(databasePath, join(directory, 'trees'));
   await writeFile(versionFile, '0.5.3');
   // The new package's migrations: none pending unless a test adds them.
   await mkdir(join(packageRoot, 'prisma', 'migrations'), { recursive: true });
@@ -263,6 +277,7 @@ beforeEach(async () => {
 afterEach(async () => {
   controller.abort();
   await session?.catch(() => undefined);
+  await owner.release();
   await rm(directory, { recursive: true, force: true });
   vi.restoreAllMocks();
 });
@@ -310,7 +325,11 @@ describe('production serve update integration', () => {
       [join(packageRoot, 'dist/src/cli/index.js'), 'db:migrate', '--database-path', databasePath],
       // The supervisor's own snapshot is the backup, so the migration need not fail closed twice.
       expect.objectContaining({
-        env: { ...original.options.env, FF_ALLOW_MIGRATION_WITHOUT_BACKUP: '1' },
+        env: {
+          ...original.options.env,
+          FF_DATA_OWNER: expect.any(String),
+          FF_ALLOW_MIGRATION_WITHOUT_BACKUP: '1',
+        },
       }),
       expect.any(Function)
     );
@@ -318,7 +337,10 @@ describe('production serve update integration', () => {
     expect(replacement.options).toMatchObject({
       projectRoot: packageRoot,
       databasePath,
-      env: original.options.env,
+      env: {
+        ...original.options.env,
+        FF_DATA_OWNER: expect.not.stringMatching(original.options.env.FF_DATA_OWNER!),
+      },
       host: '0.0.0.0',
       frontendPort: 4321,
       backendPort: 4322,
@@ -668,6 +690,91 @@ describe('production serve update integration', () => {
     expect(Math.max(...persisted.map((text) => text.length))).toBeLessThan(16 * 1024);
     const logged = error.mock.calls.map((call) => String(call[0])).join('\n');
     expect(logged.length).toBeGreaterThan(noise.length);
+  });
+
+  it('restores the snapshot when a failed replacement removed the live database', async () => {
+    await requestUpdate();
+    const replacement = await backend(1);
+    await rm(databasePath);
+    exit(replacement.child, 1);
+    const recovered = await Promise.race([backend(2), session]);
+    expect(recovered).toBeDefined();
+    expect(databaseValue()).toBe('before update');
+    expect(await readFile(versionFile, 'utf8')).toBe('0.5.3');
+    expect(prepared.rollback).toHaveBeenCalledOnce();
+  });
+
+  it('preserves a replacement WAL with committed work when the live file disappears', async () => {
+    await requestUpdate();
+    const replacement = await backend(1);
+    const database = new Database(databasePath);
+    const wal = `${databasePath}-wal`;
+    let evidence: Buffer;
+    try {
+      database.pragma('journal_mode = WAL');
+      database.exec(
+        "CREATE TABLE HumanSubmission(id TEXT); INSERT INTO HumanSubmission VALUES ('pending')"
+      );
+      evidence = await readFile(wal);
+    } finally {
+      database.close();
+    }
+    await rm(databasePath);
+    await writeFile(wal, evidence);
+    exit(replacement.child, 1);
+    await expect(Promise.race([session, backend(2)])).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('SQLite sidecar') },
+    });
+    expect(await readFile(wal)).toEqual(evidence);
+    await expect(stat(databasePath)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(prepared.rollback).not.toHaveBeenCalled();
+  });
+
+  it('refuses a symbolic live database without overwriting the target', async () => {
+    await requestUpdate();
+    const replacement = await backend(1);
+    const target = join(directory, 'other.db');
+    await rm(databasePath);
+    await writeFile(target, 'preserve me');
+    await symlink(target, databasePath);
+    exit(replacement.child, 1);
+    await expect(Promise.race([session, backend(2)])).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('live database is a symbolic link') },
+    });
+    expect(await readFile(target, 'utf8')).toBe('preserve me');
+    expect(prepared.rollback).not.toHaveBeenCalled();
+  });
+
+  it('retains a replacement that accepted durable work before startup failed', async () => {
+    await requestUpdate();
+    const replacement = await backend(1);
+    const database = new Database(databasePath);
+    try {
+      database.exec(
+        "CREATE TABLE HumanSubmission(id TEXT); INSERT INTO HumanSubmission VALUES ('pending'); UPDATE test_data SET value = 'accepted'"
+      );
+    } finally {
+      database.close();
+    }
+    exit(replacement.child, 1);
+    const refusal = expect.stringContaining(
+      'Automatic rollback refused. The snapshot may predate a durable prompt delivery.'
+    );
+    await expect(Promise.race([session, backend(2)])).rejects.toMatchObject({
+      cause: { message: refusal },
+    });
+    expect(mocks.persist).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        status: expect.objectContaining({
+          phase: 'failed',
+          targetVersion: '0.5.4',
+          error: refusal,
+        }),
+      })
+    );
+    expect(databaseValue()).toBe('accepted');
+    expect(await readFile(versionFile, 'utf8')).toBe('0.5.4');
+    expect(prepared.rollback).not.toHaveBeenCalled();
   });
 
   it('restores and restarts the previous installation after replacement boot fails', async () => {

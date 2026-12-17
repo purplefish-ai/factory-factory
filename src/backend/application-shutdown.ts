@@ -18,6 +18,7 @@ export type ShutdownGraph = {
     readonly reconciliationService: { stopPeriodicCleanup(): Promise<void> };
     readonly schedulerService: { stop(): Promise<void> };
     readonly ratchetService: { stop(): Promise<void> };
+    readonly humanPrompts?: { stop(): Promise<void> };
     readonly periodicTaskService: { stop(): Promise<void> };
     readonly worktreeTrashReclaimer: { stop(): Promise<void> };
     readonly agentRuntime?: { stop(): Promise<void> };
@@ -38,7 +39,6 @@ export type ShutdownGraph = {
     readonly portShareService: { cleanup(): Promise<void> };
     readonly sessionFileLogger: { cleanup(): void };
     readonly acpTraceLogger: { cleanup(): void };
-    readonly rateLimiter: { stop(): Promise<void> };
     readonly workspaceGitStateService: { stop(): void };
   };
   readonly lifecycle: {
@@ -91,6 +91,7 @@ export function createShutdownPlan(
     { name: 'pr-poll', stop: () => services.schedulerService.stop() },
     { name: 'snapshot-reconciliation', stop: () => lifecycle.snapshotReconciliation.stop() },
     { name: 'pr-event-poll', stop: () => services.ratchetService.stop() },
+    { name: 'human-prompt-dispatch', stop: () => services.humanPrompts?.stop() },
     { name: 'periodic-task-poll', stop: () => services.periodicTaskService.stop() },
     // Aborting kills the deletion in flight; the next start resumes it.
     { name: 'worktree-trash-reclaim', stop: () => services.worktreeTrashReclaimer.stop() },
@@ -122,7 +123,13 @@ export function createShutdownPlan(
     },
     // Stopping every client skips per-session stops, which own queue retries;
     // cancel the retries the teardown itself armed before the database closes.
-    { name: 'session-dispatch', stop: () => services.sessionDispatchService.shutdown() },
+    // Scanning stopped with the jobs. Let sessions interrupt any active turns
+    // before waiting for their dispatch promises and cancelling final retries.
+    {
+      name: 'session-dispatch',
+      after: ['human-prompt-dispatch'],
+      stop: () => services.sessionDispatchService.shutdown(),
+    },
     // Let canceled Slack turns settle before closing SQLite. Waiting before
     // session shutdown would hold teardown behind provider turns.
     { name: 'slack-followup-dispatch', stop: () => services.slackFollowupDispatch?.drain() },
@@ -143,7 +150,6 @@ export function createShutdownPlan(
     { name: 'port-shares', stop: () => services.portShareService.cleanup() },
     { name: 'session-file-logger', stop: () => services.sessionFileLogger.cleanup() },
     { name: 'acp-trace-logger', stop: () => services.acpTraceLogger.cleanup() },
-    { name: 'rate-limiter', stop: () => services.rateLimiter.stop() },
     // Every drain is already under way, so waiting on them here costs only the
     // slowest; these edges just keep the orderings that matter. The event
     // collector keeps projecting until the PR poll has settled.
@@ -166,6 +172,7 @@ export function createShutdownPlan(
       after: [
         'pr-event-poll',
         'periodic-task-poll',
+        'human-prompt-dispatch',
         'worktree-trash-reclaim',
         'reconciliation-cleanup',
         'claude-model-catalog',

@@ -74,7 +74,7 @@ describe('current startup intent and surviving shared caller', () => {
         .catch((error) => error);
       await held.started;
       expect(await h.service.getOrCreateSessionClient(h.session.id)).toBe(h.handle);
-      const borrowerEdit = h.config.setSessionModel(h.session.id, 'third').then(
+      const borrowerEdit = h.config.mutations.setSessionModel(h.session.id, 'third').then(
         () => 'usable',
         (error) => error
       );
@@ -133,7 +133,7 @@ describe('current startup intent and surviving shared caller', () => {
       let borrower: Promise<unknown> | undefined;
       if (shared) {
         expect(await h.service.getOrCreateSessionClient(h.session.id)).toBe(h.handle);
-        borrower = h.config.setSessionModel(h.session.id, 'third').then(() => 'usable');
+        borrower = h.config.mutations.setSessionModel(h.session.id, 'third').then(() => 'usable');
       }
       cancelled = true;
       held.release();
@@ -175,7 +175,7 @@ describe('current startup intent and surviving shared caller', () => {
       .catch((error) => error);
     await held.started;
     expect(await h.service.getOrCreateSessionClient(h.session.id)).toBe(h.handle);
-    const borrower = h.config.setSessionModel(h.session.id, 'third').then(
+    const borrower = h.config.mutations.setSessionModel(h.session.id, 'third').then(
       () => 'usable',
       (error) => error
     );
@@ -201,7 +201,7 @@ describe('current startup intent and surviving shared caller', () => {
       const starting = h.service.startSession(h.session.id, { initialPrompt: 'Do work' });
       await held.started;
       const value = field === 'model' ? 'second' : field === 'reasoning_effort' ? 'low' : 'default';
-      await h.config.setSessionConfigOption(h.session.id, field, value);
+      await h.config.mutations.setSessionConfigOption(h.session.id, field, value);
       held.release();
       await starting;
       expect(h.repository.getWorkspaceById).toHaveBeenCalledOnce();
@@ -522,24 +522,8 @@ it('confirms Codex native default without a redundant model RPC and persists the
   expect(readSessionLaunchSettings(h.row().providerMetadata)).toBeUndefined();
 });
 
-vi.mock('@/backend/services/codex-accounts', () => ({
-  NATIVE_DEFAULT_CODEX_ACCOUNT_ID: 'codex-native-default',
-  codexAccountService: {
-    getRuntimeContext: vi.fn(async (accountId = 'codex-native-default') => ({
-      accountId,
-      homeDir: '/test/codex',
-      sessionsDir: '/test/codex/sessions',
-      env: { CODEX_HOME: '/test/codex' },
-    })),
-    getPreviewRuntimeContext: vi.fn(async ({ accountId = 'codex-native-default' } = {}) => ({
-      accountId,
-      homeDir: '/test/codex',
-      sessionsDir: '/test/codex/sessions',
-      env: { CODEX_HOME: '/test/codex' },
-    })),
-    withAccountReservation: vi.fn(async (input, create) =>
-      create(input.accountId ?? 'codex-native-default')
-    ),
-    getUsage: vi.fn(),
-  },
-}));
+vi.mock('@/backend/services/codex-accounts', () =>
+  import('@/backend/services/session/service/accounts/codex-accounts.test-helpers').then(
+    ({ createCodexAccountsMock }) => createCodexAccountsMock()
+  )
+);

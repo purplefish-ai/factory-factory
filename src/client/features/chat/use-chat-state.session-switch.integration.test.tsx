@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { MessageAttachment } from '@/lib/chat-protocol';
 import { persistDraft, persistInputAttachments } from './chat-persistence';
+import { testHandoff } from './pending-submissions.test-helpers';
 import { type UseChatStateReturn, useChatState } from './use-chat-state';
 
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
@@ -33,7 +34,11 @@ function Harness({
   sessionId: string | null;
   chatRef: { current: UseChatStateReturn | undefined };
 }) {
-  const chat = useChatState({ dbSessionId: sessionId, send: () => true, connected: true });
+  const chat = useChatState({
+    handoffRef: testHandoff(sessionId),
+    dbSessionId: sessionId,
+    send: () => true,
+  });
   chatRef.current = chat;
   // Every committed render, as the composer would paint it.
   useLayoutEffect(() => {

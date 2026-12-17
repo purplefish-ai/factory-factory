@@ -699,7 +699,6 @@ describe('server websocket upgrade routing', () => {
     expect(harness.services.terminalService.cleanup).toHaveBeenCalledOnce();
     expect(harness.services.sessionFileLogger.cleanup).toHaveBeenCalledOnce();
     expect(harness.services.acpTraceLogger.cleanup).toHaveBeenCalledOnce();
-    expect(harness.services.rateLimiter.stop).toHaveBeenCalledOnce();
     expect(harness.services.schedulerService.stop).toHaveBeenCalledOnce();
     expect(harness.services.periodicTaskService.stop).toHaveBeenCalledOnce();
     expect(harness.lifecycle.eventCollector.stop).toHaveBeenCalledOnce();
@@ -747,7 +746,6 @@ describe('server websocket upgrade routing', () => {
     expect(harness.services.terminalService.cleanup).toHaveBeenCalledOnce();
     expect(harness.services.sessionFileLogger.cleanup).toHaveBeenCalledOnce();
     expect(harness.services.acpTraceLogger.cleanup).toHaveBeenCalledOnce();
-    expect(harness.services.rateLimiter.stop).toHaveBeenCalledOnce();
     expect(harness.services.schedulerService.stop).toHaveBeenCalledOnce();
     expect(harness.services.periodicTaskService.stop).toHaveBeenCalledOnce();
     expect(harness.lifecycle.eventCollector.stop).toHaveBeenCalledOnce();

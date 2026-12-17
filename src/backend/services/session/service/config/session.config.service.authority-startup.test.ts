@@ -100,9 +100,9 @@ describe('startup and publication configuration authority', () => {
       try {
         const setting =
           kind === 'generic'
-            ? h.service.setSessionModel('session', 'second')
+            ? h.service.mutations.setSessionModel('session', 'second')
             : kind === 'reasoning'
-              ? h.service.setSessionReasoningEffort('session', 'high')
+              ? h.service.mutations.setSessionReasoningEffort('session', 'high')
               : h.service.applyStartupModePreset('session', h.handle, 'plan', 'code');
         await publication.started;
         h.native('third');
@@ -154,7 +154,7 @@ describe('startup and publication configuration authority', () => {
       h.statusWrite();
       return Promise.resolve();
     };
-    await expect(h.service.setSessionModel('session', 'second')).rejects.toThrow(
+    await expect(h.service.mutations.setSessionModel('session', 'second')).rejects.toThrow(
       'Stale provider metadata'
     );
     expect(h.casModels).toEqual(['second', 'second']);

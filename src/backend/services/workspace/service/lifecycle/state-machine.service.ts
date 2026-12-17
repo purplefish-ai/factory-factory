@@ -24,7 +24,11 @@ import { toError } from '@/backend/lib/error-utils';
 import { createLogger } from '@/backend/services/logger.service';
 import { workspaceAccessor } from '@/backend/services/workspace/resources/workspace.accessor';
 import type { WorkspaceStatus } from '@/shared/core';
-import type { WorkspaceInitGuard } from '@/shared/workspace-init-retry';
+import {
+  MAX_WORKSPACE_INIT_RETRIES,
+  type WorkspaceInitGuard,
+  type WorkspaceRetryTransition,
+} from '@/shared/workspace-init-retry';
 import type { Prisma, Workspace } from '@prisma-gen/client';
 
 const logger = createLogger('workspace-state-machine');
@@ -351,7 +355,7 @@ class WorkspaceStateMachineService extends EventEmitter {
     workspaceId: string,
     options?: StartProvisioningOptions
   ): Promise<Workspace | null> {
-    const maxRetries = options?.maxRetries ?? 3;
+    const maxRetries = options?.maxRetries ?? MAX_WORKSPACE_INIT_RETRIES;
 
     const workspace = await workspaceAccessor.findRawById(workspaceId);
 
@@ -368,42 +372,12 @@ class WorkspaceStateMachineService extends EventEmitter {
 
     // FAILED → PROVISIONING (retry)
     if (currentStatus === 'FAILED') {
-      assertNotArchiveIncomplete(workspace, 'PROVISIONING');
-      // Use atomic conditional update to check retry count
-      const result = await workspaceAccessor.startProvisioningRetryIfAllowed(
-        workspaceId,
+      return this.retry(
+        workspace,
+        { from: 'FAILED', to: 'PROVISIONING' },
         maxRetries,
         options?.guard
       );
-
-      if (result.count === 0) {
-        const retryLimitWorkspace = await findRetryLimitWorkspaceOrThrowCasError(
-          workspaceId,
-          'FAILED',
-          'PROVISIONING',
-          maxRetries
-        );
-
-        logger.warn('Max retries exceeded for workspace', {
-          workspaceId,
-          maxRetries,
-          currentRetryCount: retryLimitWorkspace.initRetryCount,
-        });
-        return null; // Max retries exceeded
-      }
-
-      const updated = await workspaceAccessor.findRawById(workspaceId);
-
-      await options?.guard?.check();
-      options?.guard?.assertCurrent();
-      this.emitStateChanged(workspaceId, 'FAILED', 'PROVISIONING', updated);
-
-      logger.debug('Workspace retry started', {
-        workspaceId,
-        retryCount: updated?.initRetryCount,
-      });
-
-      return updated;
     }
 
     // Invalid starting state
@@ -520,7 +494,7 @@ class WorkspaceStateMachineService extends EventEmitter {
    */
   async startProvisioningFromReady(
     workspaceId: string,
-    maxRetries = 3,
+    maxRetries = MAX_WORKSPACE_INIT_RETRIES,
     guard?: WorkspaceInitGuard
   ): Promise<Workspace | null> {
     const workspace = await workspaceAccessor.findRawById(workspaceId);
@@ -538,40 +512,7 @@ class WorkspaceStateMachineService extends EventEmitter {
       );
     }
 
-    const result = await workspaceAccessor.startProvisioningFromReadyIfAllowed(
-      workspaceId,
-      maxRetries,
-      guard
-    );
-
-    if (result.count === 0) {
-      const retryLimitWorkspace = await findRetryLimitWorkspaceOrThrowCasError(
-        workspaceId,
-        'READY',
-        'PROVISIONING',
-        maxRetries
-      );
-
-      logger.warn('Max retries exceeded for workspace setup script retry', {
-        workspaceId,
-        maxRetries,
-        currentRetryCount: retryLimitWorkspace.initRetryCount,
-      });
-      return null;
-    }
-
-    const updated = await workspaceAccessor.findRawById(workspaceId);
-
-    await guard?.check();
-    guard?.assertCurrent();
-    this.emitStateChanged(workspaceId, 'READY', 'PROVISIONING', updated);
-
-    logger.debug('Workspace setup script retry started from READY+warning', {
-      workspaceId,
-      retryCount: updated?.initRetryCount,
-    });
-
-    return updated;
+    return this.retry(workspace, { from: 'READY', to: 'PROVISIONING' }, maxRetries, guard);
   }
 
   /**
@@ -581,7 +522,7 @@ class WorkspaceStateMachineService extends EventEmitter {
    */
   async resetToNew(
     workspaceId: string,
-    maxRetries = 3,
+    maxRetries = MAX_WORKSPACE_INIT_RETRIES,
     guard?: WorkspaceInitGuard
   ): Promise<Workspace | null> {
     const workspace = await workspaceAccessor.findRawById(workspaceId);
@@ -598,38 +539,51 @@ class WorkspaceStateMachineService extends EventEmitter {
         'Can only reset to NEW from FAILED status'
       );
     }
-    assertNotArchiveIncomplete(workspace, 'NEW');
+    return this.retry(workspace, { from: 'FAILED', to: 'NEW' }, maxRetries, guard);
+  }
 
-    // Use atomic conditional update to check retry count
-    const result = await workspaceAccessor.resetToNewIfAllowed(workspaceId, maxRetries, guard);
-
+  private async retry(
+    workspace: Workspace,
+    transition: WorkspaceRetryTransition,
+    maxRetries: number,
+    guard?: WorkspaceInitGuard
+  ): Promise<Workspace | null> {
+    const { id: workspaceId } = workspace;
+    const { from, to } = transition;
+    assertNotArchiveIncomplete(workspace, to);
+    const result = await workspaceAccessor.retryInitIfAllowed(
+      workspaceId,
+      transition,
+      maxRetries,
+      guard
+    );
     if (result.count === 0) {
-      const retryLimitWorkspace = await findRetryLimitWorkspaceOrThrowCasError(
+      const current = await findRetryLimitWorkspaceOrThrowCasError(
         workspaceId,
-        'FAILED',
-        'NEW',
+        from,
+        to,
         maxRetries
       );
-
-      logger.warn('Max retries exceeded for workspace reset', {
+      logger.warn('Max retries exceeded for workspace', {
         workspaceId,
+        from,
+        to,
         maxRetries,
-        currentRetryCount: retryLimitWorkspace.initRetryCount,
+        currentRetryCount: current.initRetryCount,
       });
-      return null; // Max retries exceeded
+      return null;
     }
 
     const updated = await workspaceAccessor.findRawById(workspaceId);
-
     await guard?.check();
     guard?.assertCurrent();
-    this.emitStateChanged(workspaceId, 'FAILED', 'NEW', updated);
-
-    logger.debug('Workspace reset to NEW for retry', {
+    this.emitStateChanged(workspaceId, from, to, updated);
+    logger.debug('Workspace retry started', {
       workspaceId,
+      from,
+      to,
       retryCount: updated?.initRetryCount,
     });
-
     return updated;
   }
 }

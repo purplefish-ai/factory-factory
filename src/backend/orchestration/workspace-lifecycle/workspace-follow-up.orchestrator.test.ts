@@ -1,17 +1,16 @@
 import { expect, it, vi } from 'vitest';
+import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import { WorkspaceSnapshotStore } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
-import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
-import { createWorkspaceFollowUp } from './workspace-follow-up.orchestrator';
+import { createHumanPrompts, stageWorkspaceFollowUp } from './workspace-follow-up.orchestrator';
 
 it.each(['MERGED', 'CLOSED'] as const)(
   'publishes a durable %s follow-up as idle and retains Working precedence',
   async (state) => {
     const store = new WorkspaceSnapshotStore();
     store.configure({
-      deriveFlowState: (input) => deriveWorkspaceFlowState({ ...input, prUpdatedAt: null }),
       deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
     const historical = {
@@ -42,7 +41,7 @@ it.each(['MERGED', 'CLOSED'] as const)(
       prHasMergeConflict: false,
     };
     const dismissCompletedPRs = vi.fn().mockResolvedValue(true);
-    const ports = unsafeCoerce<Parameters<typeof createWorkspaceFollowUp>[0]>({
+    const ports = unsafeCoerce<Parameters<typeof stageWorkspaceFollowUp>[0]>({
       sessionDataService: {
         findWorkspaceIdForSession: vi.fn().mockResolvedValue('ws'),
       },
@@ -50,7 +49,9 @@ it.each(['MERGED', 'CLOSED'] as const)(
       workspaceDataService: { findById: vi.fn().mockResolvedValue(workspace) },
       workspaceSnapshotStore: store,
     });
-    const followUp = createWorkspaceFollowUp(ports);
+    const tx = unsafeCoerce<Parameters<ReturnType<typeof stageWorkspaceFollowUp>>[0]>({});
+    const followUp = async (at: Date) => await (await stage(tx, 'ws', at))?.();
+    const stage = stageWorkspaceFollowUp(ports);
     try {
       const summary = deriveWorkspacePRSummary([historical], true);
       store.upsert(
@@ -70,8 +71,8 @@ it.each(['MERGED', 'CLOSED'] as const)(
       );
       expect(store.getByWorkspaceId('ws')?.kanbanColumn).toBe('DONE');
       const acceptedAt = new Date();
-      await followUp('any-conversation', acceptedAt);
-      expect(dismissCompletedPRs).toHaveBeenCalledWith('ws', acceptedAt);
+      await followUp(acceptedAt);
+      expect(dismissCompletedPRs).toHaveBeenCalledWith('ws', acceptedAt, tx);
       expect(store.getByWorkspaceId('ws')).toMatchObject({
         kanbanColumn: 'DONE',
         statusReason: { code: 'IDLE' },
@@ -96,15 +97,15 @@ it.each(['MERGED', 'CLOSED'] as const)(
       expect(store.getByWorkspaceId('ws')?.kanbanColumn).toBe('DONE');
       workspace.status = 'ARCHIVED';
       const publish = vi.spyOn(store, 'upsert');
-      await followUp('any-conversation', acceptedAt);
+      await followUp(acceptedAt);
       expect(publish).not.toHaveBeenCalled();
       dismissCompletedPRs.mockResolvedValue(true);
       vi.spyOn(ports.workspaceDataService, 'findById').mockRejectedValueOnce(
         new Error('Read unavailable')
       );
-      await expect(followUp('any-conversation', acceptedAt)).resolves.toBeUndefined();
+      await expect(followUp(acceptedAt)).resolves.toBeUndefined();
       dismissCompletedPRs.mockResolvedValue(false);
-      await followUp('any-conversation', acceptedAt);
+      await followUp(acceptedAt);
       expect(publish).not.toHaveBeenCalled();
     } finally {
       store.clear();
@@ -115,14 +116,15 @@ it.each(['MERGED', 'CLOSED'] as const)(
 it('does not resurrect a removed workspace when its READY follow-up read finishes later', async () => {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: (input) => deriveWorkspaceFlowState({ ...input, prUpdatedAt: null }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
   });
   vi.useFakeTimers();
   vi.setSystemTime(1000);
   store.upsert('ws', { projectId: 'project', status: 'READY' }, 'seed', 1);
-  const followUp = createWorkspaceFollowUp(
-    unsafeCoerce<Parameters<typeof createWorkspaceFollowUp>[0]>({
+  const tx = unsafeCoerce<Parameters<ReturnType<typeof stageWorkspaceFollowUp>>[0]>({});
+  const followUp = async (at: Date) => await (await stage(tx, 'ws', at))?.();
+  const stage = stageWorkspaceFollowUp(
+    unsafeCoerce<Parameters<typeof stageWorkspaceFollowUp>[0]>({
       sessionDataService: { findWorkspaceIdForSession: async () => 'ws' },
       workspacePrSnapshotService: { dismissCompletedPRs: async () => true },
       workspaceDataService: {
@@ -138,10 +140,25 @@ it('does not resurrect a removed workspace when its READY follow-up read finishe
     })
   );
   try {
-    await followUp('session', new Date(1000));
+    await followUp(new Date(1000));
     expect(store.getByWorkspaceId('ws')).toBeUndefined();
   } finally {
     store.clear();
     vi.useRealTimers();
+  }
+});
+
+it('closes cancellation and delivery decisions during writer handoff', async () => {
+  const prompts = createHumanPrompts(() => {
+    throw new Error('accessed ports');
+  });
+  expect(applicationUpdateAdmission.tryClose(() => false)).toBe(true);
+  try {
+    await expect(prompts.cancelHuman('s', 'm')).rejects.toThrow('application update');
+    await expect(prompts.decide({ sessionId: 's', generation: 'g', revision: 1 })).rejects.toThrow(
+      'application update'
+    );
+  } finally {
+    applicationUpdateAdmission.release();
   }
 });

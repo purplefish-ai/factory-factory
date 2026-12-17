@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 const handlersDir = __dirname;
 
 const HANDLERS = [
-  'user-input.handler.ts',
+  'queue-message.handler.ts',
   'set-model.handler.ts',
   'permission-response.handler.ts',
 ] as const;

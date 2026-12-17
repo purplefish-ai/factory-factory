@@ -1,24 +1,17 @@
-import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { AgentRunStatus, PrismaClient } from '@prisma-gen/client';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
+import type { AgentRunStatus } from '@prisma-gen/client';
 import { agentManagementHistoryAccessor } from './agent-management-history.accessor';
 
-const state = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return state.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  state.prisma = db.prisma;
   await db.prisma.project.createMany({
     data: ['alpha', 'beta'].map((id) => ({
       id,
@@ -33,9 +26,6 @@ afterEach(async () => {
   await db.prisma.agentRun.deleteMany();
   await db.prisma.agentTrigger.deleteMany();
   await db.prisma.agentDefinition.deleteMany();
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 async function createAgent(name: string, projectId = 'alpha') {

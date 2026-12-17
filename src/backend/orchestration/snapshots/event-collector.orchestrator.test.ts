@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SnapshotUpdateInput, WorkspaceStateChangedEvent } from '@/backend/services/workspace';
+import type { WorkspaceStateChangedEvent } from '@/backend/services/workspace';
 import { prProjectionDefaults } from '@/backend/testing/pr-projection-fixture';
 import { deferred } from '@/test-utils/deferred';
 
@@ -27,10 +27,7 @@ type MockStore = ReturnType<typeof createMockStore>;
 
 function createMockStore() {
   return {
-    upsert:
-      vi.fn<
-        (id: string, update: SnapshotUpdateInput, source: string, timestamp?: number) => void
-      >(),
+    upsert: vi.fn<typeof workspaceSnapshotStore.upsert>(),
     getByWorkspaceId: vi
       .fn<(id: string) => { projectId: string } | undefined>()
       .mockReturnValue({ projectId: 'proj-1' }),
@@ -105,14 +102,7 @@ vi.mock('@/backend/services/terminal', () => ({
   },
 }));
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    info: vi.fn(),
-    debug: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 vi.mock('@/backend/services/linear', () => ({
   linearStateSyncService: { markIssueCompleted: vi.fn() },
@@ -1300,7 +1290,10 @@ describe('per-graph event collector lifecycle', () => {
     collector.stop();
     collector.start();
     const published = deferred();
-    store.upsert.mockImplementationOnce(() => published.resolve());
+    store.upsert.mockImplementationOnce(() => {
+      published.resolve();
+      return { accepted: true, prAccepted: true, changed: true, emitted: true };
+    });
     dependencies.ratchetService.emit('ratchet_dispatch_changed', { workspaceId: 'ws' });
     await published.promise;
     expect(store.upsert).toHaveBeenCalledTimes(1);

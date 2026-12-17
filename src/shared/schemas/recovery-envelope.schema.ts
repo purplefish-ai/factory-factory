@@ -4,6 +4,7 @@ import {
   periodicConfigRecoverySchema,
   periodicHistoryRecoverySchema,
 } from './periodic-recovery.schema';
+import { promptRecoveryProfile, promptRecoverySchema } from './prompt-recovery.schema';
 import {
   questionResponsesRecoveryProfile,
   questionResponsesRecoverySchema,
@@ -139,83 +140,13 @@ export const automationDefinitionsModelCoverage = {
   ),
 };
 export const slackConnectionsModelCoverage = {
-  Project: partial(
-    'configuration/paths; no encrypted tracker configuration restore or repository files.'
-  ),
-  Workspace: partial(
-    'base metadata; Workspace.periodicTaskId links to newly imported disabled tasks; Workspace.creationMetadata preserves SQL NULL versus top-level JSON null; worktree contents, complete origin history and live workflow/process authority excluded.'
-  ),
-  WorkspaceMetadata: partial(
-    'existing generated summaries/provenance fields when parent is accepted; no full-domain recovery claim.'
-  ),
-  WorkspaceRunScript: partial(
-    'command/cleanup and inert runtime disposition; postRunCommand absent and PID/port/start authority excluded.'
-  ),
-  CodexAccount: partial(
-    'identity/label metadata; owner may remap identity; native home, credentials, timestamps and executable login authority excluded.'
-  ),
-  AgentSession: partial(
-    'base metadata/provider history identities; AgentSession.providerMetadata preserves SQL NULL versus top-level JSON null; provider history bytes/live process excluded.'
-  ),
-  TerminalSession: partial('label/metadata; process identities and terminal bytes excluded.'),
-  UserSettings: partial(
-    'exported preference subset; keys, credentials, workspace ordering and caches excluded.'
-  ),
-  WorkspacePR: partial(
-    'existing associations/cache; WorkspacePR.observation preserves SQL NULL versus top-level JSON null for actual included PR rows; no exact normalized full ledger guarantee.'
-  ),
-  WorkspacePRMonitoring: partial(
-    'base configuration/history; restored disabled, no executable monitoring authority.'
-  ),
-  WorkspacePRDedicatedSession: partial(
-    'existing base association where valid accepted owner graph exists; not an independent session/history payload.'
-  ),
-  WorkspacePREvent: partial(
-    'flattened raw event/effect evidence; no proof of omitted original members or original frozen ordering; unfinished effects inert.'
-  ),
-  WorkspacePRDelivery: partial(
-    'only evidence represented through base events; exact normalized delivery/membership/order not included.'
-  ),
-  WorkspacePRDiscovery: partial(
-    'base scheduling/cache fields where present; defaults otherwise, not delivery authority or full retained history.'
-  ),
-  DecisionLog: excluded('generic decision history absent.'),
-  WorkspaceLaunchOrigin: excluded('original launch provenance absent.'),
-  WorkspaceChildOrigin: excluded(
-    'original retained/deleted-child provenance absent; import-created invalidation/origin bookkeeping is not source recovery.'
-  ),
-  WorkspaceNotification: excluded(
-    'retained mailbox rows/revision/read/ack/supersession history absent.'
-  ),
-  WorkspaceMailState: excluded(
-    'retained wake/cursor proof absent; live claims/leases are intentionally never restored.'
-  ),
-  AgentSessionLaunchOrigin: excluded('original session launch provenance absent.'),
-  SessionLifecycleEvent: excluded('lifecycle history absent.'),
-  ClosedSession: excluded('archive payload/metadata recovery absent.'),
-  PeriodicTask: partial(
-    'complete scalar configuration and timestamps; restored disabled; source enabled state is reported, not restored as scheduling authority.'
-  ),
-  PeriodicTaskExecution: partial(
-    'all supported retained execution scalars and canonical version-1 or legacy null launch snapshots with SQL NULL versus top-level JSON null fidelity; imported RUNNING rows become historical FAILED without asserting provider outcome; live execution and replay authority excluded.'
-  ),
+  ...automationDefinitionsModelCoverage,
   AgentDefinition: partial(
     'all supported scalar definition bodies and execution preferences, source revisions and timestamps; restored disabled; connection bindings, event membership, proposal provenance, activation and run/evaluation history excluded.'
   ),
   AgentConnection: partial(
     'SLACK connection identity, name, source enabled state and timestamps; restored disabled and without credentials; GitHub connections, credentials and live connection authority excluded.'
   ),
-  AgentTrigger: excluded('automation trigger configuration absent.'),
-  AgentRun: excluded('automation run/effect history absent.'),
-  AgentProposal: excluded('draft/accepted proposal provenance absent.'),
-  AgentSourceState: excluded('source continuity state absent.'),
-  AgentSourcePage: excluded('source pages absent.'),
-  AgentSourceBaseline: excluded('source baselines absent.'),
-  AgentSourceCheckpoint: excluded('source checkpoint proof absent.'),
-  AgentSourceHead: excluded('source head proof absent.'),
-  AgentEvent: excluded('automation retained events absent.'),
-  AgentEvaluation: excluded('frozen automation decisions absent.'),
-  AgentInitialDelivery: excluded('initial automation effect evidence absent.'),
 } as const;
 const slackReactionModelCoverage = {
   AgentSlackThreadBinding: excluded('linked Slack thread provenance and tool authority absent.'),
@@ -256,22 +187,109 @@ export const recoverySectionsSchema = z.strictObject({
   periodicHistory: periodicHistoryRecoverySchema.optional(),
   automationDefinitions: automationDefinitionsRecoverySchema.optional(),
   slackConnections: slackConnectionsRecoverySchema.optional(),
+  prompts: promptRecoverySchema.optional(),
   questionResponses: questionResponsesRecoverySchema.optional(),
 });
+
+const baseJson = { baseJson: 1 } as const;
+const periodicConfig = { ...baseJson, periodicConfig: 1 } as const;
+const periodicHistory = { ...periodicConfig, periodicHistory: 1 } as const;
+const automationDefinitions = { ...periodicHistory, automationDefinitions: 1 } as const;
+const slackConnections = { ...automationDefinitions, slackConnections: 1 } as const;
+
+// Profiles sharing capabilities can still require different workspace wire shapes.
+const historicalProfiles = {
+  'base-1': { capabilities: {}, coverage: r4aModelCoverage },
+  'base-json-workspace-1': { capabilities: baseJson, coverage: workspaceJsonModelCoverage },
+} as const;
+const fullJsonProfiles = {
+  'base-json-1': { capabilities: baseJson, coverage: baseJsonModelCoverage },
+  'base-json-periodic-config-1': {
+    capabilities: periodicConfig,
+    coverage: periodicConfigModelCoverage,
+  },
+} as const;
+const periodicLinksProfiles = {
+  'base-json-periodic-links-1': {
+    capabilities: periodicConfig,
+    coverage: periodicLinksModelCoverage,
+  },
+  'base-json-periodic-history-1': {
+    capabilities: periodicHistory,
+    coverage: periodicHistoryModelCoverage,
+  },
+  'base-json-automation-definitions-1': {
+    capabilities: automationDefinitions,
+    coverage: automationDefinitionsModelCoverage,
+  },
+  'base-json-slack-connections-1': {
+    capabilities: slackConnections,
+    coverage: slackConnectionsModelCoverage,
+  },
+  [promptRecoveryProfile]: {
+    capabilities: { ...slackConnections, questionResponses: 1, prompts: 1 },
+    coverage: {
+      ...questionResponsesModelCoverage,
+      PromptAuthority: partial('permission is rotated on restore.'),
+      HumanSubmission: partial('restored work requires explicit review.'),
+      PromptAttempt: partial('evidence without live runtime ownership.'),
+    },
+  },
+  [questionResponsesRecoveryProfile]: {
+    capabilities: { ...slackConnections, questionResponses: 1 },
+    coverage: questionResponsesModelCoverage,
+  },
+} as const;
+const profiles = { ...historicalProfiles, ...fullJsonProfiles, ...periodicLinksProfiles };
+type Profile = keyof typeof profiles;
+export const currentRecoveryProfile = profiles[promptRecoveryProfile];
+
+function profileSchema<T extends object>(group: T) {
+  return z.enum(Object.keys(group) as (keyof T & string)[]);
+}
+
+export const historicalProfileSchema = profileSchema(historicalProfiles);
+export const fullJsonProfileSchema = profileSchema(fullJsonProfiles);
+export const periodicLinksProfileSchema = profileSchema(periodicLinksProfiles);
+
+const fullJsonExclusions = exclusions.filter((key) => key !== 'PHYSICAL_NULLABLE_JSON_FIDELITY');
+export function recoveryExclusions(profile: Profile) {
+  return Object.hasOwn(historicalProfiles, profile) ? exclusions : fullJsonExclusions;
+}
+
+type RecoverySections = z.infer<typeof recoverySectionsSchema>;
+const recoveryKeys = recoverySectionsSchema.keyof().options;
+const sectionLabels = {
+  baseJson: 'Profile',
+  periodicConfig: 'Periodic profile',
+  periodicHistory: 'History profile',
+  automationDefinitions: 'Automation profile',
+  slackConnections: 'Slack profile',
+  prompts: 'Prompt profile',
+  questionResponses: 'Question response profile',
+} satisfies Record<keyof RecoverySections, string>;
+
+// Both strict schemas already validate values. Even an explicitly undefined
+// property is forbidden if the profile does not declare it.
+export function validateRecoveryFields(
+  profile: Profile,
+  kind: 'capabilities' | 'sections',
+  fields: RecoverySections | Partial<Record<keyof RecoverySections, 1>>,
+  ctx: z.RefinementCtx
+) {
+  const expected = profiles[profile].capabilities;
+  for (const key of recoveryKeys) {
+    const required = Object.hasOwn(expected, key);
+    if (required !== Object.hasOwn(fields, key) || (required && fields[key] === undefined)) {
+      ctx.addIssue({ code: 'custom', message: `${sectionLabels[key]} ${kind} do not match` });
+    }
+  }
+}
+
 export const recoveryMetadataSchema = z
   .strictObject({
     version: z.literal(1),
-    profile: z.enum([
-      'base-1',
-      'base-json-workspace-1',
-      'base-json-1',
-      'base-json-periodic-config-1',
-      'base-json-periodic-links-1',
-      'base-json-periodic-history-1',
-      'base-json-automation-definitions-1',
-      'base-json-slack-connections-1',
-      questionResponsesRecoveryProfile,
-    ]),
+    profile: profileSchema(profiles),
     status: z.literal('PARTIAL'),
     capabilities: z.strictObject({
       baseJson: z.literal(1).optional(),
@@ -279,89 +297,15 @@ export const recoveryMetadataSchema = z
       periodicHistory: z.literal(1).optional(),
       automationDefinitions: z.literal(1).optional(),
       slackConnections: z.literal(1).optional(),
+      prompts: z.literal(1).optional(),
       questionResponses: z.literal(1).optional(),
     }),
     coverage: z.array(coverageEntrySchema),
     exclusions: z.array(z.enum(exclusions)),
   })
   .superRefine((metadata, ctx) => {
-    const slack =
-      metadata.profile === 'base-json-slack-connections-1' ||
-      metadata.profile === questionResponsesRecoveryProfile;
-    if (
-      slack !== Object.hasOwn(metadata.capabilities, 'slackConnections') ||
-      (slack && metadata.capabilities.slackConnections !== 1)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'Slack profile capabilities do not match' });
-    }
-    const questionResponses = metadata.profile === questionResponsesRecoveryProfile;
-    if (
-      questionResponses !== Object.hasOwn(metadata.capabilities, 'questionResponses') ||
-      (questionResponses && metadata.capabilities.questionResponses !== 1)
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Question response profile capabilities do not match',
-      });
-    }
-  })
-  .superRefine((metadata, ctx) => {
-    const workspaceJson = metadata.profile !== 'base-1';
-    const periodic = [
-      'base-json-periodic-config-1',
-      'base-json-periodic-links-1',
-      'base-json-periodic-history-1',
-      'base-json-automation-definitions-1',
-      'base-json-slack-connections-1',
-      questionResponsesRecoveryProfile,
-    ].includes(metadata.profile);
-    const slack =
-      metadata.profile === 'base-json-slack-connections-1' ||
-      metadata.profile === questionResponsesRecoveryProfile;
-    const automation = slack || metadata.profile === 'base-json-automation-definitions-1';
-    const history = automation || metadata.profile === 'base-json-periodic-history-1';
-    if (
-      automation !== Object.hasOwn(metadata.capabilities, 'automationDefinitions') ||
-      (automation && metadata.capabilities.automationDefinitions !== 1)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'Automation profile capabilities do not match' });
-    }
-    if (
-      history !== Object.hasOwn(metadata.capabilities, 'periodicHistory') ||
-      (history && metadata.capabilities.periodicHistory !== 1)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'History profile capabilities do not match' });
-    }
-    if (
-      periodic !== Object.hasOwn(metadata.capabilities, 'periodicConfig') ||
-      (periodic && metadata.capabilities.periodicConfig !== 1)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'Periodic profile capabilities do not match' });
-    }
-    if (
-      workspaceJson !== Object.hasOwn(metadata.capabilities, 'baseJson') ||
-      (workspaceJson && metadata.capabilities.baseJson !== 1)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'Profile capabilities do not match' });
-    }
-  })
-  .superRefine((metadata, ctx) => {
-    const full = !['base-1', 'base-json-workspace-1'].includes(metadata.profile);
-    const expected = new Map<string, Coverage>(
-      Object.entries(
-        {
-          'base-1': r4aModelCoverage,
-          'base-json-workspace-1': workspaceJsonModelCoverage,
-          'base-json-1': baseJsonModelCoverage,
-          'base-json-periodic-config-1': periodicConfigModelCoverage,
-          'base-json-periodic-links-1': periodicLinksModelCoverage,
-          'base-json-periodic-history-1': periodicHistoryModelCoverage,
-          'base-json-automation-definitions-1': automationDefinitionsModelCoverage,
-          'base-json-slack-connections-1': slackConnectionsModelCoverage,
-          [questionResponsesRecoveryProfile]: questionResponsesModelCoverage,
-        }[metadata.profile]
-      )
-    );
+    validateRecoveryFields(metadata.profile, 'capabilities', metadata.capabilities, ctx);
+    const expected = new Map<string, Coverage>(Object.entries(profiles[metadata.profile].coverage));
     // Existing envelopes of this profile predate the excluded Slack reaction models.
     // Their absence carries no restore authority and remains compatible.
     const slackReactionModels = Object.keys(slackReactionModelCoverage);
@@ -409,10 +353,10 @@ export const recoveryMetadataSchema = z
     if (expected.size) {
       ctx.addIssue({ code: 'custom', message: 'Missing base-1 model classifications' });
     }
+    const requiredExclusions = recoveryExclusions(metadata.profile);
     if (
-      metadata.exclusions.length !== exclusions.length - Number(full) ||
-      new Set(metadata.exclusions).size !== exclusions.length - Number(full) ||
-      (full && metadata.exclusions.includes('PHYSICAL_NULLABLE_JSON_FIDELITY'))
+      metadata.exclusions.length !== requiredExclusions.length ||
+      requiredExclusions.some((key) => !metadata.exclusions.includes(key))
     ) {
       ctx.addIssue({
         code: 'custom',

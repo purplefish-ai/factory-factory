@@ -3,50 +3,43 @@ import {
   debugLog,
   insertMessageByOrder,
 } from '@/client/features/chat/reducer/helpers';
-import type { ChatAction, ChatState } from '@/client/features/chat/reducer/types';
+import type {
+  ChatAction,
+  ChatState,
+  RecoverableQueuedMessage,
+} from '@/client/features/chat/reducer/types';
 import type { ChatMessage } from '@/lib/chat-protocol';
-import { MessageState, QUEUED_MESSAGE_ORDER_BASE } from '@/lib/chat-protocol';
+import { MessageState, queuedMessagePlaceholder } from '@/lib/chat-protocol';
 import { retainPRUpdateOutcome } from './pr-update-delivery';
+import { withoutMessageIds } from './queue';
 
-type StateChangeUserMessage = Extract<
-  Extract<ChatAction, { type: 'MESSAGE_STATE_CHANGED' }>['payload']['userMessage'],
-  object
->;
+type StateChange = Extract<ChatAction, { type: 'MESSAGE_STATE_CHANGED' }>['payload'];
+type StateChangeUserMessage = NonNullable<StateChange['userMessage']>;
 
 export function reduceMessageStateMachineSlice(state: ChatState, action: ChatAction): ChatState {
-  switch (action.type) {
-    case 'MESSAGE_STATE_CHANGED':
-      return applyMessageStateChange(state, action.payload);
-    default:
-      return state;
+  if (action.type !== 'MESSAGE_STATE_CHANGED') {
+    return state;
   }
-}
-
-function applyMessageStateChange(
-  state: ChatState,
-  payload: Extract<ChatAction, { type: 'MESSAGE_STATE_CHANGED' }>['payload']
-): ChatState {
-  const { id, newState, userMessage, errorMessage, queuePosition } = payload;
+  const { id, newState, userMessage, errorMessage, queuePosition } = action.payload;
 
   switch (newState) {
     case MessageState.ACCEPTED:
       return userMessage
         ? handleAcceptedState(state, id, userMessage, queuePosition)
-        : { ...state, latestThinking: null };
+        : {
+            ...state,
+            latestThinking: null,
+            pendingMessages: withoutMessageIds(state.pendingMessages, [id]),
+          };
     case MessageState.DISPATCHED:
-      return userMessage
-        ? handleDispatchedState(state, id, userMessage)
-        : handleRemoveFromQueue(state, id);
     case MessageState.COMMITTED:
-      return userMessage
-        ? handleCommittedState(state, id, userMessage)
-        : handleRemoveFromQueue(state, id);
+      return upsertUserMessageFromStateChange(removeFromQueue(state, id), id, userMessage);
     case MessageState.COMPLETE:
-      return handleRemoveFromQueue(state, id);
+      return removeFromQueue(state, id);
     case MessageState.CANCELLED:
       return (
         retainPRUpdateOutcome(state, id, 'cancelled', errorMessage, userMessage) ??
-        handleCancelledState(state, id)
+        discardMessage(state, id)
       );
     case MessageState.REJECTED:
     case MessageState.FAILED:
@@ -66,162 +59,66 @@ function handleAcceptedState(
   userMessage: StateChangeUserMessage,
   queuePosition?: number
 ): ChatState {
-  const pendingContent = state.pendingMessages.get(id);
-  const newPendingMessages = new Map(state.pendingMessages);
-  newPendingMessages.delete(id);
-
-  if (state.messages.some((m) => m.id === id)) {
-    const newQueuedMessages = new Map(state.queuedMessages);
-    newQueuedMessages.set(id, {
-      id,
-      text: userMessage.text,
-      timestamp: userMessage.timestamp,
-      attachments: userMessage.attachments,
-      sessionId: pendingContent?.sessionId ?? state.queuedMessages.get(id)?.sessionId,
-      settings: userMessage.settings ?? {
-        selectedModel: null,
-        reasoningEffort: null,
-        thinkingEnabled: false,
-        planModeEnabled: false,
-      },
-    });
-    return {
-      ...state,
-      queuedMessages: newQueuedMessages,
-      pendingMessages: newPendingMessages,
-      latestThinking: null,
-    };
-  }
-
-  const newMessage: ChatMessage = {
-    id,
-    source: 'user',
-    text: userMessage.text,
-    timestamp: userMessage.timestamp,
-    attachments: userMessage.attachments,
-    // Order is undefined for queued messages - use a large base value plus queuePosition
-    // to ensure they appear at the end in queue order until dispatched with real order
-    // Using 1 billion as base to leave room for real messages before queued messages
-    order: userMessage.order ?? QUEUED_MESSAGE_ORDER_BASE + (queuePosition ?? 0),
-  };
-
-  const newQueuedMessages = new Map(state.queuedMessages);
-  newQueuedMessages.set(id, {
+  const queued: RecoverableQueuedMessage = {
     id,
     text: userMessage.text,
     timestamp: userMessage.timestamp,
     attachments: userMessage.attachments,
-    sessionId: pendingContent?.sessionId ?? state.queuedMessages.get(id)?.sessionId,
+    sessionId: state.pendingMessages.get(id)?.sessionId ?? state.queuedMessages.get(id)?.sessionId,
     settings: userMessage.settings ?? {
       selectedModel: null,
       reasoningEffort: null,
       thinkingEnabled: false,
       planModeEnabled: false,
     },
-  });
+  };
+  const next = {
+    ...state,
+    queuedMessages: new Map(state.queuedMessages).set(id, queued),
+    pendingMessages: withoutMessageIds(state.pendingMessages, [id]),
+    latestThinking: null,
+  };
+  if (state.messages.some((message) => message.id === id)) {
+    return next;
+  }
 
-  return applyRendererMessages(
-    {
-      ...state,
-      queuedMessages: newQueuedMessages,
-      pendingMessages: newPendingMessages,
-      latestThinking: null,
-    },
-    insertMessageByOrder(state.messages, newMessage)
-  );
-}
-
-function handleDispatchedState(
-  state: ChatState,
-  id: string,
-  userMessage: StateChangeUserMessage
-): ChatState {
-  // Remove from queue styling first, then upsert transcript entry from authoritative payload.
-  const newQueuedMessages = new Map(state.queuedMessages);
-  newQueuedMessages.delete(id);
-  return upsertUserMessageFromStateChange(
-    {
-      ...state,
-      queuedMessages: newQueuedMessages,
-    },
-    id,
-    userMessage
-  );
+  const message = queuedMessagePlaceholder(queued, queuePosition);
+  // Replay also uses ACCEPTED for committed history, which already has an order.
+  if (userMessage.order !== undefined) {
+    message.order = userMessage.order;
+  }
+  return applyRendererMessages(next, insertMessageByOrder(state.messages, message));
 }
 
 function upsertUserMessageFromStateChange(
   state: ChatState,
   id: string,
-  userMessage: StateChangeUserMessage
+  userMessage?: StateChangeUserMessage
 ): ChatState {
-  // DISPATCHED/COMMITTED user messages must have an order assigned
-  if (userMessage.order === undefined) {
+  if (userMessage?.order === undefined) {
     return state;
   }
 
-  // Build a full transcript entry from server payload for recovery and updates.
-  const messageFromDelta: ChatMessage = {
-    id,
-    source: 'user',
+  // A reconnect may have missed ACCEPTED. Rebuild the row or move it to its assigned order.
+  const index = state.messages.findIndex((message) => message.id === id);
+  const updated: ChatMessage = {
+    ...(state.messages[index] ?? { id, source: 'user' }),
     text: userMessage.text,
     timestamp: userMessage.timestamp,
     attachments: userMessage.attachments,
     order: userMessage.order,
   };
-
-  // Find the existing message and update its order
-  const existingMessageIndex = state.messages.findIndex((m) => m.id === id);
-  if (existingMessageIndex === -1) {
-    // If this tab missed earlier transitions (reconnect/race), recover from payload.
-    return applyRendererMessages(state, insertMessageByOrder(state.messages, messageFromDelta));
-  }
-
-  // Update the message with the new order and re-insert at correct position
-  const existingMessage = state.messages[existingMessageIndex];
-  if (!existingMessage) {
-    return state;
-  }
-
-  const updatedMessage: ChatMessage = {
-    ...existingMessage,
-    text: userMessage.text,
-    timestamp: userMessage.timestamp,
-    attachments: userMessage.attachments,
-    order: userMessage.order,
-  };
-
-  // Remove old message and insert at new position based on order
-  const messagesWithoutOld = [
-    ...state.messages.slice(0, existingMessageIndex),
-    ...state.messages.slice(existingMessageIndex + 1),
-  ];
-  const newMessages = insertMessageByOrder(messagesWithoutOld, updatedMessage);
-
-  return applyRendererMessages(state, newMessages);
+  const remaining = index < 0 ? state.messages : state.messages.filter((_, i) => i !== index);
+  return applyRendererMessages(state, insertMessageByOrder(remaining, updated));
 }
 
-function handleCommittedState(
-  state: ChatState,
-  id: string,
-  userMessage: StateChangeUserMessage
-): ChatState {
-  return upsertUserMessageFromStateChange(handleRemoveFromQueue(state, id), id, userMessage);
+function removeFromQueue(state: ChatState, id: string): ChatState {
+  return { ...state, queuedMessages: withoutMessageIds(state.queuedMessages, [id]) };
 }
 
-function handleRemoveFromQueue(state: ChatState, id: string): ChatState {
-  const newQueuedMessages = new Map(state.queuedMessages);
-  newQueuedMessages.delete(id);
-  return { ...state, queuedMessages: newQueuedMessages };
-}
-
-function handleCancelledState(state: ChatState, id: string): ChatState {
-  const newQueuedMessages = new Map(state.queuedMessages);
-  newQueuedMessages.delete(id);
+function discardMessage(state: ChatState, id: string): ChatState {
   return applyRendererMessages(
-    {
-      ...state,
-      queuedMessages: newQueuedMessages,
-    },
+    removeFromQueue(state, id),
     state.messages.filter((m) => m.id !== id)
   );
 }
@@ -236,17 +133,10 @@ function handleRejectedOrFailedState(
   const pendingContent = state.pendingMessages.get(id);
   const recoveryContent = queuedMessage ?? pendingContent ?? userMessage;
 
-  const newQueuedMessages = new Map(state.queuedMessages);
-  newQueuedMessages.delete(id);
-
-  const newPendingMessages = new Map(state.pendingMessages);
-  newPendingMessages.delete(id);
-
-  return applyRendererMessages(
+  return discardMessage(
     {
       ...state,
-      queuedMessages: newQueuedMessages,
-      pendingMessages: newPendingMessages,
+      pendingMessages: withoutMessageIds(state.pendingMessages, [id]),
       lastRejectedMessage: recoveryContent
         ? {
             text: recoveryContent.text,
@@ -257,6 +147,6 @@ function handleRejectedOrFailedState(
           }
         : state.lastRejectedMessage,
     },
-    state.messages.filter((m) => m.id !== id)
+    id
   );
 }

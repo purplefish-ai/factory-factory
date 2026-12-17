@@ -2,7 +2,6 @@ import { join } from 'node:path';
 import { configService } from '@/backend/services/config.service';
 import type { AgentSessionRecord } from '@/backend/services/session/resources/agent-session.accessor';
 import type { AcpProcessHandle, AcpRuntimeManager } from '@/backend/services/session/service/acp';
-import type { SessionCallerGuard } from '@/backend/services/session/service/bridges';
 import { fetchAccountSessionLaunchOptions } from '@/backend/services/session/service/config/launch-options/session-launch-options-provider';
 import { LaunchOptionsStore } from '@/backend/services/session/service/config/launch-options/session-launch-options-store';
 import { SessionLaunchOptionsService } from '@/backend/services/session/service/config/launch-options/session-launch-options.service';
@@ -13,17 +12,12 @@ import {
   type SessionDomainService,
 } from '@/backend/services/session/service/store/session-domain.service';
 import { userSettingsService } from '@/backend/services/settings';
-import type { QueuedMessage } from '@/shared/acp-protocol';
 import type { SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import type { SessionLaunchOptions } from '@/shared/session-launch';
 import type { SessionPermissionPreset } from '@prisma-gen/client';
 import { SessionConfigMutations } from './session-config-mutations';
-import type { SessionProvider } from './session-config-option-helpers';
-import {
-  SessionConfigReader,
-  type ResolvedSessionConfigProjection,
-} from './session-config-projection';
+import { SessionConfigReader } from './session-config-projection';
 import type { PersistAcpConfigSnapshotParams } from './session-config-snapshot-persistence';
 import { SessionConfigWriter } from './session-config-writer';
 import { SessionInactiveConfigOptions } from './session-inactive-config-options';
@@ -32,14 +26,17 @@ import type { CompleteStartupConfigurationParams } from './session-startup-confi
 
 export type { PersistAcpConfigSnapshotParams } from './session-config-snapshot-persistence';
 
+type LaunchOptions = Pick<SessionLaunchOptionsService, 'getOptions'> &
+  Partial<Pick<SessionLaunchOptionsService, 'warm' | 'stop'>>;
+
 export type SessionConfigServiceDependencies = {
+  persistQueuedSettings?: import('./session-queued-settings').PersistSettings;
   eventAuthority?: { assertOrdinary(sessionId: string): Promise<void> };
   repository: SessionRepository;
   runtimeManager: AcpRuntimeManager;
   codexModelCatalogService: Pick<CodexModelCatalogService, 'getModels'>;
   sessionDomainService?: SessionDomainService;
-  launchOptionsService?: Pick<SessionLaunchOptionsService, 'getOptions'> &
-    Partial<Pick<SessionLaunchOptionsService, 'warm' | 'stop'>>;
+  launchOptionsService?: LaunchOptions;
 };
 
 type SessionStartupModePreset = 'non_interactive' | 'plan';
@@ -56,21 +53,25 @@ export class SessionConfigService {
   readonly startup: SessionStartupConfiguration;
   readonly mutations: SessionConfigMutations;
 
-  private readonly stopOptions: () => Promise<void>;
+  private readonly launchOptions: LaunchOptions;
 
   stopLaunchOptions(): Promise<void> {
-    return this.stopOptions();
+    return this.launchOptions.stop?.() ?? Promise.resolve();
   }
 
-  private readonly warmOptions: () => Promise<void>;
-
   warmLaunchOptions(): Promise<void> {
-    return this.warmOptions();
+    return this.launchOptions.warm?.() ?? Promise.resolve();
+  }
+
+  getLaunchOptions(
+    input: Parameters<SessionLaunchOptionsService['getOptions']>[0]
+  ): Promise<SessionLaunchOptions> {
+    return this.launchOptions.getOptions(input);
   }
 
   constructor(options: SessionConfigServiceDependencies) {
     const { repository, runtimeManager, codexModelCatalogService } = options;
-    const launchOptionsService =
+    this.launchOptions =
       options.launchOptionsService ??
       new SessionLaunchOptionsService({
         fetchOptions: fetchAccountSessionLaunchOptions,
@@ -79,19 +80,12 @@ export class SessionConfigService {
         ),
         getSettings: () => userSettingsService.get(),
       });
-    this.stopOptions = () => launchOptionsService.stop?.() ?? Promise.resolve();
-    this.warmOptions = () => launchOptionsService.warm?.() ?? Promise.resolve();
     this.writer = new SessionConfigWriter(
       runtimeManager,
       repository,
       options.sessionDomainService ?? defaultSessionDomainService
     );
-    this.reader = new SessionConfigReader(
-      runtimeManager,
-      repository,
-      codexModelCatalogService,
-      launchOptionsService
-    );
+    this.reader = new SessionConfigReader(runtimeManager, repository, codexModelCatalogService);
     this.startup = new SessionStartupConfiguration(runtimeManager, repository, this.writer);
     this.mutations = new SessionConfigMutations(
       runtimeManager,
@@ -103,11 +97,12 @@ export class SessionConfigService {
         codexModelCatalogService,
         this.writer
       ),
-      options.eventAuthority
+      options.eventAuthority,
+      options.persistQueuedSettings
     );
   }
 
-  // Startup application
+  // Runtime lifecycle
 
   requireSavedStartupAccess(handle: AcpProcessHandle, metadata: unknown): void {
     this.startup.requireSavedStartupAccess(handle, metadata);
@@ -182,38 +177,9 @@ export class SessionConfigService {
     return this.startup.completeStartupConfiguration(sessionId, params);
   }
 
-  // Read projection
-
-  getLaunchOptions(input: {
-    provider: SessionProvider;
-    model?: string;
-    codexAccountId?: string;
-    claudeAccountId?: string;
-  }): Promise<SessionLaunchOptions> {
-    return this.reader.getLaunchOptions(input);
-  }
-
-  getSessionConfigOptions(sessionId: string): SessionConfigOption[] {
-    return this.reader.getSessionConfigOptions(sessionId);
-  }
-
-  getSessionConfigOptionsWithFallback(sessionId: string): Promise<SessionConfigOption[]> {
-    return this.reader.getSessionConfigOptionsWithFallback(sessionId);
-  }
-
-  getSessionConfigProjection(sessionId: string): Promise<ResolvedSessionConfigProjection> {
-    return this.reader.getSessionConfigProjection(sessionId);
-  }
-
-  getChatBarCapabilities(sessionId: string): Promise<ChatBarCapabilities> {
-    return this.reader.getChatBarCapabilities(sessionId);
-  }
-
   buildAcpChatBarCapabilities(handle: AcpProcessHandle): ChatBarCapabilities {
     return this.reader.buildAcpChatBarCapabilities(handle);
   }
-
-  // Live mutations
 
   applyConfigOptionsUpdateDelta(
     sessionId: string,
@@ -223,47 +189,6 @@ export class SessionConfigService {
   ): void {
     this.mutations.applyConfigOptionsUpdateDelta(sessionId, handle, configOptions, isCurrentSource);
   }
-
-  resolveQueuedMessageSettings(
-    sessionId: string,
-    message: Pick<QueuedMessage, 'timestamp' | 'settings'>
-  ): QueuedMessage['settings'] {
-    return this.mutations.resolveQueuedMessageSettings(sessionId, message);
-  }
-
-  configureQueuedMessage(
-    sessionId: string,
-    message: Pick<QueuedMessage, 'timestamp' | 'settings'>,
-    guard?: SessionCallerGuard
-  ): Promise<QueuedMessage['settings']> {
-    return this.mutations.configureQueuedMessage(sessionId, message, guard);
-  }
-
-  setSessionModel(sessionId: string, model?: string, source?: 'user'): Promise<void> {
-    return this.mutations.setSessionModel(sessionId, model, source);
-  }
-
-  setSessionCollaborationMode(sessionId: string, mode: 'plan'): Promise<void> {
-    return this.mutations.setSessionCollaborationMode(sessionId, mode);
-  }
-
-  setSessionThinkingBudget(sessionId: string, maxTokens: number | null): Promise<void> {
-    return this.mutations.setSessionThinkingBudget(sessionId, maxTokens);
-  }
-
-  setSessionReasoningEffort(
-    sessionId: string,
-    reasoningEffort: string | null,
-    source?: 'user'
-  ): Promise<void> {
-    return this.mutations.setSessionReasoningEffort(sessionId, reasoningEffort, source);
-  }
-
-  setSessionConfigOption(sessionId: string, configId: string, value: string): Promise<void> {
-    return this.mutations.setSessionConfigOption(sessionId, configId, value);
-  }
-
-  // Commits
 
   persistAcpConfigSnapshot(
     sessionId: string,

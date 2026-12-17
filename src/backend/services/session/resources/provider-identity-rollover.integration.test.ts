@@ -1,22 +1,14 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let accessor: typeof import('./agent-session.accessor').agentSessionAccessor;
 let counter = 0;
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ agentSessionAccessor: accessor } = await vi.importActual<
     typeof import('./agent-session.accessor')
   >('./agent-session.accessor'));
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 async function fixture(withMetadata = true) {

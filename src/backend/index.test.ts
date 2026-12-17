@@ -20,6 +20,8 @@ const startup = vi.hoisted(() => {
   Object.defineProperty(process, 'connected', { configurable: true, value: true });
   return {
     error,
+    publish: vi.fn(),
+    stop: vi.fn(async () => undefined),
     messages,
     callbacks,
     warnings,
@@ -29,15 +31,24 @@ const startup = vi.hoisted(() => {
     logError: vi.fn((...args: unknown[]) => errors.push(args)),
   };
 });
+vi.mock('./lib/data-directory-lock', () => ({
+  acquireDataOwner: async () => ({ publish: startup.publish }),
+}));
+vi.mock('./services/session', () => ({
+  prepareRuntimeOwnership: async () => ({}),
+}));
 vi.mock('./app-context', () => ({
   createApplication: () => ({
     services: {
+      acpRuntimeManager: { configureDataOwner: vi.fn() },
       createLogger: () => ({ warn: startup.warn, error: startup.logError }),
       serverInstanceService: { setInstance: vi.fn() },
     },
   }),
 }));
-vi.mock('./server', () => ({ createServer: () => ({ start: () => Promise.resolve() }) }));
+vi.mock('./server', () => ({
+  createServer: () => ({ start: () => Promise.resolve(), stop: startup.stop }),
+}));
 vi.mock('./shutdown-signal-handlers', () => ({ registerShutdownSignalHandlers: vi.fn() }));
 vi.mock('./fatal-error-handlers', () => ({ registerFatalErrorHandlers: vi.fn() }));
 import './index';
@@ -64,4 +75,28 @@ it('logs backend-ready delivery errors without treating them as startup failures
     ],
   ]);
   expect(startup.errors).toEqual([]);
+});
+
+it('stops the started server before exiting if ownership publication fails', async () => {
+  const events: string[] = [];
+  startup.publish.mockImplementationOnce(() => {
+    throw new Error('Lost ownership');
+  });
+  startup.stop.mockImplementationOnce(async () => {
+    await Promise.resolve();
+    events.push('stopped');
+  });
+  const exit = vi.spyOn(process, 'exit').mockImplementation((code) => {
+    events.push(`exit ${code}`);
+    return undefined as never;
+  });
+  try {
+    vi.resetModules();
+    await vi.importActual('./index');
+    await vi.waitFor(() => expect(events).toContain('exit 1'));
+    expect(events).toEqual(['stopped', 'exit 1']);
+    expect(startup.messages).toHaveLength(1);
+  } finally {
+    exit.mockRestore();
+  }
 });

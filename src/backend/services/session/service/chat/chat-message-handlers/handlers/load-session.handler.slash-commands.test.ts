@@ -19,9 +19,11 @@ vi.mock('@/backend/services/session/service/composition/session-core-services', 
   sessionLifecycleService: { getRuntimeSnapshot: () => ({ processState: 'stopped' }) },
   sessionLifecycleEventService: { hydrate: vi.fn() },
   sessionConfigService: {
-    getSessionConfigProjection: async () => ({
-      currentProjection: () => ({ capabilities: EMPTY_CHAT_BAR_CAPABILITIES, configOptions: [] }),
-    }),
+    reader: {
+      getSessionConfigProjection: async () => ({
+        currentProjection: () => ({ capabilities: EMPTY_CHAT_BAR_CAPABILITIES, configOptions: [] }),
+      }),
+    },
   },
 }));
 vi.mock('@/backend/services/session/service/store/session-domain.service', () => ({
@@ -30,7 +32,6 @@ vi.mock('@/backend/services/session/service/store/session-domain.service', () =>
     prepareLoad: (_id: string, runtime: unknown) => ({ replayEvents: [], sessionRuntime: runtime }),
     finishLoad: vi.fn(),
     emitDelta: mocks.emitDelta,
-    consumeInitialMessage: () => null,
   },
 }));
 vi.mock('@/backend/services/session/service/store/slash-command-cache.service', () => ({
@@ -60,7 +61,7 @@ it('merges scoped cached commands against complete workspace disk namespaces', a
       { name: '/project:foreign', description: 'Foreign project command' },
     ]);
     const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: vi.fn(),
+      projectQueue: vi.fn(),
     });
     await handler({
       sessionId: 'session-1',
@@ -95,7 +96,7 @@ it('never reuses provider-global Codex skills when opening another saved account
   mocks.getCachedCommands.mockResolvedValue([
     { name: '/account-a-skill', description: 'Private account A' },
   ]);
-  const handler = createLoadSessionTestHandler({ tryDispatchNextMessage: vi.fn() });
+  const handler = createLoadSessionTestHandler({ projectQueue: vi.fn() });
   await handler({ sessionId: 'account-b-session', message: { type: 'load_session' } });
   expect(mocks.getCachedCommands).not.toHaveBeenCalled();
   expect(mocks.emitDelta).toHaveBeenCalledWith('account-b-session', {

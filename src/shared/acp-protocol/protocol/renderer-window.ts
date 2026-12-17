@@ -1,6 +1,7 @@
-import { DEFAULT_RENDERER_TRANSCRIPT_LIMIT } from './constants';
+import { DEFAULT_RENDERER_TRANSCRIPT_LIMIT, QUEUED_MESSAGE_ORDER_BASE } from './constants';
 import type { AgentContentItem } from './content';
 import type { AgentMessage, ChatMessage } from './messages';
+import type { QueuedMessage } from './queued';
 
 function hasContentType(
   content: NonNullable<AgentMessage['message']>['content'],
@@ -44,6 +45,21 @@ export function hasTranscriptOrder(message: ChatMessage): boolean {
     message.message?.type === 'session_notice' ||
     message.message?.type === 'question_response'
   );
+}
+
+/** Render the queue in position order until dispatch assigns transcript orders. */
+export function queuedMessagePlaceholder(
+  { id, text, attachments, timestamp }: QueuedMessage,
+  position = 0
+): ChatMessage {
+  return {
+    id,
+    source: 'user',
+    text,
+    attachments,
+    timestamp,
+    order: QUEUED_MESSAGE_ORDER_BASE + position,
+  };
 }
 
 function rendererSortOrder(message: ChatMessage): number {

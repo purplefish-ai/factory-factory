@@ -1,5 +1,7 @@
 export type { EventAgentExecution, EventSessionCreation } from '@/shared/event-agent-launch';
 
+export { prepareRuntimeOwnership } from './service/lifecycle/runtime-ownership';
+
 // ACP runtime
 export {
   type AcpClientOptions,
@@ -22,6 +24,10 @@ export type { ArchivedProviderIdentity } from './service/archive/closed-session-
 // Bridge interfaces for orchestration layer wiring
 export type { SessionInitPolicyBridge, SessionWorkspaceBridge } from './service/bridges';
 
+export { submitHuman, projectQueue } from './service/store/human-submission.service';
+export { promptStatus, decidePrompt, cancelHuman } from './service/store/human-prompt-decisions';
+export { exportPrompts, restorePrompts } from './resources/human-prompt.accessor';
+export { startSubmissionReconciler } from './service/store/submission-reconciler';
 // Chat services
 export {
   chatEventForwarderService,
@@ -171,3 +177,5 @@ export type {
 } from './types';
 
 export { claudeAccountService } from './service/accounts/claude-account-composition';
+
+export { admitInitial } from './resources/human-prompt.accessor';

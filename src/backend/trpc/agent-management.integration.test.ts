@@ -1,12 +1,8 @@
 import { createExpressMiddleware } from '@trpc/server/adapters/express';
 import express from 'express';
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { sendTestRequest } from '@/backend/testing/http-test-utils';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 const gate = vi.hoisted(() => ({ proven: ['CLAUDE', 'CODEX'] }));
 vi.mock('@/backend/services/agent-definition/service/semantic-filter-gate', () => ({
   isClassifierProven: (provider: string) => gate.proven.includes(provider),
@@ -20,7 +16,7 @@ let createContext: typeof import('./trpc').createContext;
 let agentRouter: typeof import('./agent.trpc').agentRouter;
 let slackRouter: typeof import('./slack.trpc').slackRouter;
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let runtime: typeof import('@/backend/services/agent-definition');
 let workspace: typeof import('@/backend/services/workspace');
 let projectId: string;
@@ -71,7 +67,6 @@ function makeServices() {
   };
 }
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ agentRouter } = await vi.importActual<typeof import('./agent.trpc')>('./agent.trpc'));
   ({ slackRouter } = await vi.importActual<typeof import('./slack.trpc')>('./slack.trpc'));
   ({ createContext } = await vi.importActual<typeof import('./trpc')>('./trpc'));
@@ -88,9 +83,6 @@ beforeAll(async () => {
     '@/backend/services/workspace'
   );
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 beforeEach(async () => {
   await db.prisma.agentDefinition.deleteMany();
   await db.prisma.workspace.deleteMany();

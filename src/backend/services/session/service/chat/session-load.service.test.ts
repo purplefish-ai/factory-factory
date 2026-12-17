@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RetainedStoreClaim } from '@/backend/services/session/service/store/session-store-retention';
-import type { ChatMessage, QueuedMessage, SessionDeltaEvent } from '@/shared/acp-protocol';
+import type { ChatMessage, SessionDeltaEvent } from '@/shared/acp-protocol';
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { SessionLoadService, type SessionLoadDependencies } from './session-load.service';
@@ -18,12 +18,9 @@ const stopped: SessionRuntimeState = {
 function setup() {
   const calls: string[] = [];
   const deltas: SessionDeltaEvent[] = [];
-  const queue: QueuedMessage[] = [];
-  let initial: string | null = null;
   let transcript: ChatMessage[] = [];
   let runtime = stopped;
   let exists = true;
-  let rejectEnqueue = false;
   let claim: RetainedStoreClaim | undefined;
   const deps: SessionLoadDependencies = {
     findSession: async () =>
@@ -63,20 +60,6 @@ function setup() {
         calls.push('prepare');
         return { replayEvents: [], sessionRuntime: runtime };
       },
-      consumeInitialMessage: () => {
-        calls.push('consume');
-        const text = initial;
-        initial = null;
-        return text;
-      },
-      enqueue: (_id, message) => {
-        calls.push('enqueue');
-        if (rejectEnqueue) {
-          return { error: 'full' };
-        }
-        queue.push(message);
-        return { position: queue.length - 1 };
-      },
       emitDelta: (_id, event) => {
         calls.push(event.type);
         deltas.push(event);
@@ -97,20 +80,13 @@ function setup() {
       calls.push('commands');
       return Promise.resolve([]);
     },
-    tryDispatchNextMessage: () => {
-      calls.push('dispatch');
-      return Promise.resolve();
-    },
+    projectQueue: vi.fn(async () => undefined),
   };
   return {
     service: new SessionLoadService(deps),
     deps,
     calls,
-    queue,
     deltas,
-    setInitial: (text: string) => {
-      initial = text;
-    },
     setTranscript: (next: ChatMessage[]) => {
       transcript = next;
     },
@@ -120,9 +96,6 @@ function setup() {
     },
     removeSession: () => {
       exists = false;
-    },
-    rejectEnqueue: () => {
-      rejectEnqueue = true;
     },
     retain: (historyFile: RetainedStoreClaim['historyFile']) => {
       claim = {
@@ -209,7 +182,6 @@ describe('loading a store retained after its last viewer left', () => {
 describe('SessionLoadService', () => {
   it('browses older history without configuration, runtime publication, or initial dispatch', async () => {
     const test = setup();
-    test.setInitial('Must stay unsent');
     test.setTranscript([
       { id: 'first', source: 'user', text: 'Hello', order: 0, timestamp: stopped.updatedAt },
       { id: 'next', source: 'user', text: 'Next', order: 1, timestamp: stopped.updatedAt },
@@ -218,7 +190,6 @@ describe('SessionLoadService', () => {
       await test.service.readTranscriptPage({ sessionId: 's', beforeMessageId: 'next' })
     ).toEqual({ messages: [test.getTranscript()[0]], hasMore: false });
     expect(test.calls).toEqual([]);
-    expect(test.queue).toEqual([]);
     expect(test.deltas).toEqual([]);
   });
 
@@ -246,7 +217,6 @@ describe('SessionLoadService', () => {
 
   it('hydrates history then lifecycle and returns replay data before configuration or activation', async () => {
     const test = setup();
-    test.setInitial('Start work');
     const prepared = await test.service.prepareLoad({ sessionId: 's1', loadRequestId: 'load-1' });
     expect(prepared).toMatchObject({
       status: 'ready',
@@ -254,7 +224,6 @@ describe('SessionLoadService', () => {
       loadRequestId: 'load-1',
     });
     expect(test.calls).toEqual(['history', 'lifecycle']);
-    expect(test.queue).toEqual([]);
     if (prepared.status !== 'ready') {
       throw new Error('Expected a ready session');
     }
@@ -268,19 +237,8 @@ describe('SessionLoadService', () => {
       'projection',
       'chat_capabilities',
       'slash_commands',
-      'consume',
-      'enqueue',
-      'message_state_changed',
-      'dispatch',
     ]);
-    expect(test.queue).toEqual([
-      expect.objectContaining({ id: expect.stringMatching(/^msg-/), text: 'Start work' }),
-    ]);
-    expect(test.deltas.at(-1)).toMatchObject({
-      type: 'message_state_changed',
-      id: test.queue[0]?.id,
-      queuePosition: 0,
-    });
+    expect(test.deps.projectQueue).toHaveBeenCalledExactlyOnceWith('s1');
   });
 
   it('recovers interrupted tools before replay preparation only when stopped', async () => {
@@ -341,47 +299,31 @@ describe('SessionLoadService', () => {
     expect(test.getTranscript()).toEqual([interrupted]);
   });
 
-  it('consumes an initial message once across concurrent completions', async () => {
+  it('projects the durable queue on each load without authorizing delivery', async () => {
     const test = setup();
-    test.setInitial('Start once');
-    const prepared = await test.service.prepareLoad({ sessionId: 's1' });
-    if (prepared.status !== 'ready') {
-      throw new Error('Expected ready session');
+    for (let i = 0; i < 2; i++) {
+      const prepared = await test.service.prepareLoad({ sessionId: 's1' });
+      if (prepared.status !== 'ready') {
+        throw new Error('Expected ready session');
+      }
+      test.service.captureReplay(prepared);
+      await test.service.completeLoad(prepared);
     }
-    await Promise.all([test.service.completeLoad(prepared), test.service.completeLoad(prepared)]);
-    expect(test.queue.map((message) => message.text)).toEqual(['Start once']);
-    expect(test.calls.filter((call) => call === 'dispatch')).toHaveLength(1);
-    expect(test.calls.filter((call) => call === 'projection')).toHaveLength(2);
-  });
-
-  it('does not dispatch or report accepted state when initial enqueue rejects', async () => {
-    const test = setup();
-    test.setInitial('Start');
-    test.rejectEnqueue();
-    const prepared = await test.service.prepareLoad({ sessionId: 's1' });
-    if (prepared.status !== 'ready') {
-      throw new Error('Expected ready session');
-    }
-    await test.service.completeLoad(prepared);
-    expect(test.calls).not.toContain('dispatch');
+    expect(test.deps.projectQueue).toHaveBeenCalledTimes(2);
     expect(test.deltas.map((event) => event.type)).not.toContain('message_state_changed');
   });
 
   it('leaves activation untouched when projection lookup fails', async () => {
     const test = setup();
-    test.setInitial('Start');
     test.deps.config.getSessionConfigProjection = () => Promise.reject(new Error('catalog failed'));
     const prepared = await test.service.prepareLoad({ sessionId: 's1' });
     if (prepared.status !== 'ready') {
       throw new Error('Expected ready session');
     }
     await expect(test.service.completeLoad(prepared)).rejects.toThrow('catalog failed');
-    expect(test.calls).not.toContain('consume');
-    expect(test.queue).toEqual([]);
   });
-  it('publishes confirmed options between capabilities and commands before activating initial text', async () => {
+  it('publishes confirmed options between capabilities and commands', async () => {
     const test = setup();
-    test.setInitial('Start');
     const emit = test.deps.domain.emitDelta;
     test.deps.domain.emitDelta = (id, event) => {
       emit(id, event);
@@ -412,7 +354,6 @@ describe('SessionLoadService', () => {
       'chat_capabilities',
       'config_options_update',
       'slash_commands',
-      'message_state_changed',
     ]);
     expect(test.calls.indexOf('config_options_update')).toBeLessThan(
       test.calls.indexOf('interleaved')
@@ -431,15 +372,24 @@ describe('SessionLoadService', () => {
     });
   });
 
-  it('does not prepare replay or consume initial text when hydration fails', async () => {
+  it('does not prepare replay or project the queue when hydration fails', async () => {
     const test = setup();
-    test.setInitial('Start');
     test.deps.hydrateLifecycleEvents = () => Promise.reject(new Error('lifecycle unavailable'));
     await expect(test.service.prepareLoad({ sessionId: 's1' })).rejects.toThrow(
       'lifecycle unavailable'
     );
     expect(test.calls).toEqual(['history']);
-    expect(test.queue).toEqual([]);
+    expect(test.deps.projectQueue).not.toHaveBeenCalled();
+  });
+  it('keeps hydrated history available and retries a failed projection on the next load', async () => {
+    const test = setup();
+    vi.mocked(test.deps.projectQueue).mockRejectedValueOnce(new Error('read failed'));
+    for (let i = 0; i < 2; i++) {
+      await expect(test.service.prepareLoad({ sessionId: 's1' })).resolves.toMatchObject({
+        status: 'ready',
+      });
+    }
+    expect(test.deps.projectQueue).toHaveBeenCalledTimes(2);
   });
   it('captures current runtime after microtask updates during async preparation', async () => {
     const test = setup();

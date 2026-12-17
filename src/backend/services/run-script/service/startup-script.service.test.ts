@@ -25,14 +25,7 @@ vi.mock('@/backend/services/workspace', () => ({
   },
 }));
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import { startupScriptService } from './startup-script.service';
 

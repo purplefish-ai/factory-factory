@@ -17,14 +17,6 @@ interface Deferred {
   resolve: () => void;
 }
 
-function deferred(): Deferred {
-  let resolve: () => void = () => undefined;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 /** About 20 KB of repetitive JSON, like a workspace list. */
 const largeList = Array.from({ length: 200 }, (_, index) => ({
   id: `workspace-${index}`,
@@ -34,7 +26,7 @@ const largeList = Array.from({ length: 200 }, (_, index) => ({
 
 function createHarness() {
   const t = initTRPC.create();
-  const slowGate = { current: deferred() };
+  const slowGate = { current: Promise.withResolvers<void>() };
   const slowSignals: AbortSignal[] = [];
   const router = t.router({
     large: t.procedure.query(() => largeList),
@@ -70,7 +62,7 @@ function createHarness() {
     // Not `send`, which strips a 205 body itself.
     res.status(205).type('json').end(JSON.stringify(largeList));
   });
-  const writeCallback = { headersSent: deferred(), sentWhenCalled: false };
+  const writeCallback = { headersSent: Promise.withResolvers<void>(), sentWhenCalled: false };
   app.get('/write-callback', createResponseCompression(), (_req, res) => {
     res.type('json');
     res.write('{"value":', () => {
@@ -83,7 +75,7 @@ function createHarness() {
     started: Deferred;
     done: Deferred;
     encoding?: ReturnType<express.Response['getHeader']>;
-  } = { started: deferred(), done: deferred() };
+  } = { started: Promise.withResolvers<void>(), done: Promise.withResolvers<void>() };
   app.get('/late-write', createResponseCompression(), (_req, res) => {
     res.type('json');
     res.write('[');

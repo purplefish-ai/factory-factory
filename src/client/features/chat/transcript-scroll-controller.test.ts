@@ -98,6 +98,20 @@ describe('transcript scroll intent', () => {
     h.frame();
     expect(h.onChange).toHaveBeenLastCalledWith({ intent: 'following', phase: 'ready' });
   });
+  it('keeps an explicit jump to latest when switching away before the next frame', () => {
+    const h = harness('reading');
+    h.ready();
+    h.controller.jumpToLatest();
+    h.controller.suspend();
+    expect(h.onPositionChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ intent: 'following' })
+    );
+    h.controller.activate(h.position);
+    h.frame();
+    expect(h.port.restorePosition).toHaveBeenLastCalledWith(
+      expect.objectContaining({ intent: 'following' })
+    );
+  });
   it('a stationary interaction cancels commands and blocks requeue without detaching', () => {
     const h = harness();
     h.ready();

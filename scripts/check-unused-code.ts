@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { z } from 'zod';
+import { collectUsage } from './unused-code-usage';
 
 type Mode = 'production' | 'exports';
 const inventoryModeSchema = z.enum(['--report', '--update']).optional();
@@ -355,8 +356,13 @@ function analyze(mode: Mode) {
 
 function run() {
   const args = process.argv.slice(2);
+  if (args.length === 1 && args[0] === '--usage') {
+    const findings = collectUsage(resolve('.'));
+    process.stdout.write(`${JSON.stringify({ version: 1, findings }, null, 2)}\n`);
+    return;
+  }
   if (args.length > 1 || (args.length === 1 && !['--report', '--update'].includes(args[0] ?? ''))) {
-    throw new Error('Usage: check-unused-code.ts [--report|--update]');
+    throw new Error('Usage: check-unused-code.ts [--report|--update|--usage]');
   }
   const path = resolve('scripts/unused-code-baseline.json');
   const baseline = parseUnusedCodeBaseline(JSON.parse(readFileSync(path, 'utf8')));

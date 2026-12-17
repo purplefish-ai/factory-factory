@@ -352,7 +352,7 @@ describe('agentSessionAccessor', () => {
     });
   });
 
-  it('recoverStaleRunning marks persisted running sessions idle and clears pids', async () => {
+  it('recoverStaleRunning repairs status without dropping legacy PID evidence', async () => {
     mockUpdateMany.mockResolvedValue({ count: 2 });
 
     await expect(agentSessionAccessor.recoverStaleRunning()).resolves.toBe(2);
@@ -360,11 +360,10 @@ describe('agentSessionAccessor', () => {
     expect(mockUpdateMany).toHaveBeenCalledWith({
       where: {
         status: SessionStatus.RUNNING,
+        runtimeOwnerId: null,
+        runtimeBlockReason: null,
       },
-      data: {
-        status: SessionStatus.IDLE,
-        providerProcessPid: null,
-      },
+      data: { status: SessionStatus.IDLE },
     });
   });
 });

@@ -1,19 +1,7 @@
 import { type RefObject, useMemo } from 'react';
-import {
-  type TranscriptPosition,
-  type TranscriptScrollOptions,
-  type UseChatWebSocketReturn,
-  useChatSessionState,
-} from '@/client/features/chat';
+import { type TranscriptPosition, useChatSessionState } from '@/client/features/chat';
 import { WorkspaceChatImageDropZone } from './workspace-chat-image-drop-zone';
-import type {
-  ChatComposerView,
-  ChatPendingRequestView,
-  ChatQueueView,
-  ChatSessionView,
-  ChatTranscriptView,
-  ChatWorkspaceView,
-} from './workspace-chat-view-model';
+import type { ChatWorkspaceView } from './workspace-chat-view-model';
 import { ChatContent } from './workspace-detail-chat-content';
 import { hasUserMessageWithoutAgentMessage } from './workspace-detail-container.utils';
 
@@ -40,208 +28,17 @@ export interface WorkspaceChatProps {
   };
 }
 
-function useSessionView(
-  session: UseChatWebSocketReturn,
-  { sessionId, sessionName, claudeAccountId, codexAccountId, issueAutoStart }: WorkspaceChatProps
-): ChatSessionView {
-  const phase = session.sessionStatus.phase;
-  const autoStartPending =
-    issueAutoStart &&
-    sessionId !== null &&
-    (phase === 'loading' || phase === 'ready') &&
-    session.processStatus.state === 'unknown' &&
-    hasUserMessageWithoutAgentMessage(session.messages);
-  const {
-    sessionStatus,
-    sessionRuntime,
-    connected,
-    controlsHydrated,
-    isCompacting,
-    restartSession,
-    isRestartingSession,
-  } = session;
-  return useMemo(
-    () => ({
-      sessionId,
-      name: sessionName,
-      claudeAccountId,
-      codexAccountId,
-      status: sessionStatus,
-      runtime: sessionRuntime,
-      connected,
-      controlsHydrated,
-      autoStartPending,
-      isCompacting,
-      restart: restartSession,
-      isRestarting: isRestartingSession,
-    }),
-    [
-      sessionId,
-      sessionName,
-      claudeAccountId,
-      codexAccountId,
-      sessionStatus,
-      sessionRuntime,
-      connected,
-      controlsHydrated,
-      autoStartPending,
-      isCompacting,
-      restartSession,
-      isRestartingSession,
-    ]
-  );
-}
-
-function useTranscriptView(
-  session: UseChatWebSocketReturn,
-  scroll: TranscriptScrollOptions
-): ChatTranscriptView {
-  const {
-    messages,
-    transcriptHistory,
-    transcriptPageBoundaries,
-    acpPlan,
-    acpPlans,
-    latestThinking,
-    pendingMessages,
-  } = session;
-  return useMemo(
-    () => ({
-      messages,
-      history: transcriptHistory,
-      pageBoundaries: transcriptPageBoundaries,
-      acpPlan,
-      acpPlans,
-      latestThinking,
-      pendingMessages,
-      scroll,
-    }),
-    [
-      messages,
-      transcriptHistory,
-      transcriptPageBoundaries,
-      acpPlan,
-      acpPlans,
-      latestThinking,
-      pendingMessages,
-      scroll,
-    ]
-  );
-}
-
-function useQueueView(session: UseChatWebSocketReturn): ChatQueueView {
-  const {
-    queuedMessages,
-    removeQueuedMessage,
-    steerQueuedMessage,
-    resumeQueuedMessages,
-    pendingSteer,
-  } = session;
-  const pendingSteerMessageId = pendingSteer?.messageId;
-  return useMemo(
-    () => ({
-      messages: queuedMessages,
-      pendingSteerMessageId,
-      remove: removeQueuedMessage,
-      steer: steerQueuedMessage,
-      resume: resumeQueuedMessages,
-    }),
-    [
-      queuedMessages,
-      pendingSteerMessageId,
-      removeQueuedMessage,
-      steerQueuedMessage,
-      resumeQueuedMessages,
-    ]
-  );
-}
-
-function useComposerView(
-  session: UseChatWebSocketReturn,
-  inputRef: RefObject<HTMLTextAreaElement | null>
-): ChatComposerView {
-  const {
-    inputDraft,
-    setInputDraft,
-    inputAttachments,
-    setInputAttachments,
-    inputDraftGeneration,
-    chatSettings,
-    updateSettings,
-    chatCapabilities,
-    chatCapabilitiesLoaded,
-    slashCommands,
-    slashCommandsLoaded,
-    tokenStats,
-    acpConfigOptions,
-    setConfigOption,
-    sendMessage,
-    stopChat,
-  } = session;
-  return useMemo(
-    () => ({
-      inputRef,
-      draft: inputDraft,
-      setDraft: setInputDraft,
-      attachments: inputAttachments,
-      setAttachments: setInputAttachments,
-      draftGeneration: inputDraftGeneration,
-      settings: chatSettings,
-      updateSettings,
-      capabilities: chatCapabilities,
-      capabilitiesLoaded: chatCapabilitiesLoaded,
-      slashCommands,
-      slashCommandsLoaded,
-      tokenStats,
-      acpConfigOptions,
-      setConfigOption,
-      send: sendMessage,
-      stop: stopChat,
-    }),
-    [
-      inputRef,
-      inputDraft,
-      setInputDraft,
-      inputAttachments,
-      setInputAttachments,
-      inputDraftGeneration,
-      chatSettings,
-      updateSettings,
-      chatCapabilities,
-      chatCapabilitiesLoaded,
-      slashCommands,
-      slashCommandsLoaded,
-      tokenStats,
-      acpConfigOptions,
-      setConfigOption,
-      sendMessage,
-      stopChat,
-    ]
-  );
-}
-
-function usePendingRequestView(session: UseChatWebSocketReturn): ChatPendingRequestView {
-  const { pendingRequest, approvePermission, answerQuestion } = session;
-  return useMemo(
-    () => ({ request: pendingRequest, approvePermission, answerQuestion }),
-    [pendingRequest, approvePermission, answerQuestion]
-  );
-}
-
-/**
- * The selected session's chat. It reads the session from `ChatSessionProvider`,
- * so a streamed event re-renders this component and not the workspace layout
- * around it. Each view model keeps its identity until a field it carries
- * changes.
- */
+// Pass individual fields to memo(ChatContent) so a fresh context object
+// with the same visible values does not re-render the transcript or composer.
 export function WorkspaceChat(props: WorkspaceChatProps) {
   const { workspace, sessionId, inputRef, active, position } = props;
-  const session = useChatSessionState();
+  const { runtimeSessionId, processStatus, pendingSteer, inputDraftGeneration, ...session } =
+    useChatSessionState();
   const { workspaceId } = workspace;
 
   // The chat state can still describe the previous session for a render after a
   // switch, so the transcript waits for the selected session's hydration.
-  const ready = position.ready && sessionId !== null && session.runtimeSessionId === sessionId;
+  const ready = position.ready && sessionId !== null && runtimeSessionId === sessionId;
   const { initialPosition, onPositionChange } = position;
   const { requestId, messageId, navigationKey } = props;
   const pending = session.pendingRequest;
@@ -278,11 +75,13 @@ export function WorkspaceChat(props: WorkspaceChatProps) {
     ]
   );
 
-  const sessionView = useSessionView(session, props);
-  const transcript = useTranscriptView(session, scroll);
-  const queue = useQueueView(session);
-  const composer = useComposerView(session, inputRef);
-  const pendingRequest = usePendingRequestView(session);
+  const phase = session.sessionStatus.phase;
+  const autoStartPending =
+    props.issueAutoStart &&
+    sessionId !== null &&
+    (phase === 'loading' || phase === 'ready') &&
+    processStatus.state === 'unknown' &&
+    hasUserMessageWithoutAgentMessage(session.messages);
 
   return (
     <WorkspaceChatImageDropZone
@@ -291,17 +90,21 @@ export function WorkspaceChat(props: WorkspaceChatProps) {
       connected={session.connected}
       sessionStatus={session.sessionStatus}
       chatCapabilities={session.chatCapabilities}
-      inputDraftGeneration={session.inputDraftGeneration}
+      inputDraftGeneration={inputDraftGeneration}
       setInputAttachments={session.setInputAttachments}
       inputRef={inputRef}
     >
       <ChatContent
+        {...session}
         workspace={workspace}
-        session={sessionView}
-        transcript={transcript}
-        queue={queue}
-        composer={composer}
-        pendingRequest={pendingRequest}
+        inputRef={inputRef}
+        sessionId={sessionId}
+        sessionName={props.sessionName}
+        claudeAccountId={props.claudeAccountId}
+        codexAccountId={props.codexAccountId}
+        autoStartPending={autoStartPending}
+        pendingSteerMessageId={pendingSteer?.messageId}
+        scroll={scroll}
       />
     </WorkspaceChatImageDropZone>
   );

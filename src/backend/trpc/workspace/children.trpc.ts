@@ -8,7 +8,6 @@ import {
 import { assembleWorkspaceDerivedState } from '@/backend/lib/workspace-derived-state';
 import {
   computePendingRequestType,
-  deriveWorkspaceFlowStateFromWorkspace,
   toWorkspaceDerivedStateInput,
 } from '@/backend/services/workspace';
 import { publicProcedure, router, trustedLocalProcedure } from '@/backend/trpc/trpc';
@@ -81,7 +80,6 @@ export const workspaceChildrenRouter = router({
               sessionSummaries,
               sessionIsWorking: hasWorkingSessionSummary(sessionSummaries),
               pendingRequestType: computePendingRequestType(sessionSummaries),
-              flowState: deriveWorkspaceFlowStateFromWorkspace(child),
             }
           ),
           { deriveSidebarStatus: deriveWorkspaceSidebarStatus }

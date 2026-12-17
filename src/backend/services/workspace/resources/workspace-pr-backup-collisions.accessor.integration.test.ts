@@ -1,24 +1,15 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { prEventBackupSchema } from '@/shared/schemas/pr-monitoring-backup.schema';
-import type { PrismaClient } from '@prisma-gen/client';
 import { workspacePrDeliveryAccessor } from './workspace-pr-delivery.accessor';
 
-const state = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return state.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  state.prisma = db.prisma;
-}, 30_000);
+
 beforeEach(async () => {
   await db.prisma.workspace.deleteMany();
   await db.prisma.project.deleteMany();
@@ -27,7 +18,6 @@ beforeEach(async () => {
   });
   await db.prisma.workspace.create({ data: { id: 'w', projectId: 'p', name: 'W' } });
 });
-afterAll(async () => destroyIntegrationDatabase(db));
 function event(id: string, deliveryId: string | null) {
   return prEventBackupSchema.parse({
     id,

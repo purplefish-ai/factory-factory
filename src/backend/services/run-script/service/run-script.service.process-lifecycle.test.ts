@@ -76,9 +76,7 @@ vi.mock('./run-script-proxy.service', () => ({
   },
 }));
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 vi.mock('./run-script-config-persistence.service', () => ({
   runScriptConfigPersistenceService: {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { MarkAttentionDone } from '@/client/components/mark-attention-done';
+import { isTurnHandoff } from '@/client/lib/workspace-attention';
 import { getWorkspacePrLink } from '@/client/lib/workspace-links';
 import { getWorkspacePath } from '@/client/lib/workspace-navigation';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,6 @@ const ACTIONS: Partial<Record<WorkspaceStatusReasonCode, string>> = {
   NEEDS_ANSWER: 'Answer',
   NEEDS_PERMISSION: 'Review request',
   NEEDS_PLAN_APPROVAL: 'Review plan',
-  TURN_ACTION: 'Open chat',
   UNMERGED_CHANGES: 'Review changes',
   SESSION_ERROR: 'Open chat',
   SETUP_FAILED: 'View setup',
@@ -56,6 +55,10 @@ export function CardActions({
   projectSlug: string;
 }) {
   const { code, needsUser } = workspace.statusReason;
+  // The whole card already links to the message shown in the handoff.
+  if (isTurnHandoff(code)) {
+    return null;
+  }
   const external = prAction(workspace);
   if (!(needsUser || external)) {
     return null;
@@ -79,7 +82,6 @@ export function CardActions({
           </Link>
         )}
       </Button>
-      {needsUser && <MarkAttentionDone workspace={workspace} variant="label" />}
     </div>
   );
 }

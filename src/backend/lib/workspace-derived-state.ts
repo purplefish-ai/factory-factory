@@ -1,17 +1,19 @@
 import { createHash } from 'node:crypto';
 import type {
-  CIStatus,
+  deriveWorkspaceSidebarStatus,
   KanbanColumn,
-  PRState,
-  RatchetState,
   WorkspaceStatus,
   WorkspaceSidebarStatus,
 } from '@/shared/core';
 import { kanbanColumnForStatusReason } from '@/shared/kanban-column-projection';
 import type { PRMonitoringProjection } from '@/shared/pr-monitoring';
-import type { WorkspaceCiObservation, WorkspaceFlowPhase } from '@/shared/workspace-flow-state';
+import {
+  deriveWorkspaceFlowState,
+  type WorkspaceCiObservation,
+  type WorkspaceFlowPhase,
+  type WorkspaceFlowStateInput,
+} from '@/shared/workspace-flow-state';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
-import type { WorkspacePRSummary } from '@/shared/workspace-pr-summary';
 import {
   deriveWorkspaceStatusReason,
   type WorkspacePendingRequestType,
@@ -20,23 +22,12 @@ import {
   type WorkspaceStatusReasonInput,
 } from '@/shared/workspace-status-reason';
 
-export interface WorkspaceDerivedFlowState {
-  phase: WorkspaceFlowPhase;
-  ciObservation: WorkspaceCiObservation;
-  shouldAnimateRatchetButton: boolean;
-}
-
-export interface WorkspaceDerivedStateInput {
+export interface WorkspaceDerivedStateInput extends WorkspaceFlowStateInput {
   lifecycle: WorkspaceStatus;
   /** The persisted pre-removal checkpoint. */
   archiveIncomplete: boolean;
   /** Snapshot-only provisioning queue position; HTTP reads leave it absent. */
   initQueuePosition?: number | null;
-  prSummary?: WorkspacePRSummary;
-  prUrl: string | null;
-  prState: PRState;
-  prCiStatus: CIStatus;
-  ratchetState: RatchetState;
   hasHadSessions: boolean;
   sessionIsWorking: boolean;
   /** Every active chat has finished its prompt and is running only background jobs. */
@@ -51,7 +42,6 @@ export interface WorkspaceDerivedStateInput {
   pendingRequestType: WorkspacePendingRequestType | null;
   hasSessionRuntimeError?: boolean;
   isSessionStarting: boolean;
-  ratchetEnabled: boolean;
   hasMergeConflict: boolean;
   dispatchStalled: boolean;
   prMonitoring?: PRMonitoringProjection;
@@ -59,18 +49,10 @@ export interface WorkspaceDerivedStateInput {
   hasBackgroundProcesses: boolean;
   /** Cached Git stats only; a read path must never spawn `git` to fill this. */
   gitStats?: (WorkspaceStatusGitStats & { additions?: number; deletions?: number }) | null;
-  flowState: WorkspaceDerivedFlowState;
 }
 
 export interface WorkspaceDerivedStateFns {
-  deriveSidebarStatus: (input: {
-    isWorking: boolean;
-    prSummary?: WorkspacePRSummary;
-    prUrl: string | null;
-    prState: PRState | null;
-    prCiStatus: CIStatus | null;
-    ratchetState: RatchetState | null;
-  }) => WorkspaceSidebarStatus;
+  deriveSidebarStatus: typeof deriveWorkspaceSidebarStatus;
 }
 
 export interface WorkspaceDerivedState {
@@ -149,6 +131,7 @@ export function assembleWorkspaceDerivedState(
 ): WorkspaceDerivedState {
   // Preserve the provider signal even while a prompt waits for input.
   const isWorking = input.sessionIsWorking;
+  const flowState = deriveWorkspaceFlowState(input);
 
   // The reason is computed first and the column read off it, so there is no
   // path that reaches a column without going through a reason.
@@ -167,8 +150,8 @@ export function assembleWorkspaceDerivedState(
     answersAwaitBackgroundWork: input.answersAwaitBackgroundWork,
     delegatedMerge: input.delegatedMerge,
     hasSessionRuntimeError: input.hasSessionRuntimeError,
-    flowPhase: input.flowState.phase,
-    ciObservation: input.flowState.ciObservation,
+    flowPhase: flowState.phase,
+    ciObservation: flowState.ciObservation,
     prState: input.prState,
     prCiStatus: input.prCiStatus,
     ratchetState: input.ratchetState,
@@ -192,9 +175,9 @@ export function assembleWorkspaceDerivedState(
       ratchetState: input.ratchetState,
     }),
     kanbanColumn: kanbanColumnForStatusReason(statusReason.code),
-    flowPhase: input.flowState.phase,
-    ciObservation: input.flowState.ciObservation,
-    ratchetButtonAnimated: input.flowState.shouldAnimateRatchetButton,
+    flowPhase: flowState.phase,
+    ciObservation: flowState.ciObservation,
+    ratchetButtonAnimated: flowState.shouldAnimateRatchetButton,
     statusReason,
   };
 }

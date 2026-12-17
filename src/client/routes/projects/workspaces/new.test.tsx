@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, useEffect } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import WorkspacesListPage from './list';
 import NewWorkspaceRedirectPage from './new';
 
@@ -64,21 +64,15 @@ function BackButton() {
 }
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   mocks.boardProps.length = 0;
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 
-afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanup());
 
 // The retired URL is opened from another page so Back shows whether the
 // redirect and the request cleanup replaced history entries or pushed them.

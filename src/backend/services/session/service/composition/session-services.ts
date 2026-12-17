@@ -1,4 +1,5 @@
 import { agentSessionAccessor } from '@/backend/services/session/resources/agent-session.accessor';
+import { promptTransaction } from '@/backend/services/session/resources/human-prompt.accessor';
 import { acpRuntimeManager } from '@/backend/services/session/service/acp';
 import {
   SessionLoadService,
@@ -7,6 +8,7 @@ import {
 import type { ProviderHistoryHydrationDomain } from '@/backend/services/session/service/data/session-provider-history-hydrator';
 import { createSessionTranscriptHydrator } from '@/backend/services/session/service/data/session-question-response-history';
 import { sessionBackgroundDeliveryService } from '@/backend/services/session/service/delivery/session-background-delivery.service';
+import { hasHumanHold } from '@/backend/services/session/service/dispatch/human-attempt';
 import { SessionDispatchService } from '@/backend/services/session/service/dispatch/session-dispatch.service';
 import type { SessionDispatchStartOptions } from '@/backend/services/session/service/dispatch/session-dispatch.types';
 import { projectSessionStartupOptions } from '@/backend/services/session/service/dispatch/session-startup-options';
@@ -48,9 +50,10 @@ export {
 };
 
 export const sessionDispatchService = new SessionDispatchService({
+  hasHumanHold: (sessionId) => promptTransaction((tx) => hasHumanHold(tx, sessionId)),
   eventAuthority: eventSessionAuthority,
   runtimeManager: acpRuntimeManager,
-  configService: sessionConfigService,
+  configService: sessionConfigService.mutations,
   promptService: sessionService,
   backgroundDelivery: sessionBackgroundDeliveryService,
 });

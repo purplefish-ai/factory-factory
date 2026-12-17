@@ -39,9 +39,9 @@ import type { InitializationPriority, InitializationSlot } from './init-queue/wo
 import { handleWorkspaceInitFailure, type CapturedDefaultTerminal } from './workspace-init-cleanup';
 import { GitHubUsernameCache } from './workspace-init-github-username-cache';
 import {
-  enqueueAutoMessage,
+  admitWorkspaceInstruction,
   readStartupModePresetFromMetadata,
-  resolveInitialAutoMessageContent,
+  readPendingInstruction,
 } from './workspace-init-initial-message';
 import { executeStartupScriptPipeline } from './workspace-init-script-pipeline';
 
@@ -186,26 +186,35 @@ async function prepareDefaultAgentSession(
   signal: AbortSignal,
   guard?: WorkspaceInitGuard
 ) {
-  try {
-    const sessions = await sessionDataService.findAgentSessionsByWorkspaceId(workspaceId, {
+  const workspace = await workspaceDataService.findInitialMessageContext(workspaceId);
+  const metadata = workspace?.creationMetadata ?? null;
+  const startupModePreset = readStartupModePresetFromMetadata(metadata, workspaceId);
+  const initialMessage = readPendingInstruction(metadata);
+  const sessions = await sessionDataService
+    .findAgentSessionsByWorkspaceId(workspaceId, {
       status: SessionStatus.IDLE,
       limit: 1,
+    })
+    .catch((error: unknown) => {
+      if (initialMessage) {
+        throw error;
+      }
+      logger.warn('Could not find default session for workspace startup', { workspaceId });
+      return [];
     });
-    const session = sessions[0];
-    if (!session) {
-      return null;
+  const session = sessions[0];
+  if (!session) {
+    if (initialMessage) {
+      throw new Error('Missing session for initial instruction');
     }
-
-    const workspace = await workspaceDataService.findInitialMessageContext(workspaceId);
-    const metadata = workspace?.creationMetadata ?? null;
-    const startupModePreset = readStartupModePresetFromMetadata(metadata, workspaceId);
-
-    // Build the initial prompt from linked issue data, or fallback to creation metadata.
-    const initialMessage = await resolveInitialAutoMessageContent(workspaceId, metadata);
-    const parent = workspace?.parentWorkspaceId
+    return null;
+  }
+  const parent =
+    initialMessage && workspace?.parentWorkspaceId
       ? await workspaceRelationshipsService.findParent(workspaceId)
       : null;
-    const childContext = workspace?.parentWorkspaceId
+  const childContext =
+    initialMessage && workspace?.parentWorkspaceId
       ? buildChildWorkspaceContext({
           parentWorkspaceName: parent?.name,
           parentProjectName: parent?.project.name,
@@ -213,43 +222,37 @@ async function prepareDefaultAgentSession(
             typeof metadata?.reportBackOn === 'string' ? metadata.reportBackOn : undefined,
         })
       : undefined;
-    const messageToEnqueue = childContext
-      ? {
-          text: `${childContext}\n${initialMessage?.text ?? ''}`.trimEnd(),
-          attachments: initialMessage?.attachments,
-        }
-      : initialMessage;
+  const messageToEnqueue = childContext
+    ? {
+        text: `${childContext}\n${initialMessage?.text ?? ''}`.trimEnd(),
+        attachments: initialMessage?.attachments,
+      }
+    : initialMessage;
 
-    await guard?.check();
-    guard?.assertCurrent();
-    if (signal.aborted) {
-      return null;
-    }
-
-    // Route the initial prompt through the queue pipeline so runtime and replay remain consistent.
-    if (messageToEnqueue) {
-      enqueueAutoMessage(
-        session.id,
-        workspaceId,
-        messageToEnqueue.text,
-        session.model,
-        messageToEnqueue.attachments
-      );
-    }
-
-    return {
-      sessionId: session.id,
-      startupModePreset,
-      hasInitialPrompt: !!initialMessage?.text,
-      hasInitialAttachments: (initialMessage?.attachments?.length ?? 0) > 0,
-    };
-  } catch (error) {
-    logger.warn('Failed to prepare default agent session for workspace', {
-      workspaceId,
-      error: error instanceof Error ? error.message : String(error),
-    });
+  await guard?.check();
+  guard?.assertCurrent();
+  if (signal.aborted) {
     return null;
   }
+
+  // Route the initial prompt through the queue pipeline so runtime and replay remain consistent.
+  if (messageToEnqueue) {
+    await admitWorkspaceInstruction(
+      session.id,
+      workspaceId,
+      messageToEnqueue.text,
+      session.model,
+      startupModePreset === 'plan',
+      messageToEnqueue.attachments
+    );
+  }
+
+  return {
+    sessionId: session.id,
+    startupModePreset,
+    hasInitialPrompt: !!initialMessage?.text,
+    hasInitialAttachments: (initialMessage?.attachments?.length ?? 0) > 0,
+  };
 }
 
 async function startDefaultAgentSession(
@@ -668,12 +671,15 @@ async function runWorkspaceInitializationInSlot(
     const workspaceWithProject = await getWorkspaceWithProjectOrThrow(workspaceId);
     project = workspaceWithProject.project;
 
-    // Build issue prompts alongside setup, publishing the queue as soon as it is ready.
+    // Prepare the instruction alongside setup, publishing the queue before readiness.
     preparedSessionPromise = prepareDefaultAgentSession(
       workspaceId,
       preparationController.signal,
       guard
     );
+
+    // beforeReady awaits the result even if preparation rejects during provisioning.
+    void preparedSessionPromise.catch(() => undefined);
 
     const worktreeName = `workspace-${workspaceId}`;
     const baseBranch = options?.branchName ?? project.defaultBranch;

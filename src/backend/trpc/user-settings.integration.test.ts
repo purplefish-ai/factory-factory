@@ -1,19 +1,13 @@
 import type { inferRouterOutputs } from '@trpc/server';
-import { afterAll, beforeAll, beforeEach, expect, expectTypeOf, it, vi } from 'vitest';
+import { beforeEach, expect, expectTypeOf, it, vi } from 'vitest';
 import { userSettingsService } from '@/backend/services/settings';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
-import type { PrismaClient } from '@prisma-gen/client';
 import { userSettingsRouter } from './user-settings.trpc';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
@@ -32,22 +26,13 @@ const cachedSlashCommands = {
   },
 };
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 const caller = userSettingsRouter.createCaller(
   unsafeCoerce({ appContext: { services: { userSettingsQueryService: userSettingsService } } })
 );
 
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
 beforeEach(async () => {
   await db.prisma.userSettings.deleteMany();
-});
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
 });
 
 type SettingsOutputs = inferRouterOutputs<typeof userSettingsRouter>;

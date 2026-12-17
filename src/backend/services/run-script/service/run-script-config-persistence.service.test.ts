@@ -8,14 +8,7 @@ const mockFindWorkspacesByProjectId = vi.hoisted(() => vi.fn());
 const mockUpdateWorkspace = vi.hoisted(() => vi.fn());
 const mockFindProjectById = vi.hoisted(() => vi.fn());
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    info: vi.fn(),
-    debug: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 vi.mock('@/backend/services/workspace', () => ({
   projectManagementService: { findById: mockFindProjectById },

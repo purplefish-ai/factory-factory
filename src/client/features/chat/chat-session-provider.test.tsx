@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import { act, createElement, type ReactNode, useSyncExternalStore } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import {
   ChatSessionProvider,
   type ChatSessionSummary,
@@ -21,6 +21,7 @@ const stream = vi.hoisted(() => {
   const initial = {
     messages: [] as string[],
     connected: true,
+    deliveryReady: true,
     controlsHydrated: true,
     runtimeSessionId: 'session-a' as string | null,
     sessionRuntime: { phase: 'idle' },
@@ -82,24 +83,19 @@ function Owner() {
   );
 }
 
-let root: Root;
-let host: HTMLDivElement;
+let root: TestRoot;
 
 beforeEach(async () => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   stream.reset();
   renders.owner = 0;
   renders.layout = 0;
   renders.chat = 0;
-  host = document.createElement('div');
-  document.body.appendChild(host);
-  root = createRoot(host);
+  root = createTestRoot();
+
   await act(() => root.render(createElement(Owner)));
 });
 afterEach(async () => {
-  await act(() => root.unmount());
-  host.remove();
-  vi.unstubAllGlobals();
+  await root.cleanup();
 });
 
 it('re-renders only the session consumer for an update the summary does not include', async () => {
@@ -120,6 +116,13 @@ it('re-renders the summary subscriber when the summary changes', async () => {
   );
   expect(summary).toMatchObject({ queuedMessageCount: 1, pendingRequestType: 'user_question' });
   expect(renders.owner).toBe(before.owner + 1);
+});
+
+it('waits for delivery readiness before the layout focuses the composer', async () => {
+  await act(() => stream.update({ deliveryReady: false }));
+  expect(summary?.loadingSession).toBe(true);
+  await act(() => stream.update({ deliveryReady: true }));
+  expect(summary?.loadingSession).toBe(false);
 });
 
 it('acts on the session the provider currently owns', async () => {

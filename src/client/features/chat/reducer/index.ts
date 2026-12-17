@@ -10,12 +10,10 @@
  * The state is designed to be used with useReducer for predictable updates.
  */
 
-import type { ChatMessage, SessionDeltaEvent } from '@/lib/chat-protocol';
-import { generateMessageId } from './helpers';
+import type { SessionDeltaEvent } from '@/lib/chat-protocol';
 import { runRendererTranscriptBatch } from './renderer-indexes';
 import { reduceMessageCompactSlice } from './slices/messages/compact';
 import { reduceMessageQueueSlice } from './slices/messages/queue';
-import { reduceMessageResetSlice } from './slices/messages/reset';
 import { reduceSessionStateDeltaSlice } from './slices/messages/session-state-delta';
 import { reduceMessageSnapshotSlice } from './slices/messages/snapshot';
 import { reduceMessageStateMachineSlice } from './slices/messages/state-machine';
@@ -36,7 +34,6 @@ export type {
   AcpConfigOptionValue,
   AcpPlanEntry,
   AcpPlanState,
-  AcpToolLocation,
   ChatAction,
   ChatState,
   PendingMessageContent,
@@ -45,8 +42,6 @@ export type {
   RejectedMessageInfo,
   SessionStatus,
   StreamDeltaAction,
-  TaskNotification,
-  ToolProgressInfo,
 } from './types';
 export { createActionFromWebSocketMessage, createInitialChatState };
 
@@ -67,7 +62,6 @@ const chatReducerSlices: ReducerSlice[] = [
   reduceSettingsSlice,
   reduceMessageTransportSlice,
   reduceMessageQueueSlice,
-  reduceMessageResetSlice,
   reduceMessageSnapshotSlice,
   reduceSessionStateDeltaSlice,
   reduceMessageStateMachineSlice,
@@ -157,22 +151,4 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
   }
 
   return reduceSingleAction(state, action);
-}
-
-// =============================================================================
-// Action Creators (for type-safe dispatch)
-// =============================================================================
-
-/**
- * Creates a user message action.
- */
-export function createUserMessageAction(text: string, order: number): ChatAction {
-  const chatMessage: ChatMessage = {
-    id: generateMessageId(),
-    source: 'user',
-    text,
-    timestamp: new Date().toISOString(),
-    order,
-  };
-  return { type: 'USER_MESSAGE_SENT', payload: chatMessage };
 }

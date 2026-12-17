@@ -49,14 +49,7 @@ vi.mock('@/backend/lib/worktree-process-sweep', () => ({
   sweepWorktreeProcesses: vi.fn(),
 }));
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import { sweepWorktreeProcesses } from '@/backend/lib/worktree-process-sweep';
 import {

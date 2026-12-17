@@ -2,12 +2,9 @@ import {
   applyRendererMessages,
   convertPendingRequest,
 } from '@/client/features/chat/reducer/helpers';
-import type {
-  ChatAction,
-  ChatState,
-  PendingMessageContent,
-} from '@/client/features/chat/reducer/types';
+import type { ChatAction, ChatState } from '@/client/features/chat/reducer/types';
 import { compareTranscriptMessageOrder } from '@/lib/chat-protocol';
+import { withoutMessageIds } from './queue';
 
 type SnapshotPayload = Extract<ChatAction, { type: 'SESSION_SNAPSHOT' }>['payload'];
 type SnapshotHistory = Pick<
@@ -90,14 +87,6 @@ export function reduceMessageSnapshotSlice(state: ChatState, action: ChatAction)
     case 'SESSION_SNAPSHOT': {
       const history = selectSnapshotHistory(state, action.payload);
       const snapshotMessages = history.messages;
-      const snapshotIds = new Set(snapshotMessages.map((m) => m.id));
-      const newPendingMessages = new Map<string, PendingMessageContent>();
-      for (const [id, content] of state.pendingMessages) {
-        if (!snapshotIds.has(id)) {
-          newPendingMessages.set(id, content);
-        }
-      }
-
       const pendingRequest = convertPendingRequest(action.payload.pendingInteractiveRequest);
       const queuedMessages = new Map(
         action.payload.queuedMessages.map((queued) => [queued.id, queued] as const)
@@ -124,10 +113,11 @@ export function reduceMessageSnapshotSlice(state: ChatState, action: ChatAction)
           queuedMessages,
           pendingRequest,
           sessionRuntime: action.payload.sessionRuntime,
-          toolUseIdToIndex: new Map(),
           agentMessageOrderToIndex: new Map(),
-          pendingMessages: newPendingMessages,
-          lastRejectedMessage: state.lastRejectedMessage,
+          pendingMessages: withoutMessageIds(state.pendingMessages, [
+            ...snapshotMessages.map((message) => message.id),
+            ...queuedMessages.keys(),
+          ]),
         },
         snapshotMessages
       );

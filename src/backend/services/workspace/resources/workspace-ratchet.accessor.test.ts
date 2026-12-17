@@ -94,3 +94,20 @@ it('keeps mixed merged and closed associations closed in the snapshot projection
     ratchetState: 'IDLE',
   });
 });
+
+it('omits observation bodies while counting detached PRs toward collection freshness', async () => {
+  read.mockResolvedValue({
+    status: 'READY',
+    prs: [{ id: 'removed', revision: 2, detachedAt: new Date() }],
+    prMonitoring: null,
+    _count: { prEvents: 0, prDeliveries: 0 },
+  });
+  expect(await workspaceRatchetAccessor.findSnapshotProjection('w')).toMatchObject({
+    prs: [],
+    prCollectionRevision: 3,
+  });
+  expect(read.mock.lastCall?.[0].select.prs).toEqual({
+    orderBy: { id: 'asc' },
+    omit: { observation: true },
+  });
+});

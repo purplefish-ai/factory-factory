@@ -1,5 +1,3 @@
-// @vitest-environment jsdom
-
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { toast } from 'sonner';
@@ -10,6 +8,8 @@ import type { MessageAttachment } from '@/lib/chat-protocol';
 import { MessageState } from '@/lib/chat-protocol';
 import { type ChatBarCapabilities, EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { actFlushSync } from '@/test-utils/react-act';
+// @vitest-environment jsdom
+import { testHandoff } from './pending-submissions.test-helpers';
 
 vi.mock('sonner', () => ({
   toast: {
@@ -26,28 +26,25 @@ Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 interface ChatStateHarnessProps {
   dbSessionId: string | null;
   send: (message: unknown) => boolean;
-  connected?: boolean;
   chatRef: { current: UseChatStateReturn | null };
 }
 
-function ChatStateHarness({ dbSessionId, send, chatRef, connected = true }: ChatStateHarnessProps) {
-  chatRef.current = useChatState({ dbSessionId, send, connected });
+function ChatStateHarness({ dbSessionId, send, chatRef }: ChatStateHarnessProps) {
+  chatRef.current = useChatState({ handoffRef: testHandoff(dbSessionId), dbSessionId, send });
   return null;
 }
 
 function renderChatState(
   initialSessionId: string | null,
-  send = vi.fn((_message: unknown) => true),
-  initialConnected = true
+  send = vi.fn((_message: unknown) => true)
 ) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root: Root = createRoot(container);
   const chatRef = { current: null as UseChatStateReturn | null };
 
-  let connected = initialConnected;
   const render = (dbSessionId: string | null) => {
-    root.render(createElement(ChatStateHarness, { dbSessionId, send, chatRef, connected }));
+    root.render(createElement(ChatStateHarness, { dbSessionId, send, chatRef }));
   };
 
   actFlushSync(() => {
@@ -57,10 +54,6 @@ function renderChatState(
   return {
     chatRef,
     send,
-    setConnected: (value: boolean) => {
-      connected = value;
-      actFlushSync(() => render(initialSessionId));
-    },
     rerenderSession: (dbSessionId: string | null) => {
       render(dbSessionId);
     },
@@ -136,7 +129,8 @@ describe('useChatState rejected message recovery', () => {
           type: 'queue_message',
           text: '/compact',
           attachments: undefined,
-        })
+        }),
+        { queuePolicy: 'drop' }
       );
       expect(harness!.chatRef.current?.inputDraft).toBe('Keep this next message');
       expect(harness!.chatRef.current?.inputAttachments).toEqual([createAttachment()]);
@@ -160,7 +154,7 @@ describe('useChatState rejected message recovery', () => {
 
     await flushEffects();
 
-    actFlushSync(() => {
+    await act(() => {
       harness.chatRef.current?.sendMessage('sensitive data');
     });
 
@@ -193,7 +187,7 @@ describe('useChatState rejected message recovery', () => {
       const harness = renderChatState('session-A');
       await flushEffects();
       try {
-        actFlushSync(() => harness.chatRef.current?.sendMessage('earlier message'));
+        await act(() => harness.chatRef.current?.sendMessage('earlier message'));
         const messageId = getSentMessageId(harness.send);
         actFlushSync(() => harness.chatRef.current?.setInputDraft('new draft'));
         actFlushSync(() =>
@@ -218,7 +212,7 @@ describe('useChatState rejected message recovery', () => {
     const harness = renderChatState('session-A');
     await flushEffects();
     try {
-      actFlushSync(() => harness.chatRef.current?.sendMessage('earlier message'));
+      await act(() => harness.chatRef.current?.sendMessage('earlier message'));
       const messageId = getSentMessageId(harness.send);
       actFlushSync(() => harness.chatRef.current?.setInputAttachments([createAttachment()]));
       actFlushSync(() =>
@@ -282,7 +276,7 @@ describe('useChatState rejected message recovery', () => {
       return removeItem.call(this, key);
     });
 
-    actFlushSync(() => {
+    await act(() => {
       harness.chatRef.current?.sendMessage('send with attachment');
     });
 
@@ -310,7 +304,7 @@ describe('useChatState rejected message recovery', () => {
 
     await flushEffects();
 
-    actFlushSync(() => {
+    await act(() => {
       harness.chatRef.current?.sendMessage('sensitive data');
     });
 
@@ -338,7 +332,7 @@ describe('useChatState rejected message recovery', () => {
     harness.cleanup();
   });
 
-  it('does not recover rejected message content without a captured source session', async () => {
+  it('keeps the composer intact without a selected session', async () => {
     const harness = renderChatState(null);
     await flushEffects();
 
@@ -348,27 +342,12 @@ describe('useChatState rejected message recovery', () => {
 
     await flushEffects();
 
-    actFlushSync(() => {
+    await act(() => {
       harness.chatRef.current?.sendMessage('sensitive data');
     });
 
-    const messageId = getSentMessageId(harness.send);
-    actFlushSync(() => {
-      harness.chatRef.current?.dispatch({
-        type: 'MESSAGE_STATE_CHANGED',
-        payload: {
-          id: messageId,
-          newState: MessageState.REJECTED,
-          errorMessage: 'Rejected',
-        },
-      });
-    });
-
-    await flushEffects();
-    await flushDraftDebounce();
-
-    expect(harness.chatRef.current?.inputDraft).toBe('');
-    expect(harness.chatRef.current?.inputAttachments).toEqual([]);
+    expect(harness.send).not.toHaveBeenCalled();
+    expect(harness.chatRef.current?.inputAttachments).toEqual([createAttachment()]);
     expect(sessionStorage.getItem('chat-draft-null')).toBeNull();
     expect(sessionStorage.getItem('chat-attachments-null')).toBeNull();
 
@@ -695,7 +674,7 @@ describe('pending native settings', () => {
     vi.clearAllMocks();
   });
 
-  it('preserves saved settings during the initial disconnected render', async () => {
+  it('preserves saved settings on the initial render', async () => {
     const savedSettings = {
       selectedModel: 'saved-model',
       reasoningEffort: 'high',
@@ -705,11 +684,7 @@ describe('pending native settings', () => {
     persistSettings('initial-disconnect', savedSettings);
     let harness!: ReturnType<typeof renderChatState>;
     await act(() => {
-      harness = renderChatState(
-        'initial-disconnect',
-        vi.fn((_message: unknown) => true),
-        false
-      );
+      harness = renderChatState('initial-disconnect');
     });
     try {
       await act(flushEffects);
@@ -816,9 +791,8 @@ describe('pending native settings', () => {
     );
     expect(harness.chatRef.current?.acpConfigOptions?.[0]?.currentValue).toBe('review');
     actFlushSync(() => harness.chatRef.current?.setConfigOption('mode', 'default'));
-    harness.setConnected(false);
+    actFlushSync(() => harness.chatRef.current?.handleDisconnected());
     await flushEffects();
-    harness.setConnected(true);
     actFlushSync(() =>
       harness.chatRef.current?.dispatch({
         type: 'CONFIG_OPTIONS_UPDATE',
@@ -872,16 +846,16 @@ describe('pending native settings', () => {
       })
     );
     actFlushSync(() => harness.chatRef.current?.setConfigOption('reasoning_effort', 'high'));
-    actFlushSync(() => harness.chatRef.current?.sendMessage('next turn'));
+    await act(() => harness.chatRef.current?.sendMessage('next turn'));
     expect(harness.send).toHaveBeenLastCalledWith(
       expect.objectContaining({
         type: 'queue_message',
         settings: expect.objectContaining({ reasoningEffort: 'high' }),
-      })
+      }),
+      { queuePolicy: 'drop' }
     );
-    harness.setConnected(false);
+    actFlushSync(() => harness.chatRef.current?.handleDisconnected());
     await flushEffects();
-    harness.setConnected(true);
     actFlushSync(() =>
       harness.chatRef.current?.dispatch({
         type: 'CONFIG_OPTIONS_UPDATE',
@@ -902,12 +876,13 @@ describe('pending native settings', () => {
         },
       })
     );
-    actFlushSync(() => harness.chatRef.current?.sendMessage('after reconnect'));
+    await act(() => harness.chatRef.current?.sendMessage('after reconnect'));
     expect(harness.send).toHaveBeenLastCalledWith(
       expect.objectContaining({
         type: 'queue_message',
         settings: expect.objectContaining({ reasoningEffort: 'high' }),
-      })
+      }),
+      { queuePolicy: 'drop' }
     );
     harness.cleanup();
   });
@@ -963,4 +938,19 @@ describe('useChatState derived values during streaming', () => {
       });
     }
   });
+});
+
+it('reports queue commands dropped while disconnected', () => {
+  const { chatRef, cleanup } = renderChatState(
+    'session',
+    vi.fn(() => false)
+  );
+  try {
+    chatRef.current!.removeQueuedMessage('id');
+    chatRef.current!.resumeQueuedMessages();
+    expect(toast.error).toHaveBeenCalledWith('Removal was not sent. Reconnect and try again.');
+    expect(toast.error).toHaveBeenCalledWith('Resume was not sent. Reconnect and try again.');
+  } finally {
+    cleanup();
+  }
 });

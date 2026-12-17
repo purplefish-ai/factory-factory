@@ -4,7 +4,6 @@ import { WorkspaceSnapshotStore } from '@/backend/services/workspace/service/sna
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import type { SessionSummary } from '@/shared/session-runtime';
 import { formatArchiveIncompleteMessage } from '@/shared/workspace-archive-incomplete';
-import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
 import {
   deriveLastActivityAt,
@@ -24,11 +23,6 @@ const raw: WorkspaceDerivedStateSource = {
   runScriptStatus: 'IDLE',
   gitStats: null,
 };
-const flowState = {
-  phase: 'NO_PR',
-  ciObservation: 'NOT_FETCHED',
-  shouldAnimateRatchetButton: false,
-} as const;
 const idle: SessionSummary = {
   sessionId: 'session',
   name: null,
@@ -82,7 +76,6 @@ describe('toWorkspaceDerivedStateInput', () => {
       sessionSummaries: [],
       sessionIsWorking: false,
       pendingRequestType: null,
-      flowState,
     });
     expect(input).toMatchObject({
       lifecycle: 'READY',
@@ -107,7 +100,6 @@ describe('toWorkspaceDerivedStateInput', () => {
       sessionSummaries: [session],
       sessionIsWorking: false,
       pendingRequestType: null,
-      flowState,
     });
     expect(
       assembleWorkspaceDerivedState(input, {
@@ -121,7 +113,6 @@ describe('toWorkspaceDerivedStateInput', () => {
       sessionSummaries: [{ ...idle, runtimePhase: 'error', errorMessage: 'crashed' }],
       sessionIsWorking: false,
       pendingRequestType: 'permission_request',
-      flowState,
     });
     expect(
       assembleWorkspaceDerivedState(input, {
@@ -161,11 +152,6 @@ describe('toWorkspaceDerivedStateInput', () => {
         sessionSummaries: [],
         sessionIsWorking: false,
         pendingRequestType: null,
-        flowState: {
-          phase: 'READY',
-          ciObservation: 'CHECKS_FAILED',
-          shouldAnimateRatchetButton: true,
-        },
       }
     );
     expect(input).toMatchObject({ prSummary, prMonitoring, dispatchStalled: true });
@@ -175,7 +161,8 @@ describe('toWorkspaceDerivedStateInput', () => {
       })
     ).toMatchObject({
       isWorking: false,
-      ratchetButtonAnimated: true,
+      ratchetButtonAnimated: false,
+      ciObservation: 'CHECKS_FAILED',
       statusReason: { code: 'PR_DELIVERY_ERROR' },
     });
   });
@@ -188,7 +175,6 @@ describe('toWorkspaceDerivedStateInput', () => {
           sessionSummaries: [],
           sessionIsWorking: false,
           pendingRequestType: null,
-          flowState,
         }),
         { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
       );
@@ -209,11 +195,6 @@ describe('toWorkspaceDerivedStateInput', () => {
     const store = new WorkspaceSnapshotStore();
     stores.push(store);
     store.configure({
-      deriveFlowState: (input) =>
-        deriveWorkspaceFlowState({
-          ...input,
-          prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-        }),
       deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
     store.upsert(
@@ -259,18 +240,12 @@ describe('toWorkspaceDerivedStateInput', () => {
           sessionSummaries: [idle],
           sessionIsWorking: busy,
           pendingRequestType: null,
-          flowState,
         }),
         { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
       );
       const store = new WorkspaceSnapshotStore();
       stores.push(store);
       store.configure({
-        deriveFlowState: (input) =>
-          deriveWorkspaceFlowState({
-            ...input,
-            prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-          }),
         deriveSidebarStatus: deriveWorkspaceSidebarStatus,
       });
       store.upsert(
@@ -327,13 +302,11 @@ describe('toWorkspaceDerivedStateInput', () => {
       prState: 'MERGED',
       runScriptStatus,
     };
-    const mergedFlow = { ...flowState, phase: 'MERGED' } as const;
     const http = assembleWorkspaceDerivedState(
       toWorkspaceDerivedStateInput(source, {
         sessionSummaries: [summary],
         sessionIsWorking: false,
         pendingRequestType: null,
-        flowState: mergedFlow,
       }),
       { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
     );
@@ -345,11 +318,6 @@ describe('toWorkspaceDerivedStateInput', () => {
     const store = new WorkspaceSnapshotStore();
     stores.push(store);
     store.configure({
-      deriveFlowState: (input) =>
-        deriveWorkspaceFlowState({
-          ...input,
-          prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-        }),
       deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
     store.upsert(
@@ -384,7 +352,7 @@ describe('toWorkspaceDerivedStateInput', () => {
     const http = assembleWorkspaceDerivedState(
       toWorkspaceDerivedStateInput(
         { ...raw, gitStats: edited },
-        { sessionSummaries: [idle], sessionIsWorking: false, pendingRequestType: null, flowState }
+        { sessionSummaries: [idle], sessionIsWorking: false, pendingRequestType: null }
       ),
       { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
     );
@@ -396,11 +364,6 @@ describe('toWorkspaceDerivedStateInput', () => {
     const store = new WorkspaceSnapshotStore();
     stores.push(store);
     store.configure({
-      deriveFlowState: (input) =>
-        deriveWorkspaceFlowState({
-          ...input,
-          prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-        }),
       deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
     store.upsert(
@@ -455,7 +418,7 @@ describe('toWorkspaceDerivedStateInput', () => {
       assembleWorkspaceDerivedState(
         toWorkspaceDerivedStateInput(
           { ...raw, prSummary, gitStats },
-          { sessionSummaries: [idle], sessionIsWorking: false, pendingRequestType: null, flowState }
+          { sessionSummaries: [idle], sessionIsWorking: false, pendingRequestType: null }
         ),
         { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
       );
@@ -486,11 +449,6 @@ it('projects one decision across chats until a structured request arrives', () =
   const store = new WorkspaceSnapshotStore();
   stores.push(store);
   store.configure({
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
   });
   store.upsert(
@@ -510,7 +468,6 @@ it('projects one decision across chats until a structured request arrives', () =
     sessionSummaries,
     sessionIsWorking: false,
     pendingRequestType: null,
-    flowState,
   });
   expect(read.inferredAction).toBe('Choose region 1');
   const background = {
@@ -526,7 +483,6 @@ it('projects one decision across chats until a structured request arrives', () =
     sessionSummaries: concurrent,
     sessionIsWorking: true,
     pendingRequestType: null,
-    flowState,
   });
   expect(backgroundRead.onlyBackgroundWork).toBe(true);
   store.upsert('decisions', { sessionSummaries: concurrent, isWorking: true }, 'session', 120);
@@ -584,19 +540,26 @@ describe('priority inbox handoffs', () => {
         sessionSummaries: [session],
         sessionIsWorking: false,
         pendingRequestType: pending ? 'permission_request' : null,
-        flowState:
-          source.prState === 'OPEN'
-            ? { ...flowState, phase: 'READY', ciObservation: 'CHECKS_PASSED' }
-            : flowState,
       }),
       { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
     );
   }
 
-  it('keeps a completed answer accessible in Done without a PR or changes', () => {
+  it('surfaces a standalone answer until its turn is marked done', () => {
     expect(project(raw, { ...idle, inferredAction: reply })).toMatchObject({
-      kanbanColumn: 'DONE',
-      statusReason: { code: 'ANSWER_AVAILABLE', needsUser: false },
+      kanbanColumn: 'WAITING',
+      statusReason: {
+        code: 'ANSWER_AVAILABLE',
+        needsUser: true,
+        label: reply.text,
+        tone: 'attention',
+      },
+    });
+    expect(
+      project(raw, { ...idle, inferredAction: { ...reply, text: 'Answer ready' } })
+    ).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'ANSWER_AVAILABLE', label: 'Answer available' },
     });
     expect(project(raw, idle).kanbanColumn).toBe('DONE');
   });
@@ -639,7 +602,7 @@ describe('priority inbox handoffs', () => {
       revision: 1,
       transitionSequence: 3,
     };
-    const active = { ...raw, prState: pr.state, prs: [pr] };
+    const active = { ...raw, prState: pr.state, prUrl: pr.url, prCiStatus: pr.ciStatus, prs: [pr] };
     for (const prs of [undefined, []]) {
       const partial = project({ ...active, prs }, idle);
       expect(partial.kanbanColumn).toBe('WAITING');
@@ -672,7 +635,6 @@ describe('priority inbox handoffs', () => {
           sessionSummaries,
           sessionIsWorking: true,
           pendingRequestType: null,
-          flowState,
         }),
         { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
       );

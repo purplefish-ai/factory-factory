@@ -1,29 +1,18 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import type { ReviewRequestedPR } from '@/backend/services/github';
 import { projectManagementService, workspaceQueryService } from '@/backend/services/workspace';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { prReviewRouter } from '@/backend/trpc/pr-review.trpc';
-import type { PrismaClient } from '@prisma-gen/client';
 import { listVisibleReviewRequests } from './review-requests.orchestrator';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: {
       id: 'p',
@@ -60,9 +49,6 @@ beforeAll(async () => {
     },
   });
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 it('excludes all PRs attached only to archived or archiving workspaces from Reviews', async () => {
   const prs: ReviewRequestedPR[] = [1, 2, 3, 4, 5, 6, 7].map((number) => ({

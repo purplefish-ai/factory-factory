@@ -7,8 +7,7 @@ import {
   createInitialSessionRuntimeState,
   type SessionRuntimeState,
 } from '@/shared/session-runtime';
-import type { ChatPendingRequestView } from './workspace-chat-view-model';
-import { ChatContent } from './workspace-detail-chat-content';
+import { ChatContent, type ChatContentProps } from './workspace-detail-chat-content';
 import {
   type ChatContentOverrides,
   chatContentProps,
@@ -107,9 +106,7 @@ describe('ChatContent runtime error placeholder', () => {
     },
   ])('uses accurate retry wording for $processState runtime errors', (runtime) => {
     const props = chatContentProps({
-      session: {
-        runtime: { ...createInitialSessionRuntimeState(), ...runtime, phase: 'error' },
-      },
+      sessionRuntime: { ...createInitialSessionRuntimeState(), ...runtime, phase: 'error' },
     });
     const container = document.createElement('div');
     const root = createRoot(container);
@@ -158,22 +155,20 @@ describe('ChatContent agent error strip', () => {
     const send = vi.fn();
     const restart = vi.fn();
     const props = chatContentProps({
+      sessionRuntime: errorRuntime,
+      restartSession: restart,
+      messages: [
+        {
+          id: 'user-1',
+          source: 'user',
+          text: 'First',
+          timestamp: '2026-09-17T00:00:00Z',
+          order: 1,
+        },
+        lastUserMessage,
+      ],
+      sendMessage: send,
       ...overrides,
-      session: { runtime: errorRuntime, restart, ...overrides.session },
-      transcript: {
-        messages: [
-          {
-            id: 'user-1',
-            source: 'user',
-            text: 'First',
-            timestamp: '2026-09-17T00:00:00Z',
-            order: 1,
-          },
-          lastUserMessage,
-        ],
-        ...overrides.transcript,
-      },
-      composer: { send, ...overrides.composer },
     });
     return { props, send, restart };
   }
@@ -224,14 +219,10 @@ describe('ChatContent agent error strip', () => {
     const container = document.createElement('div');
     const root = createRoot(container);
     try {
-      flushSync(() =>
-        root.render(<ChatContent {...errorProps({ transcript: { messages: [] } }).props} />)
-      );
+      flushSync(() => root.render(<ChatContent {...errorProps({ messages: [] }).props} />));
       expect(button(container, 'Retry')).toBeUndefined();
       expect(button(container, 'Restart agent')).toBeDefined();
-      flushSync(() =>
-        root.render(<ChatContent {...errorProps({ session: { connected: false } }).props} />)
-      );
+      flushSync(() => root.render(<ChatContent {...errorProps({ connected: false }).props} />));
       expect(button(container, 'Retry')?.disabled).toBe(true);
     } finally {
       flushSync(() => root.unmount());
@@ -243,9 +234,7 @@ describe('ChatContent agent error strip', () => {
     const root = createRoot(container);
     try {
       const pendingMessages = new Map([['send-1', { text: 'Run it', sessionId: 'session-1' }]]);
-      flushSync(() =>
-        root.render(<ChatContent {...errorProps({ transcript: { pendingMessages } }).props} />)
-      );
+      flushSync(() => root.render(<ChatContent {...errorProps({ pendingMessages }).props} />));
       expect(button(container, 'Retry')?.disabled).toBe(true);
       flushSync(() => root.render(<ChatContent {...errorProps().props} />));
       expect(button(container, 'Retry')?.disabled).toBe(false);
@@ -256,8 +245,7 @@ describe('ChatContent agent error strip', () => {
 
   it('stays dismissed for the same error and returns after the error clears', () => {
     const { props } = errorProps();
-    const withSession = (session: ChatContentOverrides['session']) =>
-      chatContentProps({ session }, props);
+    const withSession = (overrides: ChatContentOverrides) => chatContentProps(overrides, props);
     const container = document.createElement('div');
     const root = createRoot(container);
     const strip = () => container.querySelector('[data-testid="agent-error-strip"]');
@@ -266,20 +254,20 @@ describe('ChatContent agent error strip', () => {
       flushSync(() => button(container, 'Dismiss error')?.click());
       expect(strip()).toBeNull();
       flushSync(() =>
-        root.render(<ChatContent {...chatContentProps({ composer: { draft: 'typing' } }, props)} />)
+        root.render(<ChatContent {...chatContentProps({ inputDraft: 'typing' }, props)} />)
       );
       expect(strip()).toBeNull();
       const timedOut = { ...errorRuntime, errorMessage: 'Request timed out' };
-      flushSync(() => root.render(<ChatContent {...withSession({ runtime: timedOut })} />));
+      flushSync(() => root.render(<ChatContent {...withSession({ sessionRuntime: timedOut })} />));
       expect(strip()?.textContent).toContain('Request timed out');
       flushSync(() => button(container, 'Dismiss error')?.click());
       flushSync(() =>
         root.render(
-          <ChatContent {...withSession({ runtime: createInitialSessionRuntimeState() })} />
+          <ChatContent {...withSession({ sessionRuntime: createInitialSessionRuntimeState() })} />
         )
       );
       expect(strip()).toBeNull();
-      flushSync(() => root.render(<ChatContent {...withSession({ runtime: timedOut })} />));
+      flushSync(() => root.render(<ChatContent {...withSession({ sessionRuntime: timedOut })} />));
       expect(strip()?.textContent).toContain('Request timed out');
     } finally {
       flushSync(() => root.unmount());
@@ -296,20 +284,18 @@ describe('ChatContent message queue wording', () => {
     'uses prompt ownership when promptInFlight=$promptInFlight',
     ({ promptInFlight, placeholder }) => {
       const props = chatContentProps({
-        session: {
-          status: { phase: 'running' },
-          runtime: {
-            ...runningRuntime,
-            work:
-              promptInFlight === undefined
-                ? undefined
-                : {
-                    promptInFlight,
-                    backgroundTasks: [{ id: 'preview', name: 'pnpm dev', kind: 'shell' }],
-                    runningSubagents: 0,
-                    activeGoals: 0,
-                  },
-          },
+        sessionStatus: { phase: 'running' },
+        sessionRuntime: {
+          ...runningRuntime,
+          work:
+            promptInFlight === undefined
+              ? undefined
+              : {
+                  promptInFlight,
+                  backgroundTasks: [{ id: 'preview', name: 'pnpm dev', kind: 'shell' }],
+                  runningSubagents: 0,
+                  activeGoals: 0,
+                },
         },
       });
       const root = createRoot(document.createElement('div'));
@@ -369,16 +355,16 @@ describe('ChatContent pending request wording', () => {
       placeholder: 'Answer the question above, or queue a message…',
     },
   ] satisfies {
-    request: ChatPendingRequestView['request'];
+    request: ChatContentProps['pendingRequest'];
     pendingRequestType: string;
     placeholder: string;
   }[])('says the agent waits on a $pendingRequestType', (testCase) => {
     const props = chatContentProps({
-      session: { status: { phase: 'running' }, runtime: runningRuntime },
-      pendingRequest: { request: testCase.request },
+      sessionStatus: { phase: 'running' },
+      sessionRuntime: runningRuntime,
+      pendingRequest: testCase.request,
     });
-    const withSession = (session: ChatContentOverrides['session']) =>
-      chatContentProps({ session }, props);
+    const withSession = (overrides: ChatContentOverrides) => chatContentProps(overrides, props);
     const root = createRoot(document.createElement('div'));
     try {
       flushSync(() => root.render(<ChatContent {...props} />));
@@ -389,7 +375,7 @@ describe('ChatContent pending request wording', () => {
       flushSync(() =>
         root.render(
           <ChatContent
-            {...withSession({ runtime: { ...runningRuntime, processState: 'stopped' } })}
+            {...withSession({ sessionRuntime: { ...runningRuntime, processState: 'stopped' } })}
           />
         )
       );
@@ -400,8 +386,8 @@ describe('ChatContent pending request wording', () => {
         root.render(
           <ChatContent
             {...withSession({
-              runtime: { ...runningRuntime, phase: 'stopping' },
-              status: { phase: 'stopping' },
+              sessionRuntime: { ...runningRuntime, phase: 'stopping' },
+              sessionStatus: { phase: 'stopping' },
             })}
           />
         )
@@ -411,8 +397,8 @@ describe('ChatContent pending request wording', () => {
         root.render(
           <ChatContent
             {...withSession({
-              runtime: { ...runningRuntime, phase: 'idle' },
-              status: { phase: 'ready' },
+              sessionRuntime: { ...runningRuntime, phase: 'idle' },
+              sessionStatus: { phase: 'ready' },
             })}
           />
         )
@@ -457,7 +443,7 @@ describe('ChatContent transcript ownership', () => {
     const onOpenSubagent = vi.fn();
     const props = chatContentProps({
       workspace: { onOpenSubagent },
-      session: { name: 'Main chat' },
+      sessionName: 'Main chat',
     });
     const root = createRoot(document.createElement('div'));
     try {
@@ -488,7 +474,7 @@ describe('ChatContent transcript ownership', () => {
     const onOpenSubagent = vi.fn();
     const props = chatContentProps({
       workspace: { onOpenSubagent },
-      session: { name: 'Main chat' },
+      sessionName: 'Main chat',
     });
     const container = document.createElement('div');
     const root = createRoot(container);
@@ -519,7 +505,7 @@ describe('ChatContent transcript ownership', () => {
       initialIntent: 'following' as const,
       initialPosition: null,
     };
-    const props = chatContentProps({ transcript: { scroll } });
+    const props = chatContentProps({ scroll });
     const root = createRoot(document.createElement('div'));
     try {
       flushSync(() => root.render(<ChatContent {...props} />));

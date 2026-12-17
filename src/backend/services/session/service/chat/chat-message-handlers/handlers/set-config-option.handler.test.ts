@@ -7,7 +7,7 @@ vi.mock('@/backend/services/logger.service', () => ({
   createLogger: () => ({ info: vi.fn(), error: logError }),
 }));
 const handler = createSetConfigOptionHandler({
-  sessionConfigService: { setSessionConfigOption },
+  setSessionConfigOption,
 });
 const context = { sessionId: 'session-1', workingDir: '/tmp/work' };
 

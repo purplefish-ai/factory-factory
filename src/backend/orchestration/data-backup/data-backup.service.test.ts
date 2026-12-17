@@ -11,6 +11,7 @@ import {
 import { DEFAULT_DEEPGRAM_TTS_MODEL } from '@/shared/deepgram-voices';
 import type { ExportData } from '@/shared/schemas/export-data.schema';
 import { exportDataSchema } from '@/shared/schemas/export-data.schema';
+import { mockAgentSession } from './agent-session.test-helpers';
 
 vi.mock('@/backend/services/periodic-task', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/backend/services/periodic-task')>()),
@@ -30,7 +31,6 @@ vi.mock('@/backend/services/codex-accounts', async (importOriginal) => ({
   ),
 }));
 import {
-  type AgentSession,
   type Project,
   SessionProvider,
   type TerminalSession,
@@ -44,6 +44,7 @@ const mockTx = vi.hoisted(() => ({
   periodicTaskExecution: { findMany: vi.fn().mockResolvedValue([]) },
   $queryRaw: vi.fn().mockResolvedValue([]),
   periodicTask: { findMany: vi.fn().mockResolvedValue([]) },
+  promptAuthority: { findMany: vi.fn().mockResolvedValue([]) },
   sessionQuestionResponse: { findMany: vi.fn().mockResolvedValue([]) },
   workspacePREvent: {
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -87,6 +88,7 @@ vi.mock('@/backend/db', () => ({
     agentConnection: { findMany: vi.fn().mockResolvedValue([]) },
     agentDefinition: { findMany: vi.fn().mockResolvedValue([]) },
     periodicTask: { findMany: vi.fn().mockResolvedValue([]) },
+    promptAuthority: { findMany: vi.fn().mockResolvedValue([]) },
     sessionQuestionResponse: { findMany: vi.fn().mockResolvedValue([]) },
     $queryRaw: vi.fn().mockResolvedValue([]),
     project: {
@@ -238,30 +240,6 @@ const mockWorkspace: WorkspaceForExport = {
   parentWorkspaceId: null,
   createdAt: new Date('2025-01-01T00:00:00.000Z'),
   updatedAt: new Date('2025-01-01T00:35:00.000Z'),
-};
-
-const mockAgentSession: AgentSession = {
-  attentionDismissal: null,
-  inferredAction: null,
-  actionSourceHash: null,
-  actionContext: null,
-  actionTurnId: null,
-  claudeAccountId: null,
-  codexAccountId: 'account-b',
-  workspacePrId: null,
-  id: 'session-1',
-  workspaceId: 'ws-1',
-  name: 'Codex Session',
-  workflow: 'followup',
-  model: 'sonnet',
-  status: 'RUNNING',
-  provider: SessionProvider.CODEX,
-  providerSessionId: 'thread-123',
-  providerProjectPath: '/tmp/worktree',
-  providerProcessPid: null,
-  providerMetadata: { transport: 'app-server' },
-  createdAt: new Date('2025-01-01T00:00:00.000Z'),
-  updatedAt: new Date('2025-01-01T00:05:00.000Z'),
 };
 
 const mockTerminalSession: TerminalSession = {
@@ -750,8 +728,17 @@ describe('DataBackupService', () => {
       });
     });
 
-    it('imports strict v4 data', async () => {
+    it('imports strict v4 data without authorizing a pending initial instruction', async () => {
       const exportedData = createImportData();
+      const provenance = {
+        issueNumber: 123,
+        initialPrompt: 'Review task',
+        initialAttachments: [{ data: 'bytes' }],
+      };
+      exportedData.data.workspaces[0]!.creationMetadata = {
+        ...provenance,
+        initialInstruction: { state: 'pending' },
+      };
 
       vi.mocked(mockTx.project.findUnique)
         .mockResolvedValueOnce(null)
@@ -794,6 +781,7 @@ describe('DataBackupService', () => {
       expect(mockTx.workspace.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           id: 'ws-1',
+          creationMetadata: provenance,
           // Preserve authored run-script and cleanup commands in the nested row;
           // clear process identity, port, start time and running authority.
           // `postRunCommand` is absent because the format never carried it, so it

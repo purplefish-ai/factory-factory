@@ -48,13 +48,12 @@ function prepareCodexHome(codexHome) {
 }
 
 // The requests Factory Factory makes outside a turn (codex-accounts
-// native-account.ts, session codex-plan-usage-loader.ts and
-// codex-model-catalog-loader.ts).
+// native-account.ts and session codex-model-catalog-loader.ts).
 const APP_SERVER_REQUESTS = [
   [
     'initialize',
     {
-      clientInfo: { name: 'factory-factory-plan-usage', version: '1.0.0' },
+      clientInfo: { name: 'factory-factory-accounts', version: '1.0.0' },
       capabilities: { experimentalApi: true },
     },
   ],

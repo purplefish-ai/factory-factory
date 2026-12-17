@@ -30,10 +30,7 @@ export type PRSnapshotRefreshResult =
       reason: 'workspace_not_found' | 'no_pr_url' | 'fetch_failed' | 'stale_observation' | 'error';
     };
 
-export type AttachAndRefreshResult = (
-  | PRSnapshotRefreshResult
-  | { success: false; reason: 'claim_stale' }
-) & { prId?: string };
+export type AttachAndRefreshResult = PRSnapshotRefreshResult & { prId?: string };
 
 export type ToolDiscoveredPRResult =
   | { outcome: 'attached' | 'already_linked'; prId: string; syncStatus: 'synced' | 'pending' }
@@ -232,26 +229,6 @@ class PRSnapshotService extends EventEmitter {
     // Another background fetch for this PR is running or just finished; the
     // committed facts are as fresh as the shared polling budget allows.
     return outcome.status === 'skipped' || outcome.value.applied;
-  }
-  async attachDiscoveredPRAndRefresh(
-    workspaceId: string,
-    prUrl: string,
-    claim: GitHubPRDiscoveryClaim
-  ): Promise<AttachAndRefreshResult> {
-    try {
-      const ids = await this.workspace.attachDiscoveredPRsIfClaimMatches(workspaceId, claim, [
-        prUrl,
-      ]);
-      const prId = ids[0];
-      if (!prId) {
-        return { success: false, reason: 'claim_stale' };
-      }
-      this.emit(PR_URL_ATTACHED, { workspaceId, prId, prUrl } satisfies PRUrlAttachedEvent);
-      return { ...(await this.refreshPR({ workspaceId, prId })), prId };
-    } catch (error) {
-      logger.error('Failed to attach discovered PR', toError(error), { workspaceId, prUrl });
-      return { success: false, reason: 'error' };
-    }
   }
   async attachDiscoveredPRsAndRefresh(
     workspaceId: string,

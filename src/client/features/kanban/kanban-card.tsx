@@ -7,6 +7,7 @@ import { memo, useState } from 'react';
 import { Link } from 'react-router';
 import { AttentionIndicator } from '@/client/components/attention-indicator';
 import { IconButton } from '@/client/components/icon-button';
+import { MarkAttentionDone } from '@/client/components/mark-attention-done';
 import { WorkspaceLinksRow } from '@/client/components/workspace-links-row';
 import { UnreadMailBadge } from '@/client/features/inbox';
 import {
@@ -21,13 +22,13 @@ import {
   isWorkspaceArchiveIncomplete,
   isWorkspaceDoneOrMerged,
 } from '@/client/lib/workspace-archive';
-import { workspaceAction } from '@/client/lib/workspace-attention';
+import { isTurnHandoff, workspaceAction } from '@/client/lib/workspace-attention';
 import {
   getConversationSummaryTitle,
   getWorkspacePrLink,
   hasWorkspaceLinks,
 } from '@/client/lib/workspace-links';
-import { getWorkspacePath } from '@/client/lib/workspace-navigation';
+import { getWorkspacePath, WORKSPACE_SWITCH_STATE } from '@/client/lib/workspace-navigation';
 import { Card, CardContent, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -205,7 +206,7 @@ function CardMetaLine({
     return null;
   }
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/75">
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/75">
       <WorkspaceLinksRow data-testid="issue-pr-row" workspace={workspace}>
         {familyLinks && <CardFamilyLinks workspace={workspace} projectSlug={projectSlug} />}
       </WorkspaceLinksRow>
@@ -432,6 +433,7 @@ function CardName({
       ) : (
         <Link
           to={getWorkspacePath(projectSlug, workspace)}
+          state={WORKSPACE_SWITCH_STATE}
           title={workspace.name}
           className="min-w-0 line-clamp-2 focus-visible:line-clamp-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl focus-ring-stretched"
         >
@@ -522,7 +524,7 @@ export const KanbanCard = memo(function KanbanCard({
         <CardStatus
           workspace={workspace}
           status={status}
-          prose={Boolean(question) || status.code === 'TURN_ACTION'}
+          prose={Boolean(question) || isTurnHandoff(status.code)}
         />
         {isWorkspaceArchiveIncomplete(workspace) && (
           <p className="text-xs text-foreground/75">
@@ -532,7 +534,12 @@ export const KanbanCard = memo(function KanbanCard({
         {sessionRuntimeError && <CardError message={sessionRuntimeError} />}
         {setupError && <CardError message={setupError} />}
         {!selectionMode && <CardActions workspace={workspace} projectSlug={projectSlug} />}
-        <CardMetaLine workspace={workspace} projectSlug={projectSlug} showBranch={showBranch} />
+        <div className="flex items-center justify-end gap-2 empty:hidden">
+          <CardMetaLine workspace={workspace} projectSlug={projectSlug} showBranch={showBranch} />
+          {!selectionMode && status.needsUser && (
+            <MarkAttentionDone workspace={workspace} variant="outline" />
+          )}
+        </div>
       </CardContent>
     </Card>
   );

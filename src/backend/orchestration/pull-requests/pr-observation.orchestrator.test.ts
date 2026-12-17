@@ -9,14 +9,6 @@ import {
   STABLE_PR_REPEATS,
 } from './pr-observation.orchestrator';
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise;
-  });
-  return { promise, resolve };
-}
-
 function observationPorts() {
   return {
     cacheScope: {},
@@ -66,8 +58,8 @@ it('does not publish an observation rejected by the atomic revision guard', asyn
 
 it('signals new events only after their observation transaction commits', async () => {
   const ports = observationPorts();
-  const committed = deferred<{ applied: boolean; eventIds: string[] }>();
-  const commitStarted = deferred<void>();
+  const committed = Promise.withResolvers<{ applied: boolean; eventIds: string[] }>();
+  const commitStarted = Promise.withResolvers<void>();
   ports.acceptObservation.mockImplementation(() => {
     commitStarted.resolve();
     return committed.promise;
@@ -100,7 +92,7 @@ it('coalesces concurrent refreshes and releases the producer after a fetch failu
 
 it('shares in-flight work across separately created poll, manual, and delivery wrappers', async () => {
   const ports = observationPorts();
-  const pending = deferred<typeof redObservation>();
+  const pending = Promise.withResolvers<typeof redObservation>();
   ports.fetchObservation.mockReturnValue(pending.promise);
   const target = { workspaceId: 'w', prId: 'p' };
   const results = [
@@ -136,7 +128,7 @@ it('shares recent acceptance by scope while honoring forced refresh, revision, a
 it('does not share in-flight or recent observations between distinct scopes', async () => {
   const first = observationPorts();
   const second = { ...first, cacheScope: {} };
-  const pending = deferred<typeof redObservation>();
+  const pending = Promise.withResolvers<typeof redObservation>();
   first.fetchObservation.mockReturnValue(pending.promise);
   const target = { workspaceId: 'w', prId: 'p' };
   const results = [observeMonitoredPR(first, target), observeMonitoredPR(second, target)];
@@ -200,7 +192,7 @@ it('still observes a merge that has not been committed for the current epoch', a
 it('does not let an explicit refresh settle on an in-flight automatic terminal skip', async () => {
   const ports = observationPorts();
   const target = { workspaceId: 'w', prId: 'p' };
-  const lookup = deferred<ReturnType<typeof storedPR>>();
+  const lookup = Promise.withResolvers<ReturnType<typeof storedPR>>();
   ports.findPR.mockReturnValueOnce(lookup.promise).mockResolvedValue(storedPR('MERGED'));
   const automatic = observeMonitoredPR(ports, target);
   const explicit = [

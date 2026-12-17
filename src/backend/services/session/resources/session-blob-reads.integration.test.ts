@@ -1,19 +1,13 @@
 import Database from 'better-sqlite3';
-import { afterAll, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { PrismaClient } from '@prisma-gen/client';
+import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { agentSessionLaunchOriginAccessor } from './agent-session-launch-origin.accessor';
 import { agentSessionAccessor } from './agent-session.accessor';
 import { prDedicatedSessionAccessor } from './pr-dedicated-session.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
@@ -21,10 +15,8 @@ vi.mock('@/backend/db', () => ({
 // workspace's base64 attachments or startup log.
 const providerMetadata = { configSnapshot: { blob: 'x'.repeat(64 * 1024) } };
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: { id: 'p', name: 'P', slug: 'p', repoPath: '/tmp/p', worktreeBasePath: '/tmp/w' },
   });
@@ -51,9 +43,6 @@ beforeAll(async () => {
     },
   });
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 it('joins only the workspace fields session reads use', async () => {
   const session = await agentSessionAccessor.findById('s');

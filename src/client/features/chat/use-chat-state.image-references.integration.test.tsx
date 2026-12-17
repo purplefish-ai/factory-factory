@@ -1,13 +1,13 @@
-// @vitest-environment jsdom
-
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type UseChatStateReturn, useChatState } from '@/client/features/chat/use-chat-state';
 import { attachmentImageSrc } from '@/client/lib/chat-images';
-import type { MessageAttachment } from '@/lib/chat-protocol';
+import { MessageState, type MessageAttachment } from '@/lib/chat-protocol';
 import { actFlushSync } from '@/test-utils/react-act';
+// @vitest-environment jsdom
+import { testHandoff } from './pending-submissions.test-helpers';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
@@ -39,9 +39,9 @@ function Harness(props: {
   chatRef: { current: UseChatStateReturn | null };
 }) {
   props.chatRef.current = useChatState({
+    handoffRef: testHandoff(props.sessionId),
     dbSessionId: props.sessionId,
     send: props.send,
-    connected: true,
   });
   return null;
 }
@@ -88,10 +88,11 @@ describe('useChatState image references', () => {
     const harness = await renderChatState();
     try {
       actFlushSync(() => harness.chat().setInputAttachments([image('sent-1', true)]));
-      actFlushSync(() => harness.chat().sendMessage('look'));
+      await act(() => harness.chat().sendMessage('look'));
       expect(harness.send).toHaveBeenCalledTimes(1);
       expect(harness.send).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'queue_message', attachments: [image('sent-1', true)] })
+        expect.objectContaining({ type: 'queue_message', attachments: [image('sent-1', true)] }),
+        { queuePolicy: 'drop' }
       );
       expect(attachmentImageSrc(image('sent-1', false))).toBe(`data:image/png;base64,${base64}`);
     } finally {
@@ -153,12 +154,96 @@ describe('useChatState image references', () => {
     }
   });
 
-  it('sends a referenced image once, however often it is retried while it downloads', async () => {
+  function deferDownloads() {
     const pending: ((response: Response) => void)[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(() => new Promise<Response>((resolve) => pending.push(resolve)))
     );
+    return pending;
+  }
+
+  it('keeps a newer draft when image loading or an old acknowledgement finishes', async () => {
+    const pending = deferDownloads();
+    const harness = await renderChatState();
+    const composer = {
+      get value() {
+        return harness.chat().inputDraft;
+      },
+    };
+    try {
+      actFlushSync(() => harness.chat().setInputDraft('first draft'));
+      actFlushSync(() =>
+        harness.chat().sendMessage(composer.value, { attachments: [image('draft-image', false)] })
+      );
+      actFlushSync(() => harness.chat().setInputDraft('second draft'));
+      pending[0]!(new Response(bytes));
+      await act(flushEffects);
+      expect(composer.value).toBe('second draft');
+      const id = (harness.send.mock.calls[0]![0] as { id: string }).id;
+      actFlushSync(() =>
+        harness.chat().handleMessage({
+          type: 'message_state_changed',
+          id,
+          newState: MessageState.ACCEPTED,
+          userMessage: { text: 'first draft', timestamp: new Date().toISOString() },
+        })
+      );
+      expect(composer.value).toBe('second draft');
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  it('expires an image retry even when the user returns to the same session', async () => {
+    const pending = deferDownloads();
+    const harness = await renderChatState();
+    try {
+      actFlushSync(() =>
+        harness.chat().sendMessage('old A', { attachments: [image('old-A', false)] })
+      );
+      harness.selectSession('session-B');
+      harness.selectSession('session-A');
+      actFlushSync(() => harness.chat().setInputDraft('new A'));
+      pending[0]!(new Response(bytes));
+      await act(flushEffects);
+      expect(harness.send).not.toHaveBeenCalled();
+      expect(harness.chat().inputDraft).toBe('new A');
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  it('allows a new visit to retry and keeps it locked when the old download completes', async () => {
+    const pending = deferDownloads();
+    const harness = await renderChatState();
+    const retry = (id: string) =>
+      actFlushSync(() =>
+        harness.chat().sendMessage(id, { preserveInput: true, attachments: [image(id, false)] })
+      );
+    try {
+      retry('retry-A');
+      harness.selectSession('session-B');
+      retry('retry-B');
+      expect(pending).toHaveLength(2);
+      pending[0]!(new Response(bytes));
+      await act(flushEffects);
+      retry('retry-B');
+      expect(pending).toHaveLength(2);
+      pending[1]!(new Response(bytes));
+      await act(flushEffects);
+      expect(harness.send).toHaveBeenCalledTimes(1);
+      expect(harness.send).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'queue_message', text: 'retry-B' }),
+        { queuePolicy: 'drop' }
+      );
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  it('sends a referenced image once, however often it is retried while it downloads', async () => {
+    const pending = deferDownloads();
     const harness = await renderChatState();
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -180,11 +265,7 @@ describe('useChatState image references', () => {
   });
 
   it('drops a restored send when another session was selected while it downloaded', async () => {
-    let respond: (response: Response) => void = () => undefined;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>((resolve) => (respond = resolve)))
-    );
+    const pending = deferDownloads();
     const harness = await renderChatState();
     try {
       actFlushSync(() =>
@@ -192,7 +273,7 @@ describe('useChatState image references', () => {
       );
       harness.selectSession('session-B');
       actFlushSync(() => harness.chat().setInputDraft('draft for B'));
-      respond(new Response(bytes));
+      pending[0]!(new Response(bytes));
       await act(flushEffects);
       expect(harness.send).not.toHaveBeenCalled();
       expect(harness.chat().inputDraft).toBe('draft for B');

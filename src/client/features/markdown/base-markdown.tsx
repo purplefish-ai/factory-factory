@@ -19,6 +19,7 @@ import rehypeSanitize from 'rehype-sanitize';
 import type { Components, ExtraProps, UrlTransform } from 'streamdown';
 import { cn } from '@/lib/utils';
 import { safeMarkdownUrl } from './markdown-url-policy';
+import { rehypeFileCitations } from './rehype-file-citations';
 import { type RehypePlugins, StreamdownContent } from './streamdown-markdown';
 
 const MermaidDiagram = lazy(() => import('./mermaid-diagram'));
@@ -68,6 +69,7 @@ export interface BaseMarkdownRendererProps {
    * in new words. A finished message renders its exact source.
    */
   streaming?: boolean;
+  assistantFileCitations?: boolean;
   renderImage?: (image: { src?: string; alt?: string; title?: string }) => ReactNode;
 }
 
@@ -80,9 +82,9 @@ export const BaseMarkdownRenderer = memo(function BaseMarkdownRenderer({
   onWorkspaceFileLink,
   renderExternalLink,
   streaming = false,
+  assistantFileCitations = false,
   renderImage,
 }: BaseMarkdownRendererProps) {
-  const rehypePlugins = HTML_REHYPE_PLUGINS[html];
   // Tab changes can replace the navigation callback. Keep renderer identities
   // stable so updating that callback does not remount/reanimate the reply.
   const workspaceFileHandler = useRef(onWorkspaceFileLink);
@@ -90,6 +92,13 @@ export const BaseMarkdownRenderer = memo(function BaseMarkdownRenderer({
     workspaceFileHandler.current = onWorkspaceFileLink;
   }, [onWorkspaceFileLink]);
   const hasWorkspaceFileHandler = Boolean(onWorkspaceFileLink);
+  const rehypePlugins = useMemo<RehypePlugins>(
+    () =>
+      assistantFileCitations && html === 'literal'
+        ? [rehypeFileCitations(hasWorkspaceFileHandler ? resolveWorkspaceFileLink : undefined)]
+        : HTML_REHYPE_PLUGINS[html],
+    [assistantFileCitations, html, hasWorkspaceFileHandler, resolveWorkspaceFileLink]
+  );
   // Memoize the markdown components to prevent recreating on every render
   const components = useMemo<Components>(
     () => ({
@@ -154,13 +163,14 @@ export const BaseMarkdownRenderer = memo(function BaseMarkdownRenderer({
         );
       },
       // Override link rendering
-      a: ({ href, children }: ComponentPropsWithoutRef<'a'>) => {
+      a: ({ href, children, title }: ComponentPropsWithoutRef<'a'>) => {
         const workspacePath = href ? resolveWorkspaceFileLink?.(href) : null;
         if (workspacePath && hasWorkspaceFileHandler) {
           return (
             <MarkdownLinkContext value={true}>
               <a
                 href={href}
+                title={title}
                 onClick={(event) => {
                   event.preventDefault();
                   workspaceFileHandler.current?.(workspacePath);

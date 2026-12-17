@@ -23,8 +23,13 @@ import {
 } from './chat-connection-registry';
 import { createChatUpgradeHandler } from './chat.handler';
 import { MockWebSocket } from './mock-websocket.test-helpers';
+import {
+  allowedOrigin,
+  expectUpgradeRejected,
+  rejectedOrigins,
+  rejectedAddresses,
+} from './upgrade-rejection.test-helpers';
 
-const allowedOrigin = 'http://localhost:3000';
 const testApplications = new Set<AppContext>();
 let chatConnectionRegistry: ChatConnectionRegistry;
 
@@ -72,10 +77,11 @@ function createTestContext(worktreeBaseDir: string, eventBus: SessionEventBus = 
       sessionService: {},
       sessionPermissionService: {},
       sessionConfigService: {
-        setSessionModel: vi.fn(async () => undefined),
-        getChatBarCapabilities: vi.fn(async () => EMPTY_CHAT_BAR_CAPABILITIES),
-        setSessionConfigOption: vi.fn(async () => undefined),
-        getSessionConfigOptions: vi.fn(() => []),
+        reader: { getChatBarCapabilities: vi.fn(async () => EMPTY_CHAT_BAR_CAPABILITIES) },
+        mutations: {
+          setSessionModel: vi.fn(async () => undefined),
+          setSessionConfigOption: vi.fn(async () => undefined),
+        },
       },
       configService: {
         getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
@@ -256,70 +262,18 @@ describe('createChatUpgradeHandler', () => {
     expect(wss.handleUpgrade).not.toHaveBeenCalled();
   });
 
-  it('rejects unauthorized origins before validating workingDir', () => {
-    const workingDir = join(tempRootDir, 'workspace-1');
-    mkdirSync(workingDir, { recursive: true });
+  it.each([...rejectedOrigins, ...rejectedAddresses])(
+    'rejects $name before validating workingDir',
+    (test) => {
+      const workingDir = join(tempRootDir, 'workspace-1');
+      mkdirSync(workingDir, { recursive: true });
+      const { appContext } = createTestContext(tempRootDir);
+      const handler = createChatUpgradeHandler(appContext);
 
-    const { appContext } = createTestContext(tempRootDir);
-    const handler = createChatUpgradeHandler(appContext);
-
-    const request = { headers: { origin: 'https://evil.example' } } as IncomingMessage;
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wss = { handleUpgrade: vi.fn() } as unknown as WebSocketServer;
-    const wsAliveMap = new WeakMap<WebSocket, boolean>();
-    const url = new URL(`http://localhost/chat?workingDir=${encodeURIComponent(workingDir)}`);
-
-    handler(request, socket, Buffer.alloc(0), url, wss, wsAliveMap);
-
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('Unauthorized origin'));
-    expect(appContext.services.configService.getWorktreeBaseDir).not.toHaveBeenCalled();
-    expect(socket.destroy).toHaveBeenCalledTimes(1);
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-  });
-
-  it('rejects untrusted remote addresses before opening a WebSocket', () => {
-    const { appContext } = createTestContext(tempRootDir);
-    const handler = createChatUpgradeHandler(appContext);
-
-    const request = {
-      headers: { origin: allowedOrigin },
-      socket: { remoteAddress: '203.0.113.10' },
-    } as unknown as IncomingMessage;
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wss = { handleUpgrade: vi.fn() } as unknown as WebSocketServer;
-    const wsAliveMap = new WeakMap<WebSocket, boolean>();
-    const url = new URL('http://localhost/chat');
-
-    handler(request, socket, Buffer.alloc(0), url, wss, wsAliveMap);
-
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('403 Forbidden'));
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('Untrusted remote address'));
-    expect(socket.destroy).toHaveBeenCalledTimes(1);
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-  });
-
-  it('rejects forwarded local upgrades before opening a WebSocket', () => {
-    const { appContext } = createTestContext(tempRootDir);
-    const handler = createChatUpgradeHandler(appContext);
-
-    const request = {
-      headers: { origin: allowedOrigin, 'x-forwarded-for': '203.0.113.10' },
-      socket: { remoteAddress: '127.0.0.1' },
-    } as unknown as IncomingMessage;
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wss = { handleUpgrade: vi.fn() } as unknown as WebSocketServer;
-    const wsAliveMap = new WeakMap<WebSocket, boolean>();
-    const url = new URL('http://localhost/chat');
-
-    handler(request, socket, Buffer.alloc(0), url, wss, wsAliveMap);
-
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('403 Forbidden'));
-    expect(socket.write).toHaveBeenCalledWith(
-      expect.stringContaining('Forwarded WebSocket upgrades are not trusted')
-    );
-    expect(socket.destroy).toHaveBeenCalledTimes(1);
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-  });
+      expectUpgradeRejected(handler, `/chat?workingDir=${encodeURIComponent(workingDir)}`, test);
+      expect(appContext.services.configService.getWorktreeBaseDir).not.toHaveBeenCalled();
+    }
+  );
 
   it('registers a connection, dispatches valid messages, and cleans up on close', async () => {
     const workingDir = join(tempRootDir, 'workspace-1');
@@ -452,7 +406,7 @@ describe('createChatUpgradeHandler', () => {
         { id: 'model', name: 'Model', type: 'select', currentValue: 'old', options: [] },
       ];
       vi.mocked(
-        appContext.services.sessionConfigService.setSessionConfigOption
+        appContext.services.sessionConfigService.mutations.setSessionConfigOption
       ).mockImplementationOnce(() => {
         sessionDomainService.emitDelta('session-1', {
           type: 'config_options_update',

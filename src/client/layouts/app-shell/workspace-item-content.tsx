@@ -10,6 +10,7 @@ import { WorkspaceStatusIcon } from '@/client/layouts/app-shell/workspace-status
 import { DIFF_STAT_CLASS_NAMES } from '@/client/lib/status-tones';
 import { workspaceAction } from '@/client/lib/workspace-attention';
 import { getConversationSummaryTitle, hasWorkspaceLinks } from '@/client/lib/workspace-links';
+import { WORKSPACE_SWITCH_STATE } from '@/client/lib/workspace-navigation';
 import { cn } from '@/lib/utils';
 
 function CreationSourceIcon({ creationSource }: { creationSource?: string | null }) {
@@ -67,6 +68,7 @@ function WorkspaceName({
   return (
     <Link
       to={to}
+      state={WORKSPACE_SWITCH_STATE}
       title={name}
       aria-current={isCurrent ? 'page' : undefined}
       // The stretched ring is inset: the menu button's overflow-hidden would clip an outer one.

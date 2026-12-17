@@ -81,7 +81,8 @@ export const browserSuites = {
   ],
   drafts: [
     /^playwright\.drafts\.config\.ts$/,
-    /^e2e\/workspace-creation-draft-storage\.spec\.ts$/,
+    /^e2e\/(?:workspace-creation-draft|pending-submission)-storage\.spec\.ts$/,
+    /^src\/client\/features\/chat\/pending-submission-storage\.ts$/,
     clientFeatures('claude-accounts', 'codex-accounts', 'kanban', 'session-selection'),
   ],
 };

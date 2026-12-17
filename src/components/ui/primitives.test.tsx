@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import { act, createRef, type ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { Button } from './button';
 import { CommandDialog, CommandInput, CommandList } from './command';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from './dialog';
@@ -10,10 +10,9 @@ import { PopoverTitle } from './popover';
 import { ScrollArea } from './scroll-area';
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -22,15 +21,12 @@ beforeEach(() => {
       disconnect = vi.fn();
     }
   );
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
+  await root.cleanup();
 });
 
 async function render(children: ReactNode) {

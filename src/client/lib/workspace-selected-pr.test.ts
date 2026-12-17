@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { getWorkspaceSelectedPR, getWorkspacePRReviewTarget } from './workspace-selected-pr';
+import { getWorkspaceSelectedPR, getWorkspacePRAssociationId } from './workspace-selected-pr';
 import { createOptimisticWorkspaceSummary } from './workspace-summary';
 
 it('uses selected facts for links without borrowing aggregate CI or review state', () => {
@@ -80,19 +80,10 @@ it('resolves review association IDs only for persisted identities', () => {
     prNumber: 1,
     prState: 'OPEN' as const,
   };
-  const target = getWorkspacePRReviewTarget(legacy);
-  expect(target).toMatchObject({ associationId: null, pr: { id: 'legacy-pr-w' } });
-  const pr = target.pr!;
-  expect(getWorkspacePRReviewTarget({ id: 'w', prs: [pr] }).associationId).toBeNull();
-  expect(
-    getWorkspacePRReviewTarget({ id: 'w', prs: [{ ...pr, id: 'display-only' }] }).associationId
-  ).toBeNull();
-  const { identitySource: _source, ...persisted } = pr;
-  expect(
-    getWorkspacePRReviewTarget({ id: 'w', prs: [{ ...persisted, id: 'persisted' }] }).associationId
-  ).toBe('persisted');
-  expect(
-    getWorkspacePRReviewTarget({ id: 'w', prs: [{ ...persisted, id: 'legacy-pr-w' }] })
-      .associationId
-  ).toBe('legacy-pr-w');
+  const pr = getWorkspaceSelectedPR(legacy)!;
+  expect(pr.id).toBe('legacy-pr-w');
+  expect(getWorkspacePRAssociationId(pr)).toBeNull();
+  expect(getWorkspacePRAssociationId({ ...pr, id: 'display-only' })).toBeNull();
+  expect(getWorkspacePRAssociationId({ id: 'persisted' })).toBe('persisted');
+  expect(getWorkspacePRAssociationId({ id: 'legacy-pr-w' })).toBe('legacy-pr-w');
 });

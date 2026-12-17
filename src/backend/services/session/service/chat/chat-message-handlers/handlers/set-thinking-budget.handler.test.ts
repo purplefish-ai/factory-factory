@@ -3,7 +3,7 @@ import { createSetThinkingBudgetHandler } from './set-thinking-budget.handler';
 
 const setSessionThinkingBudget = vi.fn();
 const handler = createSetThinkingBudgetHandler({
-  sessionConfigService: { setSessionThinkingBudget },
+  setSessionThinkingBudget,
 });
 const context = { sessionId: 'session-1', workingDir: '/tmp/work' };
 

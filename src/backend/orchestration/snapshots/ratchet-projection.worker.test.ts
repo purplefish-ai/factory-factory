@@ -5,16 +5,6 @@ import { RatchetProjectionWorker } from './ratchet-projection.worker';
 
 type Projection = Awaited<ReturnType<typeof workspaceDataService.findRatchetProjection>>;
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((promiseResolve, promiseReject) => {
-    resolve = promiseResolve;
-    reject = promiseReject;
-  });
-  return { promise, resolve, reject };
-}
-
 const readyProjection = {
   ...prProjectionDefaults,
   status: 'READY',
@@ -93,7 +83,7 @@ describe('RatchetProjectionWorker', () => {
   });
 
   it('backs off when an invalidation arrives during a failed projection read', async () => {
-    const pendingRead = deferred<Projection>();
+    const pendingRead = Promise.withResolvers<Projection>();
     read.mockReturnValueOnce(pendingRead.promise).mockResolvedValue({
       ...prProjectionDefaults,
       status: 'READY',
@@ -153,7 +143,7 @@ describe('RatchetProjectionWorker', () => {
   });
 
   it('re-reads invalidations during a successful read and accepts a later request', async () => {
-    const pendingRead = deferred<Projection>();
+    const pendingRead = Promise.withResolvers<Projection>();
     read.mockReturnValueOnce(pendingRead.promise);
     worker.request('ws');
     worker.request('ws');
@@ -231,7 +221,7 @@ describe('RatchetProjectionWorker', () => {
   });
 
   it("discards a stopped lifetime's in-flight read when a new worker has started", async () => {
-    const pendingRead = deferred<Projection>();
+    const pendingRead = Promise.withResolvers<Projection>();
     read.mockReturnValueOnce(pendingRead.promise);
     worker.request('ws');
     worker.stop();
@@ -252,7 +242,7 @@ describe('RatchetProjectionWorker', () => {
   });
 
   it('keeps PR invalidation intent when monitoring invalidates an in-flight read', async () => {
-    const pendingRead = deferred<Projection>();
+    const pendingRead = Promise.withResolvers<Projection>();
     read.mockReturnValueOnce(pendingRead.promise);
     worker.request('ws', 'pr');
     worker.request('ws', 'monitoring');

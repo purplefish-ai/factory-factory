@@ -12,7 +12,7 @@ import type { LoadSessionMessage } from '@/shared/websocket';
 
 /** Exercise both application stages with each test's external-history and configuration doubles. */
 export function createLoadSessionTestHandler(deps: {
-  tryDispatchNextMessage(sessionId: string): Promise<void>;
+  projectQueue(sessionId: string): Promise<void>;
 }) {
   const service = new SessionLoadService({
     findSession: (sessionId) => agentSessionAccessor.findById(sessionId),
@@ -24,15 +24,13 @@ export function createLoadSessionTestHandler(deps: {
       claimRetainedStore: () => undefined,
       getTranscriptSnapshot: (id) => sessionDomainService.getTranscriptSnapshot(id),
       replaceTranscript: (id, transcript) => sessionDomainService.replaceTranscript(id, transcript),
-      consumeInitialMessage: (id) => sessionDomainService.consumeInitialMessage(id),
-      enqueue: (id, message) => sessionDomainService.enqueue(id, message),
       emitDelta: (id, event) => sessionDomainService.emitDelta(id, event),
       finishLoad: (id) => sessionDomainService.finishLoad(id),
       prepareLoad: (id, runtime) => sessionDomainService.prepareLoad(id, runtime),
     },
-    config: sessionConfigService,
+    config: sessionConfigService.reader,
     getCachedCommands: (provider) => slashCommandCacheService.getCachedCommands(provider),
-    tryDispatchNextMessage: deps.tryDispatchNextMessage,
+    projectQueue: deps.projectQueue,
   });
   return async ({ sessionId, message }: { sessionId: string; message: LoadSessionMessage }) => {
     const prepared = await service.prepareLoad({ sessionId, loadRequestId: message.loadRequestId });

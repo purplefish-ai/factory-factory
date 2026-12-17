@@ -14,6 +14,7 @@ import type {
   TokenStats,
   WebSocketMessage,
 } from '@/lib/chat-protocol';
+import { PROMPT_CAPABILITY } from '@/lib/chat-protocol';
 import { buildWebSocketUrl } from '@/lib/websocket-config';
 import { SessionReplayAssembler } from '@/shared/acp-protocol/protocol/replay-framing';
 import type { AcpPlanCollection } from '@/shared/acp-protocol/task-plan';
@@ -21,13 +22,13 @@ import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { chatCachedMetadata, type OfferedMetadata } from './chat-cached-metadata';
 import { readChatFrame, reportInvalidReplayFrame } from './chat-frame-diagnostics';
+import type { PromptReview } from './pending-submissions';
 import type {
   AcpConfigOption,
   AcpPlanState,
   PendingMessageContent,
   PendingRequest,
   SessionStatus,
-  ToolProgressInfo,
 } from './reducer';
 import type { SendMessageOptions } from './use-chat-actions';
 import { useChatState } from './use-chat-state';
@@ -38,6 +39,7 @@ import {
   parseHydrationLoadError,
   scheduleConnectLoadingStart,
 } from './use-chat-websocket-hydration';
+import { usePromptDelivery } from './use-prompt-delivery';
 import { useTranscriptHistory, type TranscriptHistoryControls } from './use-transcript-history';
 
 const LOAD_SESSION_RETRY_TIMEOUT_MS = 10_000;
@@ -49,7 +51,12 @@ const LOAD_SESSION_RETRY_TIMEOUT_MS = 10_000;
 function sendLoadSession(send: WebSocketSend, loadRequestId: string, offered: OfferedMetadata) {
   const cachedMetadata = offered.offer;
   send(
-    { type: 'load_session', loadRequestId, ...(cachedMetadata ? { cachedMetadata } : {}) },
+    {
+      type: 'load_session',
+      capability: PROMPT_CAPABILITY,
+      loadRequestId,
+      ...(cachedMetadata ? { cachedMetadata } : {}),
+    },
     { queuePolicy: 'drop' }
   );
 }
@@ -89,7 +96,6 @@ export interface UseChatWebSocketReturn {
   runtimeSessionId: string | null;
   /** Current transport has accepted its own hydration, distinct from retained browsing state. */
   controlsHydrated: boolean;
-  gitBranch: string | null;
   // Pending interactive request (permission or user question)
   pendingRequest: PendingRequest;
   // Chat settings
@@ -105,12 +111,12 @@ export interface UseChatWebSocketReturn {
   queuedMessages: QueuedMessage[];
   // Latest thinking content from extended thinking mode
   latestThinking: string | null;
+  promptReview?: PromptReview;
+  deliveryReady?: boolean;
   // Pending messages awaiting backend confirmation (Map from ID to content for recovery)
   pendingMessages: Map<string, PendingMessageContent>;
   // Context compaction state
   isCompacting: boolean;
-  // Task notifications from SDK
-  taskNotifications: { id: string; message: string; timestamp: string }[];
   // Slash commands from CLI initialize response
   slashCommands: CommandInfo[];
   // Whether slash commands have finished loading for this session
@@ -122,8 +128,6 @@ export interface UseChatWebSocketReturn {
   acpPlans: AcpPlanCollection | null;
   // ACP agent-provided config options for config selector UI
   acpConfigOptions: AcpConfigOption[] | null;
-  // Tool progress map (includes ACP locations for click-to-open)
-  toolProgress: Map<string, ToolProgressInfo>;
   // Actions
   sendMessage: (text: string, options?: SendMessageOptions) => void;
   stopChat: () => void;
@@ -141,8 +145,6 @@ export interface UseChatWebSocketReturn {
   resumeQueuedMessages: () => void;
   // ACP config option action
   setConfigOption: (configId: string, value: string) => void;
-  // Refs
-  inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }
 
 // =============================================================================
@@ -211,10 +213,19 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     cancelConnectLoadingRef.current = null;
   }, []);
 
+  const {
+    handoffRef,
+    connect: connectDelivery,
+    disconnect: disconnectDelivery,
+    refresh,
+    review: promptReview,
+    ready: deliveryReady,
+  } = usePromptDelivery(dbSessionId, sendRef);
   const chat = useChatState({
+    handoffRef,
+    onPromptChange: refresh,
     dbSessionId,
     send: useCallback<WebSocketSend>((message, options) => sendRef.current(message, options), []),
-    connected: false, // Transport lifecycle is forwarded through handleDisconnected below.
   });
   // The hydration markers are reducer state: SESSION_HYDRATED records one, and a
   // session switch (SESSION_SWITCH_START) clears both, so switching A -> B -> A
@@ -338,6 +349,7 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
   const handleConnected = useCallback(() => {
     replayAssembler.current.reset();
     chat.dispatch({ type: 'CONNECTION_CHANGED' });
+    connectDelivery(chat.dispatch);
     const hasHydratedSession = dbSessionId !== null && hydratedSessionIdRef.current === dbSessionId;
     clearConnectLoadingTimeout();
     cancelConnectLoadingRef.current = scheduleConnectLoadingStart({
@@ -355,13 +367,14 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     offeredMetadataRef.current = offered;
     scheduleLoadRetry(loadGeneration, loadRequestId, offered);
     sendLoadSession(sendRef.current, loadRequestId, offered); // Hydrates via snapshot or replay batch
-  }, [chat.dispatch, clearConnectLoadingTimeout, dbSessionId, scheduleLoadRetry]);
+  }, [chat.dispatch, clearConnectLoadingTimeout, dbSessionId, scheduleLoadRetry, connectDelivery]);
 
   // Handle disconnection - clear loading state to avoid stuck spinner
   const handleDisconnected = useCallback(() => {
     replayAssembler.current.reset();
     offeredMetadataRef.current = null;
     chat.dispatch({ type: 'CONNECTION_CHANGED' });
+    disconnectDelivery();
     chat.handleDisconnected();
     currentLoadRequestIdRef.current = null;
     exhaustedLoadRequestIdRef.current = null;
@@ -369,7 +382,13 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     clearLoadTimeout();
     clearConnectLoadingTimeout();
     chat.dispatch({ type: 'SESSION_LOADING_END' });
-  }, [chat.dispatch, chat.handleDisconnected, clearConnectLoadingTimeout, clearLoadTimeout]);
+  }, [
+    chat.dispatch,
+    chat.handleDisconnected,
+    clearConnectLoadingTimeout,
+    clearLoadTimeout,
+    disconnectDelivery,
+  ]);
 
   // Ensure pending load timers cannot fire after unmount.
   useEffect(() => {
@@ -440,7 +459,6 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     sessionStatus: chat.sessionStatus,
     processStatus: chat.processStatus,
     sessionRuntime: chat.sessionRuntime,
-    gitBranch: chat.gitBranch,
     pendingRequest: chat.pendingRequest,
     chatSettings: chat.chatSettings,
     chatCapabilities: chat.chatCapabilities,
@@ -451,15 +469,15 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     queuedMessages: chat.queuedMessages,
     latestThinking: chat.latestThinking,
     pendingMessages: chat.pendingMessages,
+    promptReview,
+    deliveryReady,
     isCompacting: chat.isCompacting,
-    taskNotifications: chat.taskNotifications,
     slashCommands: chat.slashCommands,
     slashCommandsLoaded: chat.slashCommandsLoaded,
     tokenStats: chat.tokenStats,
     acpPlan: chat.acpPlan,
     acpPlans: chat.acpPlans,
     acpConfigOptions: chat.acpConfigOptions,
-    toolProgress: chat.toolProgress,
     // Actions from chat
     sendMessage: chat.sendMessage,
     stopChat: chat.stopChat,
@@ -475,7 +493,5 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     steerQueuedMessage: chat.steerQueuedMessage,
     resumeQueuedMessages: chat.resumeQueuedMessages,
     setConfigOption: chat.setConfigOption,
-    // Refs from chat
-    inputRef: chat.inputRef,
   };
 }

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { deriveWorkspaceFlowState } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import {
   type SnapshotUpdateInput,
@@ -43,11 +42,6 @@ describe('PR monitoring projection', () => {
   const store = new WorkspaceSnapshotStore();
   it('shows failed CI and paused delivery as waiting without reporting live agent work', () => {
     store.configure({
-      deriveFlowState: (input) =>
-        deriveWorkspaceFlowState({
-          ...input,
-          prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-        }),
       deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
     store.upsert(

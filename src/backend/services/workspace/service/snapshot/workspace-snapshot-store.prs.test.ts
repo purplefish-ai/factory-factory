@@ -20,13 +20,6 @@ const second = { ...first, id: 'pr-2', number: 2 };
 function createStore() {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: () => ({
-      phase: 'NO_PR',
-      ciObservation: 'CHECKS_UNKNOWN',
-      hasActivePr: false,
-      isWorking: false,
-      shouldAnimateRatchetButton: false,
-    }),
     deriveSidebarStatus: () => ({ activityState: 'IDLE', ciState: 'NONE' }),
   });
   return store;
@@ -287,7 +280,7 @@ describe('snapshot PR changes', () => {
       200
     );
 
-    expect(result).toEqual({ accepted: true, changed: false, emitted: false });
+    expect(result).toEqual({ accepted: true, prAccepted: true, changed: false, emitted: false });
     expect(store.getByWorkspaceId('ws-1')).toMatchObject({
       prs: [first, second],
       version: 1,
@@ -305,6 +298,7 @@ describe('snapshot PR changes', () => {
     store.upsert('ws-1', { projectId: 'project-1', prs: [first, second] }, 'seed', 100);
     expect(store.upsert('ws-1', { prs }, 'reconciliation', 200)).toEqual({
       accepted: true,
+      prAccepted: true,
       changed: true,
       emitted: true,
     });

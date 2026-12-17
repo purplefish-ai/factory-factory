@@ -6,12 +6,19 @@ import type { WebSocket, WebSocketServer } from 'ws';
 import type { AppContext } from '@/backend/app-context';
 import { WS_READY_STATE } from '@/backend/constants/websocket';
 import { MAX_WEBSOCKET_STREAM_BUFFERED_BYTES } from '@/backend/lib/websocket-send';
+import {
+  allowedOrigin,
+  expectUpgradeRejected,
+  unauthorizedOrigin,
+  missingOrigin,
+  rejectedAddresses,
+  createRejectionContext,
+} from './upgrade-rejection.test-helpers';
 
 const mockPtyWrite = vi.fn();
 const mockPtyResize = vi.fn();
 const mockPtyKill = vi.fn();
 const mockPtySpawn = vi.fn();
-const allowedOrigin = 'http://localhost:3000';
 
 let onDataCallback: ((data: string) => void) | null = null;
 let onExitCallback: ((event: { exitCode: number }) => void) | null = null;
@@ -72,40 +79,13 @@ describe('createSetupTerminalUpgradeHandler', () => {
     mockPtySpawn.mockReturnValue(createMockPty());
   });
 
-  it('rejects upgrades from unauthorized origins before opening a WebSocket', () => {
-    const logger = createLogger();
-    const configService = {
-      getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-    };
-    const appContext = {
-      services: {
-        createLogger: vi.fn(() => logger),
-        configService,
-      },
-    } as unknown as AppContext;
-
-    const handler = createSetupTerminalUpgradeHandler(appContext);
-    const ws = new MockWebSocket();
-    const wss = createWss(ws);
-    const request = {
-      headers: { origin: 'https://evil-attacker.com' },
-    } as IncomingMessage;
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wsAliveMap = new WeakMap<WebSocket, boolean>();
-
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/setup-terminal'),
-      wss,
-      wsAliveMap
+  it('rejects unauthorized origins before opening a WebSocket', () => {
+    const { appContext, logger } = createRejectionContext();
+    expectUpgradeRejected(
+      createSetupTerminalUpgradeHandler(appContext),
+      '/setup-terminal',
+      unauthorizedOrigin
     );
-
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('400 Bad Request'));
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('Unauthorized origin'));
-    expect(socket.destroy).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalledWith(
       'Rejected setup terminal connection from unauthorized origin',
       { origin: 'https://evil-attacker.com' }
@@ -113,116 +93,20 @@ describe('createSetupTerminalUpgradeHandler', () => {
   });
 
   it('rejects upgrades without an Origin header before opening a WebSocket', () => {
-    const logger = createLogger();
-    const configService = {
-      getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-    };
-    const appContext = {
-      services: {
-        createLogger: vi.fn(() => logger),
-        configService,
-      },
-    } as unknown as AppContext;
-
-    const handler = createSetupTerminalUpgradeHandler(appContext);
-    const ws = new MockWebSocket();
-    const wss = createWss(ws);
-    const request = {} as IncomingMessage;
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wsAliveMap = new WeakMap<WebSocket, boolean>();
-
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/setup-terminal'),
-      wss,
-      wsAliveMap
+    const { appContext, logger } = createRejectionContext();
+    expectUpgradeRejected(
+      createSetupTerminalUpgradeHandler(appContext),
+      '/setup-terminal',
+      missingOrigin
     );
-
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('400 Bad Request'));
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('Missing Origin header'));
-    expect(socket.destroy).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalledWith(
       'Rejected setup terminal connection without Origin header'
     );
   });
 
-  it('rejects untrusted remote addresses before opening a WebSocket', () => {
-    const logger = createLogger();
-    const configService = {
-      getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin], trustedLocalCidrs: [] })),
-    };
-    const appContext = {
-      services: {
-        createLogger: vi.fn(() => logger),
-        configService,
-      },
-    } as unknown as AppContext;
-
-    const handler = createSetupTerminalUpgradeHandler(appContext);
-    const ws = new MockWebSocket();
-    const wss = createWss(ws);
-    const request = {
-      headers: { origin: allowedOrigin },
-      socket: { remoteAddress: '203.0.113.10' },
-    } as unknown as IncomingMessage;
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wsAliveMap = new WeakMap<WebSocket, boolean>();
-
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/setup-terminal'),
-      wss,
-      wsAliveMap
-    );
-
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('403 Forbidden'));
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('Untrusted remote address'));
-    expect(socket.destroy).toHaveBeenCalledTimes(1);
-  });
-
-  it('rejects forwarded local upgrades before opening a WebSocket', () => {
-    const logger = createLogger();
-    const configService = {
-      getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin], trustedLocalCidrs: [] })),
-    };
-    const appContext = {
-      services: {
-        createLogger: vi.fn(() => logger),
-        configService,
-      },
-    } as unknown as AppContext;
-
-    const handler = createSetupTerminalUpgradeHandler(appContext);
-    const ws = new MockWebSocket();
-    const wss = createWss(ws);
-    const request = {
-      headers: { origin: allowedOrigin, 'x-forwarded-for': '203.0.113.10' },
-      socket: { remoteAddress: '127.0.0.1' },
-    } as unknown as IncomingMessage;
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wsAliveMap = new WeakMap<WebSocket, boolean>();
-
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/setup-terminal'),
-      wss,
-      wsAliveMap
-    );
-
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('403 Forbidden'));
-    expect(socket.write).toHaveBeenCalledWith(
-      expect.stringContaining('Forwarded WebSocket upgrades are not trusted')
-    );
-    expect(socket.destroy).toHaveBeenCalledTimes(1);
+  it.each(rejectedAddresses)('rejects $name before opening a WebSocket', (test) => {
+    const { appContext } = createRejectionContext();
+    expectUpgradeRejected(createSetupTerminalUpgradeHandler(appContext), '/setup-terminal', test);
   });
 
   it('accepts upgrades from configured allowed origins', () => {

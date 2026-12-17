@@ -16,7 +16,13 @@ import {
   type PRDeliveryRequest,
 } from '@/shared/pr-monitoring';
 import { prDeliveryRequestSchema } from '@/shared/schemas/pr-event.schema';
+import type { Prisma } from '@prisma-gen/client';
 export interface PRBackgroundDeliveryPort {
+  bindAttempt?(
+    tx: Prisma.TransactionClient,
+    delivery: ClaimedPRDelivery,
+    attemptId: string
+  ): Promise<boolean>;
   prepare(input: {
     sessionId: string;
     request: PRDeliveryRequest;
@@ -224,6 +230,33 @@ export class SessionBackgroundDeliveryService {
       }
     }
     return false;
+  }
+  captureSource(message: QueuedMessage) {
+    const entry = this.deliveries.get(message.id);
+    const bind = this.port?.bindAttempt?.bind(this.port);
+    if (!entry || entry.message !== message || !bind) {
+      return null;
+    }
+    const { delivery } = entry;
+    return {
+      member: { kind: 'pr' as const, id: delivery.deliveryId, revision: delivery.attempt },
+      bindAttempt: (
+        tx: Prisma.TransactionClient,
+        id: string,
+        revision: number,
+        attemptId: string
+      ) =>
+        this.deliveries.get(message.id) === entry &&
+        delivery.deliveryId === id &&
+        delivery.attempt === revision
+          ? bind(tx, delivery, attemptId)
+          : Promise.resolve(false),
+      applyDisposition: async (_attemptId: string, outcome: string) => {
+        if (outcome === 'received' && this.deliveries.get(message.id) === entry) {
+          await this.complete(message);
+        }
+      },
+    };
   }
   async validate(message: QueuedMessage) {
     const entry = this.deliveries.get(message.id);

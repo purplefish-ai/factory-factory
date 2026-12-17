@@ -1,19 +1,13 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { userSettingsService } from '@/backend/services/settings';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
-import type { PrismaClient } from '@prisma-gen/client';
 import { userSettingsRouter } from './user-settings.trpc';
 import { voiceRouter } from './voice.trpc';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
@@ -29,22 +23,13 @@ const services = { cryptoService, userSettingsQueryService: userSettingsService 
 const voice = voiceRouter.createCaller(unsafeCoerce({ appContext: { services } }));
 const settings = userSettingsRouter.createCaller(unsafeCoerce({ appContext: { services } }));
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
 beforeEach(async () => {
   await db.prisma.userSettings.deleteMany();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-});
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
 });
 
 async function storedKey() {

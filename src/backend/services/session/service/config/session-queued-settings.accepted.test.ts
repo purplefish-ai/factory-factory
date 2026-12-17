@@ -23,11 +23,11 @@ const queued = () => ({
 describe('accepted queued settings survive runtime changes', () => {
   it('preserves accepted live edits after the runtime is replaced', async () => {
     const h = setupAuthority();
-    await h.service.setSessionConfigOption('session', 'model', 'second');
+    await h.service.mutations.setSessionConfigOption('session', 'model', 'second');
     const replacement = createTestProcessHandle({ provider: 'CODEX', providerSessionId: 'thread' });
     replacement.configOptions = configOptions('second');
     h.runtime.getClient.mockReturnValue(replacement);
-    expect(h.service.resolveQueuedMessageSettings('session', queued())).toMatchObject({
+    expect(h.service.mutations.resolveQueuedMessageSettings('session', queued())).toMatchObject({
       selectedModel: 'second',
       reasoningEffort: 'low',
     });
@@ -45,21 +45,25 @@ describe('accepted queued settings survive runtime changes', () => {
       h.runtime.getClient.mockReturnValue(undefined);
       const value =
         configId === 'model' ? 'second' : configId === 'reasoning_effort' ? 'low' : 'default';
-      await h.service.setSessionConfigOption('session', configId, value);
+      await h.service.mutations.setSessionConfigOption('session', configId, value);
       const expected =
         configId === 'model'
           ? { selectedModel: 'second', reasoningEffort: 'low' }
           : configId === 'reasoning_effort'
             ? { reasoningEffort: 'low' }
             : { planModeEnabled: false };
-      expect(h.service.resolveQueuedMessageSettings('session', queued())).toMatchObject(expected);
+      expect(h.service.mutations.resolveQueuedMessageSettings('session', queued())).toMatchObject(
+        expected
+      );
       const replacement = createTestProcessHandle({
         provider: 'CODEX',
         providerSessionId: 'thread',
       });
       replacement.configOptions = configOptions('second');
       h.runtime.getClient.mockReturnValue(replacement);
-      expect(h.service.resolveQueuedMessageSettings('session', queued())).toMatchObject(expected);
+      expect(h.service.mutations.resolveQueuedMessageSettings('session', queued())).toMatchObject(
+        expected
+      );
     }
   );
 
@@ -71,10 +75,10 @@ describe('accepted queued settings survive runtime changes', () => {
       configOptions: h.handle.configOptions,
     });
     h.runtime.getClient.mockReturnValue(undefined);
-    await h.service.setSessionModel('session', 'second', 'user');
-    expect(h.service.resolveQueuedMessageSettings('session', queued()).selectedModel).toBe(
-      'second'
-    );
+    await h.service.mutations.setSessionModel('session', 'second', 'user');
+    expect(
+      h.service.mutations.resolveQueuedMessageSettings('session', queued()).selectedModel
+    ).toBe('second');
   });
 
   it.each(['generic', 'model'] as const)(
@@ -88,10 +92,10 @@ describe('accepted queued settings survive runtime changes', () => {
         return await read(sessionId);
       });
       await (kind === 'generic'
-        ? h.service.setSessionConfigOption('session', 'model', 'second')
-        : h.service.setSessionModel('session', 'second', 'user'));
+        ? h.service.mutations.setSessionConfigOption('session', 'model', 'second')
+        : h.service.mutations.setSessionModel('session', 'second', 'user'));
       expect(h.runtime.setSessionModel).toHaveBeenCalledWith('session', 'second');
-      expect(h.service.resolveQueuedMessageSettings('session', queued())).toMatchObject({
+      expect(h.service.mutations.resolveQueuedMessageSettings('session', queued())).toMatchObject({
         selectedModel: 'second',
         reasoningEffort: 'low',
       });
@@ -106,17 +110,19 @@ describe('accepted queued settings survive runtime changes', () => {
       configOptions: h.handle.configOptions,
     });
     h.runtime.getClient.mockReturnValue(undefined);
-    await h.service.setSessionReasoningEffort('session', 'low', 'user');
-    expect(h.service.resolveQueuedMessageSettings('session', queued()).reasoningEffort).toBe(
-      'high'
-    );
+    await h.service.mutations.setSessionReasoningEffort('session', 'low', 'user');
+    expect(
+      h.service.mutations.resolveQueuedMessageSettings('session', queued()).reasoningEffort
+    ).toBe('high');
   });
 
   it('releases retained intent on permanent deletion', async () => {
     const h = setupAuthority();
-    await h.service.setSessionConfigOption('session', 'model', 'second');
+    await h.service.mutations.setSessionConfigOption('session', 'model', 'second');
     h.service.releaseSessionConfiguration('session');
-    expect(h.service.resolveQueuedMessageSettings('session', queued()).selectedModel).toBe('first');
+    expect(
+      h.service.mutations.resolveQueuedMessageSettings('session', queued()).selectedModel
+    ).toBe('first');
   });
 
   it('does not retain an unfinished edit rejected by runtime replacement', async () => {
@@ -127,12 +133,14 @@ describe('accepted queued settings survive runtime changes', () => {
       writingStarted.resolve();
       return writing.promise;
     });
-    const edit = h.service.setSessionConfigOption('session', 'model', 'second');
+    const edit = h.service.mutations.setSessionConfigOption('session', 'model', 'second');
     await writingStarted.promise;
     h.runtime.getClient.mockReturnValue(createTestProcessHandle());
     writing.resolve({ configOptions: configOptions('second') });
     await expect(edit).rejects.toThrow('Session runtime changed');
-    expect(h.service.resolveQueuedMessageSettings('session', queued()).selectedModel).toBe('first');
+    expect(
+      h.service.mutations.resolveQueuedMessageSettings('session', queued()).selectedModel
+    ).toBe('first');
   });
 
   it('does not retain a rejected inactive edit', async () => {
@@ -144,8 +152,10 @@ describe('accepted queued settings survive runtime changes', () => {
     });
     h.runtime.getClient.mockReturnValue(undefined);
     await expect(
-      h.service.setSessionConfigOption('session', 'model', 'unsupported')
+      h.service.mutations.setSessionConfigOption('session', 'model', 'unsupported')
     ).rejects.toThrow('Unsupported');
-    expect(h.service.resolveQueuedMessageSettings('session', queued()).selectedModel).toBe('first');
+    expect(
+      h.service.mutations.resolveQueuedMessageSettings('session', queued()).selectedModel
+    ).toBe('first');
   });
 });

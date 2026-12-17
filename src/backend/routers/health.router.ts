@@ -10,7 +10,7 @@ import { eventLoopMonitor } from '@/backend/lib/event-loop-monitor';
 
 export function createHealthRouter(appContext: AppContext): Router {
   const router = Router();
-  const { configService, createLogger, settingsHealthService, rateLimiter, sessionDomainService } =
+  const { configService, createLogger, settingsHealthService, sessionDomainService } =
     appContext.services;
   const logger = createLogger('health-route');
 
@@ -53,47 +53,31 @@ export function createHealthRouter(appContext: AppContext): Router {
 
   /**
    * GET /health/all
-   * Comprehensive health check - database + rate limiter status, plus
+   * Comprehensive health check - database status, plus
    * event-loop lag since the previous call and the session runtime
    * combinations counted since start (observation for the runtime redesign)
    */
   router.get('/all', async (_req, res) => {
-    const checks: Record<string, { status: string; details?: unknown }> = {};
+    let database: { status: 'ok' | 'error'; details?: string };
 
     try {
       await settingsHealthService.checkDatabaseConnection();
-      checks.database = { status: 'ok' };
+      database = { status: 'ok' };
     } catch (error) {
-      checks.database = {
+      database = {
         status: 'error',
         details: error instanceof Error ? error.message : 'Unknown error',
       };
     }
 
-    const apiUsage = rateLimiter.getApiUsageStats();
-    checks.rateLimiter = {
-      status: apiUsage.isRateLimited ? 'degraded' : 'ok',
-      details: {
-        requestsLastMinute: apiUsage.requestsLastMinute,
-        isRateLimited: apiUsage.isRateLimited,
-      },
-    };
-
-    const statuses = Object.values(checks).map((c) => c.status);
-
     // Informational only: lag does not change the overall status.
     const eventLoop = eventLoopMonitor.read();
-    let overallStatus = 'ok';
-    if (statuses.includes('error')) {
-      overallStatus = 'error';
-    } else if (statuses.includes('degraded')) {
-      overallStatus = 'degraded';
-    }
 
+    const overallStatus = database.status;
     res.status(overallStatus === 'error' ? HTTP_STATUS.SERVICE_UNAVAILABLE : HTTP_STATUS.OK).json({
       status: overallStatus,
       timestamp: new Date().toISOString(),
-      checks,
+      checks: { database },
       ...(eventLoop ? { eventLoop } : {}),
       sessionRuntimeCombinations: sessionDomainService.runtimeCombinations.counts(),
     });

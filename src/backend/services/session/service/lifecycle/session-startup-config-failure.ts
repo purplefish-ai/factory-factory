@@ -9,6 +9,7 @@ import { toErrorMessage } from '@/backend/services/session/service/errors/sessio
 import { requestsStartupCleanup } from '@/backend/services/session/service/event-agent/event-session-startup';
 import type { AcpEventProcessor } from '@/backend/services/session/service/events/acp-event-processor';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { SessionRuntimeMachine } from '@/backend/services/session/service/store/session-runtime-machine';
 import type { SessionLifecycleGate } from './session-lifecycle-gate';
 import type { StartSessionOptions } from './session-startup-options';
 import type { StopSessionOptions } from './session-termination.coordinator';
@@ -58,13 +59,10 @@ export async function stopStartupConfigurationFailure(
       canUpdateFailureState() &&
       deps.lifecycleGate.isGenerationCurrent(sessionId, stopReservation.generation)
     ) {
-      deps.sessionDomainService.setRuntimeSnapshot(sessionId, {
-        phase: 'error',
-        processState: 'stopped',
-        activity: 'IDLE',
-        errorMessage: `Failed to start agent: ${toErrorMessage(error)}`,
-        updatedAt: new Date().toISOString(),
-      });
+      deps.sessionDomainService.setRuntimeSnapshot(
+        sessionId,
+        SessionRuntimeMachine.failed('stopped', `Failed to start agent: ${toErrorMessage(error)}`)
+      );
     }
   } finally {
     try {

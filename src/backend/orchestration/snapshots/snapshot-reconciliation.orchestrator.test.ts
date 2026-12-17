@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SnapshotUpdateInput, WorkspaceSnapshotEntry } from '@/backend/services/workspace';
-import { deriveWorkspaceFlowState } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import {
   createMockBridges,
@@ -282,11 +281,6 @@ describe('SnapshotReconciliationService', () => {
       >('@/backend/services/workspace');
       const store = new WorkspaceSnapshotStore();
       store.configure({
-        deriveFlowState: (input) =>
-          deriveWorkspaceFlowState({
-            ...input,
-            prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-          }),
         deriveSidebarStatus: deriveWorkspaceSidebarStatus,
       });
       store.upsert('ws-stale', { projectId: 'proj-1' }, 'reconciliation', 1);
@@ -377,11 +371,6 @@ describe('SnapshotReconciliationService', () => {
       >('@/backend/services/workspace');
       const snapshotStore = new WorkspaceSnapshotStore();
       snapshotStore.configure({
-        deriveFlowState: (input) =>
-          deriveWorkspaceFlowState({
-            ...input,
-            prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-          }),
         deriveSidebarStatus: deriveWorkspaceSidebarStatus,
       });
       snapshotStore.upsert('ws-1', fields, 'reconciliation', 100);

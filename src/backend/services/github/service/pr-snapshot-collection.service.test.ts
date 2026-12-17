@@ -203,8 +203,16 @@ describe('PRSnapshotService collection targets', () => {
   it('does not observe when discovery loses its claim', async () => {
     bridge.attachDiscoveredPRsIfClaimMatches.mockResolvedValue([]);
     expect(
-      await prSnapshotService.attachDiscoveredPRAndRefresh('w', makePR('a').url, claim)
-    ).toEqual({ success: false, reason: 'claim_stale' });
+      await prSnapshotService.attachDiscoveredPRsAndRefresh('w', [makePR('a').url], claim)
+    ).toBe(0);
+    expect(observe).not.toHaveBeenCalled();
+  });
+  it('propagates attachment failures to the scheduler without observing', async () => {
+    const failure = new Error('database unavailable');
+    bridge.attachDiscoveredPRsIfClaimMatches.mockRejectedValueOnce(failure);
+    await expect(
+      prSnapshotService.attachDiscoveredPRsAndRefresh('w', [makePR('a').url], claim)
+    ).rejects.toBe(failure);
     expect(observe).not.toHaveBeenCalled();
   });
   it('counts retained discoveries even when snapshots fail', async () => {

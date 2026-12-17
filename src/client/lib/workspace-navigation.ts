@@ -4,7 +4,11 @@ import {
   selectPendingSession,
 } from '@/shared/session-runtime';
 import { getProjectSectionPath } from './project-navigation';
-import { type AttentionRow, visiblePendingRequestType } from './workspace-attention';
+import { type AttentionRow, isTurnHandoff, visiblePendingRequestType } from './workspace-attention';
+
+// Workspace rows share their URLs with explicit reply links. Only ordinary
+// in-app switches prefer the chat's saved position over the inferred reply.
+export const WORKSPACE_SWITCH_STATE = 'workspace-switch';
 
 export interface WorkspaceTarget {
   workspaceId: string;
@@ -32,17 +36,14 @@ export function getWorkspaceTarget(workspace: AttentionRow): WorkspaceTarget {
         sessionId: findWorkspaceSessionRuntimeError(sessionSummaries)?.sessionId,
       };
     }
-  }
-  if (
-    (workspace.kanbanColumn === 'WAITING' && workspace.statusReason?.code === 'TURN_ACTION') ||
-    (workspace.kanbanColumn === 'DONE' && workspace.statusReason?.code === 'ANSWER_AVAILABLE')
-  ) {
-    const session = selectActionSession(sessionSummaries ?? []);
-    return {
-      workspaceId,
-      sessionId: session?.sessionId,
-      messageId: session?.inferredAction?.sourceMessageId,
-    };
+    if (isTurnHandoff(workspace.statusReason?.code)) {
+      const session = selectActionSession(sessionSummaries ?? []);
+      return {
+        workspaceId,
+        sessionId: session?.sessionId,
+        messageId: session?.inferredAction?.sourceMessageId,
+      };
+    }
   }
   return { workspaceId };
 }

@@ -2,22 +2,14 @@ import { EventEmitter, once } from 'node:events';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
 import { PR_DETACHED, PR_SNAPSHOT_UPDATED, PR_URL_ATTACHED } from '@/backend/services/github';
-import {
-  deriveWorkspaceFlowState,
-  SNAPSHOT_CHANGED,
-  WorkspaceSnapshotStore,
-} from '@/backend/services/workspace';
+import { RUN_SCRIPT_STATUS_CHANGED } from '@/backend/services/run-script';
+import { SNAPSHOT_CHANGED, WorkspaceSnapshotStore } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { createEventCollectorOrchestrator } from './event-collector.orchestrator';
 
 function createHarness(prState: 'OPEN' | 'MERGED' | 'CLOSED' | null = 'OPEN') {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
   });
   if (prState) {
@@ -52,6 +44,7 @@ function createHarness(prState: 'OPEN' | 'MERGED' | 'CLOSED' | null = 'OPEN') {
   const checkWorkspaceById = vi.fn().mockResolvedValue(null);
   const ratchetService = Object.assign(new EventEmitter(), { checkWorkspaceById });
   const workspaceStateMachine = new EventEmitter();
+  const runScriptStateMachine = new EventEmitter();
   const collector = createEventCollectorOrchestrator({
     createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
     getWorkspaceLinearContext,
@@ -59,7 +52,7 @@ function createHarness(prState: 'OPEN' | 'MERGED' | 'CLOSED' | null = 'OPEN') {
     prSnapshotService,
     prFetchCoordinator: { removeWorkspace: vi.fn() },
     ratchetService,
-    runScriptStateMachine: new EventEmitter(),
+    runScriptStateMachine,
     sessionDomainService: new EventEmitter(),
     workspaceActivityService: Object.assign(new EventEmitter(), { clearWorkspace: vi.fn() }),
     workspaceStateMachine,
@@ -116,6 +109,7 @@ function createHarness(prState: 'OPEN' | 'MERGED' | 'CLOSED' | null = 'OPEN') {
     prSnapshotService,
     checkWorkspaceById,
     ratchetService,
+    runScriptStateMachine,
     workspaceStateMachine,
   };
 }
@@ -127,6 +121,73 @@ describe('Linear completion on PR merge', () => {
       acceptMerge();
       acceptMerge();
       await settleCompletions();
+      expect(markIssueCompleted).toHaveBeenCalledExactlyOnceWith('test-key', 'issue-1');
+    } finally {
+      collector.stop();
+    }
+  });
+
+  it('ignores a superseded merge even when the same flush accepts a run script update', async () => {
+    const {
+      collector,
+      emitMerge,
+      findRatchetProjection,
+      runScriptStateMachine,
+      markIssueCompleted,
+      checkWorkspaceById,
+      store,
+    } = createHarness();
+    const read = Promise.withResolvers<unknown>();
+    findRatchetProjection.mockReturnValueOnce(read.promise);
+    try {
+      emitMerge();
+      expect(findRatchetProjection).toHaveBeenCalledWith('ws-1');
+      store.upsert(
+        'ws-1',
+        {
+          prNumber: 8,
+          prUrl: 'https://github.com/org/repo/pull/8',
+          prState: 'OPEN',
+          prCollectionRevision: 2,
+        },
+        'reconciliation',
+        2
+      );
+      runScriptStateMachine.emit(RUN_SCRIPT_STATUS_CHANGED, {
+        workspaceId: 'ws-1',
+        toStatus: 'RUNNING',
+      });
+      read.resolve({
+        status: 'READY',
+        prNumber: 7,
+        prUrl: 'https://github.com/org/repo/pull/7',
+        prState: 'MERGED',
+        prCollectionRevision: 1,
+        prCiStatus: 'SUCCESS',
+        prUpdatedAt: null,
+        ratchetState: 'MERGED',
+        ratchetEnabled: true,
+        prHasMergeConflict: false,
+      });
+      await settleCompletions();
+      expect(store.getByWorkspaceId('ws-1')).toMatchObject({
+        prNumber: 8,
+        prState: 'OPEN',
+        runScriptStatus: 'RUNNING',
+      });
+      expect.soft(markIssueCompleted).not.toHaveBeenCalled();
+      expect(checkWorkspaceById).not.toHaveBeenCalled();
+    } finally {
+      collector.stop();
+    }
+  });
+
+  it('completes an authoritative merge before the snapshot store is seeded', async () => {
+    const { collector, acceptMerge, markIssueCompleted, store } = createHarness(null);
+    try {
+      acceptMerge();
+      await settleCompletions();
+      expect(store.getByWorkspaceId('ws-1')).toBeUndefined();
       expect(markIssueCompleted).toHaveBeenCalledExactlyOnceWith('test-key', 'issue-1');
     } finally {
       collector.stop();
@@ -562,16 +623,6 @@ it.each(['ARCHIVED', 'STOPPED'] as const)(
   }
 );
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
-
 // Drain the projection and completion promise continuations after releasing any
 // gates. Both are backed by in-memory mocks, with no I/O left to schedule work.
 async function settleCompletions() {
@@ -607,8 +658,8 @@ describe.each(['removal', 'restart'] as const)('Linear completion after %s', (cl
     'fences a late %s finalization from a new running attempt',
     async (result) => {
       const { collector, acceptMerge, markIssueCompleted } = createHarness();
-      const first = deferred<boolean>();
-      const second = deferred<boolean>();
+      const first = Promise.withResolvers<boolean>();
+      const second = Promise.withResolvers<boolean>();
       markIssueCompleted.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
       try {
         acceptMerge();
@@ -640,7 +691,7 @@ describe.each(['removal', 'restart'] as const)('Linear completion after %s', (cl
 
   it('does not restore cleared tracking when admitted work succeeds later', async () => {
     const { collector, acceptMerge, markIssueCompleted } = createHarness();
-    const first = deferred<boolean>();
+    const first = Promise.withResolvers<boolean>();
     markIssueCompleted.mockReturnValueOnce(first.promise);
     try {
       acceptMerge();
@@ -660,7 +711,7 @@ describe.each(['removal', 'restart'] as const)('Linear completion after %s', (cl
   it('allows an admitted context lookup to continue after tracking cleanup', async () => {
     const { collector, acceptMerge, getWorkspaceLinearContext, markIssueCompleted } =
       createHarness();
-    const context = deferred<{ apiKey: string; linearIssueId: string }>();
+    const context = Promise.withResolvers<{ apiKey: string; linearIssueId: string }>();
     getWorkspaceLinearContext.mockReturnValueOnce(context.promise);
     try {
       acceptMerge();

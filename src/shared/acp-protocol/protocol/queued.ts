@@ -23,6 +23,7 @@ export interface MessageAttachment {
  * This type is shared between frontend and backend.
  */
 export interface QueuedMessage {
+  durable?: { revision: number; generation: string; groupId: string | null };
   source?: { type: 'pr_event'; request: PRDeliveryRequest };
   id: string;
   text: string;

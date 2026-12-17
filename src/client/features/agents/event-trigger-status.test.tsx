@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { managedTriggerSchema } from '@/shared/agent-management';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import {
   backendEnable,
   backendExpireActivation,
@@ -133,19 +133,13 @@ describe('describeSourceHealth', () => {
 });
 
 describe('EventTriggerCard', () => {
-  let root: Root;
+  let root: TestRoot;
   let container: HTMLDivElement;
   beforeEach(() => {
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    container = document.createElement('div');
-    document.body.append(container);
-    root = createRoot(container);
+    root = createTestRoot();
+    container = root.container;
   });
-  afterEach(async () => {
-    await act(() => root.unmount());
-    container.remove();
-    vi.unstubAllGlobals();
-  });
+  afterEach(() => root.cleanup());
 
   it('states the trigger plainly and keeps raw JSON and revisions in collapsed details', async () => {
     await act(() =>
@@ -183,19 +177,13 @@ describe('a Slack trigger waiting for its test message', () => {
   const enabled = backendEnable(agent);
   const startingSlack = enabled.configuredTriggers[0]!;
   const ready = { state: 'READY' as const, reasonCode: null, updatedAt };
-  let root: Root;
+  let root: TestRoot;
   let container: HTMLDivElement;
   beforeEach(() => {
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    container = document.createElement('div');
-    document.body.append(container);
-    root = createRoot(container);
+    root = createTestRoot();
+    container = root.container;
   });
-  afterEach(async () => {
-    await act(() => root.unmount());
-    container.remove();
-    vi.unstubAllGlobals();
-  });
+  afterEach(() => root.cleanup());
 
   it('is stored as the backend writes it: STARTING, not enabled, every channel waiting', () => {
     expect(startingSlack).toMatchObject({

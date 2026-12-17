@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
 import { act, useState } from 'react';
-import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessageAttachment } from '@/lib/chat-protocol';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { usePasteDropHandler } from './use-paste-drop-handler';
 
 const { showError } = vi.hoisted(() => ({ showError: vi.fn() }));
@@ -19,7 +19,7 @@ const existing: MessageAttachment = {
 };
 
 let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let root: TestRoot;
 let clipboard: EventTarget & { read: ReturnType<typeof vi.fn> };
 
 function Composer({ disabled = false, enabled = true }: { disabled?: boolean; enabled?: boolean }) {
@@ -76,20 +76,18 @@ function clipboardItems() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   clipboard = Object.assign(new EventTarget(), { read: vi.fn() });
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: clipboard });
-  host = document.createElement('div');
-  document.body.append(host);
-  root = createRoot(host);
+  root = createTestRoot();
+  host = root.container;
+
   showError.mockClear();
 });
 
 afterEach(async () => {
-  await act(() => root.unmount());
-  host.remove();
-  Reflect.deleteProperty(navigator, 'clipboard');
-  vi.unstubAllGlobals();
+  await root.cleanup(() => {
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
 });
 
 describe('composer clipboard image action', () => {

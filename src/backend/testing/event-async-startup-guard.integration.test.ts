@@ -38,15 +38,15 @@ it.each([
     const { createPRDeliveryPorts } = await vi.importActual<
       typeof import('@/backend/orchestration/pull-requests/pr-delivery-dependencies')
     >('@/backend/orchestration/pull-requests/pr-delivery-dependencies');
-    const { SessionConfigService } = await vi.importActual<
-      typeof import('@/backend/services/session/service/config/session.config.service')
-    >('@/backend/services/session/service/config/session.config.service');
-    const configure = SessionConfigService.prototype.configureQueuedMessage;
+    const { SessionConfigMutations } = await vi.importActual<
+      typeof import('@/backend/services/session/service/config/session-config-mutations')
+    >('@/backend/services/session/service/config/session-config-mutations');
+    const configure = SessionConfigMutations.prototype.configureQueuedMessage;
     const held = boundary();
     let targetId: string | undefined;
     let baselineConfig = 0;
-    vi.spyOn(SessionConfigService.prototype, 'configureQueuedMessage').mockImplementation(
-      async function (this: InstanceType<typeof SessionConfigService>, id, ...args) {
+    vi.spyOn(SessionConfigMutations.prototype, 'configureQueuedMessage').mockImplementation(
+      async function (this: InstanceType<typeof SessionConfigMutations>, id, ...args) {
         targetId = id;
         baselineConfig = providers[2]!.connection.setSessionConfigOption.mock.calls.length;
         const wakeTimestamp = Date.parse(args[0].timestamp);

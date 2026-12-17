@@ -1,4 +1,4 @@
-import { createSessionSwitchResetState } from '@/client/features/chat/reducer/state';
+import { createInitialChatState } from '@/client/features/chat/reducer/state';
 import type { ChatAction, ChatState } from '@/client/features/chat/reducer/types';
 import { deriveSessionUiStatusKind } from '@/shared/session-runtime';
 
@@ -67,7 +67,6 @@ function applyRuntime(state: ChatState, runtime: ChatState['sessionRuntime']): C
 
   return {
     ...next,
-    toolProgress: new Map(),
     isCompacting: false,
   };
 }
@@ -80,14 +79,14 @@ export function reduceSessionSlice(state: ChatState, action: ChatAction): ChatSt
       return applyRuntime(state, action.payload.sessionRuntime);
     case 'SESSION_RUNTIME_UPDATED':
       return applyRuntime(state, action.payload.sessionRuntime);
-    case 'SESSION_SWITCH_START':
-      return {
-        ...state,
-        ...createSessionSwitchResetState(),
-        // Preserve queued messages - they will be reconstructed from replay events,
-        // but preserving them ensures they remain visible during session switch.
+    case 'SESSION_SWITCH_START': {
+      const initial = createInitialChatState({
+        chatSettings: state.chatSettings,
+        // Keep the queue visible until replay replaces it.
         queuedMessages: state.queuedMessages,
-      };
+      });
+      return { ...initial, sessionRuntime: { ...initial.sessionRuntime, phase: 'loading' } };
+    }
     case 'SESSION_LOADING_START': {
       const loadingRuntime = {
         ...state.sessionRuntime,

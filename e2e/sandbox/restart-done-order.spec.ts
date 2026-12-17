@@ -13,11 +13,12 @@ test.afterEach(async () => {
 
 const NAMES = { wren: /donewren/i, kite: /donekite/i };
 
-async function expectDone(page: Page, name: RegExp) {
+async function markDone(page: Page, name: RegExp) {
   const row = page
     .locator('[data-sidebar="content"]')
     .getByRole('listitem')
     .filter({ has: page.getByRole('link', { name }) });
+  await row.getByRole('button', { name: 'Mark done' }).click();
   await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible({
     timeout: 30_000,
   });
@@ -42,11 +43,11 @@ test('Done keeps its newest-first entry order across a server crash and restart'
   await openBoard(page, sandbox);
   await launchWorkspace(page, 'Donewren report', NAMES.wren);
   const wren = workspaceIdOf(page);
-  await expectDone(page, NAMES.wren);
+  await markDone(page, NAMES.wren);
   await openBoard(page, sandbox);
   await launchWorkspace(page, 'Donekite report', NAMES.kite);
   const kite = workspaceIdOf(page);
-  await expectDone(page, NAMES.kite);
+  await markDone(page, NAMES.kite);
   await openBoard(page, sandbox);
   await expect.poll(() => boardOrder(page), { timeout: 60_000 }).toEqual(['kite', 'wren']);
 

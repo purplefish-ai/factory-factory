@@ -103,7 +103,9 @@ describe('server review startup ownership contracts', () => {
         .catch((failure) => failure);
       await held.started;
       expect(await h.service.getOrCreateSessionClient(h.session.id)).toBe(h.handle);
-      const borrower = h.config.setSessionModel(h.session.id, 'third').catch((failure) => failure);
+      const borrower = h.config.mutations
+        .setSessionModel(h.session.id, 'third')
+        .catch((failure) => failure);
       held.release();
       expect(await starting).toEqual(expect.objectContaining({ message: error.message }));
       expect(await readiness).toEqual(expect.objectContaining({ message: error.message }));
@@ -147,24 +149,8 @@ describe('server review startup ownership contracts', () => {
   });
 });
 
-vi.mock('@/backend/services/codex-accounts', () => ({
-  NATIVE_DEFAULT_CODEX_ACCOUNT_ID: 'codex-native-default',
-  codexAccountService: {
-    getRuntimeContext: vi.fn(async (accountId = 'codex-native-default') => ({
-      accountId,
-      homeDir: '/test/codex',
-      sessionsDir: '/test/codex/sessions',
-      env: { CODEX_HOME: '/test/codex' },
-    })),
-    getPreviewRuntimeContext: vi.fn(async ({ accountId = 'codex-native-default' } = {}) => ({
-      accountId,
-      homeDir: '/test/codex',
-      sessionsDir: '/test/codex/sessions',
-      env: { CODEX_HOME: '/test/codex' },
-    })),
-    withAccountReservation: vi.fn(async (input, create) =>
-      create(input.accountId ?? 'codex-native-default')
-    ),
-    getUsage: vi.fn(),
-  },
-}));
+vi.mock('@/backend/services/codex-accounts', () =>
+  import('@/backend/services/session/service/accounts/codex-accounts.test-helpers').then(
+    ({ createCodexAccountsMock }) => createCodexAccountsMock()
+  )
+);

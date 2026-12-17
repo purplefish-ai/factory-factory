@@ -23,15 +23,6 @@ import { createChatRouterServices } from './chat-message-router.test-helpers';
 import { createChatUpgradeHandler } from './chat.handler';
 import { MockWebSocket } from './mock-websocket.test-helpers';
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
 const applications: AppContext[] = [];
 const domains: SessionDomainService[] = [];
 afterEach(() => {
@@ -99,7 +90,7 @@ function setup(
       },
     },
     getCachedCommands: async () => metadata.claudeCommands ?? [],
-    tryDispatchNextMessage: ports.dispatch.tryDispatchNextMessage,
+    projectQueue: async () => undefined,
   });
   const completingLoads = createTestEventLog<Promise<void>>();
   const completeLoad = load.completeLoad.bind(load);
@@ -111,13 +102,13 @@ function setup(
   const app = unsafeCoerce<AppContext>({
     services: {
       sessionCommandFactories: ports.factories,
-      acpRuntimeManager: ports.runtime,
+      humanPrompts: ports.execution,
+      acpRuntimeManager: { isSessionRunning: () => false },
       sessionDomainService: domain,
       sessionLoadService: load,
       sessionLifecycleService: { ...ports.execution.lifecycle, ...ports.startup },
       sessionBackgroundDeliveryService: ports.execution.backgroundDelivery,
       sessionDispatchService: ports.dispatch,
-      sessionService: ports.prompt,
       sessionPermissionService: ports.permission,
       sessionConfigService: ports.config,
       sessionEventBus,
@@ -166,15 +157,14 @@ function frames(ws: MockWebSocket) {
 }
 
 describe('load-session through the actual chat transport', () => {
-  it('sends replay to its requester and runtime to every viewer before pending configuration, and activates initial text after all load updates', async () => {
+  it('sends replay to its requester and runtime to every viewer before pending configuration, without activating initial text', async () => {
     const test = setup();
-    const config = deferred<typeof EMPTY_CHAT_BAR_CAPABILITIES>();
-    const configurationStarted = deferred<void>();
+    const config = Promise.withResolvers<typeof EMPTY_CHAT_BAR_CAPABILITIES>();
+    const configurationStarted = Promise.withResolvers<void>();
     test.capabilities.mockImplementation(() => {
       configurationStarted.resolve();
       return config.promise;
     });
-    test.domain.storeInitialMessage('s1', 'Start once');
     const requester = test.connect('requester');
     const viewer = test.connect('viewer');
     requester.emit('message', JSON.stringify({ type: 'load_session', loadRequestId: 'load-1' }));
@@ -195,19 +185,14 @@ describe('load-session through the actual chat transport', () => {
     config.resolve(EMPTY_CHAT_BAR_CAPABILITIES);
     await test.completingLoads.waitForCount(1);
     await test.completingLoads.events[0];
-    expect(test.ports.dispatch.tryDispatchNextMessage).toHaveBeenCalledExactlyOnceWith('s1');
+    expect(test.ports.dispatch.tryDispatchNextMessage).not.toHaveBeenCalled();
     expect(
       frames(requester)
         .slice(2, 5)
         .map((frame) => frame.data.type)
     ).toEqual(['chat_capabilities', 'config_options_update', 'slash_commands']);
     expect(frames(viewer)).toEqual(frames(requester).slice(1));
-    const queued = test.domain.peekNextMessage('s1');
-    expect(queued).toMatchObject({ id: expect.stringMatching(/^msg-/), text: 'Start once' });
-    expect(frames(requester).at(-1)).toMatchObject({
-      type: 'session_delta',
-      data: { type: 'message_state_changed', id: queued?.id, newState: 'ACCEPTED' },
-    });
+    expect(test.domain.peekNextMessage('s1')).toBeUndefined();
   });
 
   it('loads passive history without creating a runtime or dispatching work', async () => {
@@ -251,7 +236,6 @@ describe('load-session through the actual chat transport', () => {
 
   it('completes application loading after the requester closes during replay publication', async () => {
     const test = setup();
-    test.domain.storeInitialMessage('s1', 'Continue after disconnect');
     const requester = test.connect('requester');
     const viewer = test.connect('viewer');
     requester.send.mockImplementationOnce(() => {
@@ -264,24 +248,24 @@ describe('load-session through the actual chat transport', () => {
     );
     await test.completingLoads.waitForCount(1);
     await test.completingLoads.events[0];
-    expect(test.ports.dispatch.tryDispatchNextMessage).toHaveBeenCalledExactlyOnceWith('s1');
+    expect(test.ports.dispatch.tryDispatchNextMessage).not.toHaveBeenCalled();
     expect(frames(viewer).map((frame) => frame.type)).not.toContain('session_replay_batch');
     expect(frames(viewer).at(-1)).toMatchObject({
       type: 'session_delta',
-      data: { type: 'message_state_changed', newState: 'ACCEPTED' },
+      data: { type: 'slash_commands' },
     });
-    expect(test.domain.peekNextMessage('s1')?.text).toBe('Continue after disconnect');
+    expect(test.domain.peekNextMessage('s1')).toBeUndefined();
   });
 
   it('retains disconnected state until failed hydration settles, then cleans up', async () => {
     const test = setup();
-    const history = deferred<void>();
-    const hydrationStarted = deferred<void>();
+    const history = Promise.withResolvers<void>();
+    const hydrationStarted = Promise.withResolvers<void>();
     test.hydrate.mockImplementation(() => {
       hydrationStarted.resolve();
       return history.promise;
     });
-    const sessionCleared = deferred<void>();
+    const sessionCleared = Promise.withResolvers<void>();
     const clearSession = test.domain.clearSession.bind(test.domain);
     const clear = vi.spyOn(test.domain, 'clearSession').mockImplementation((...args) => {
       clearSession(...args);
@@ -301,15 +285,14 @@ describe('load-session through the actual chat transport', () => {
     expect(test.ports.dispatch.tryDispatchNextMessage).not.toHaveBeenCalled();
   });
 
-  it('correlates concurrent replay loads and consumes initial text only once', async () => {
+  it('correlates concurrent replay loads without activating initial text', async () => {
     const test = setup();
-    const firstConfig = deferred<typeof EMPTY_CHAT_BAR_CAPABILITIES>();
-    const firstConfigurationStarted = deferred<void>();
+    const firstConfig = Promise.withResolvers<typeof EMPTY_CHAT_BAR_CAPABILITIES>();
+    const firstConfigurationStarted = Promise.withResolvers<void>();
     test.capabilities.mockImplementationOnce(() => {
       firstConfigurationStarted.resolve();
       return firstConfig.promise;
     });
-    test.domain.storeInitialMessage('s1', 'Start once');
     const requester = test.connect('requester');
     requester.emit('message', JSON.stringify({ type: 'load_session', loadRequestId: 'first' }));
     await firstConfigurationStarted.promise;
@@ -317,7 +300,7 @@ describe('load-session through the actual chat transport', () => {
     requester.emit('message', JSON.stringify({ type: 'load_session', loadRequestId: 'second' }));
     await test.completingLoads.waitForCount(2);
     await test.completingLoads.events[1];
-    expect(test.ports.dispatch.tryDispatchNextMessage).toHaveBeenCalledTimes(1);
+    expect(test.ports.dispatch.tryDispatchNextMessage).not.toHaveBeenCalled();
     firstConfig.resolve(EMPTY_CHAT_BAR_CAPABILITIES);
     await test.completingLoads.events[0];
     expect(frames(requester).filter((frame) => frame.data?.type === 'slash_commands')).toHaveLength(
@@ -328,8 +311,8 @@ describe('load-session through the actual chat transport', () => {
         .filter((frame) => frame.type === 'session_replay_batch')
         .map((frame) => frame.loadRequestId)
     ).toEqual(['first', 'second']);
-    expect(test.domain.getQueueLength('s1')).toBe(1);
-    expect(test.ports.dispatch.tryDispatchNextMessage).toHaveBeenCalledTimes(1);
+    expect(test.domain.getQueueLength('s1')).toBe(0);
+    expect(test.ports.dispatch.tryDispatchNextMessage).not.toHaveBeenCalled();
   });
 });
 

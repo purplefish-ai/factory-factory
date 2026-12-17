@@ -10,13 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { trpc } from '@/client/data/trpc';
 import { InlineWorkspaceForm } from '@/client/features/kanban/inline-workspace-form';
+import { useInlineWorkspaceDraft } from '@/client/features/kanban/use-inline-workspace-draft';
 import {
   clearWorkspaceCreationDraft,
   getWorkspaceCreationDraftSnapshot,
   loadWorkspaceCreationDraft,
 } from '@/client/features/kanban/workspace-creation-draft-storage';
 import { SessionLaunchControls } from '@/client/features/session-selection';
-import { useSessionLaunchSelection } from '@/client/features/session-selection';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { ChatProvider } from '@/shared/chat-capabilities';
 import type { SessionLaunchOptions } from '@/shared/session-launch';
@@ -65,8 +65,15 @@ afterEach(async () => {
  * useSessionCollectionCommands.
  */
 function NativeLaunchHarness() {
-  const selection = useSessionLaunchSelection('workspace');
-  const create = trpc.session.createAndStartSession.useMutation({ onSuccess: selection.reset });
+  const { launchSelection: selection, discardDraft } = useInlineWorkspaceDraft(
+    'project',
+    undefined
+  );
+  const create = trpc.session.createAndStartSession.useMutation({
+    onSuccess: () => {
+      void discardDraft().catch(() => undefined);
+    },
+  });
   const submit = (extra: { name: string; initialMessage?: string }) =>
     create.mutate({
       workspaceId: 'workspace',

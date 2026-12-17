@@ -620,10 +620,10 @@ describe('adversarial review startup permissions', () => {
         codexModelCatalogService: { getModels: vi.fn(() => Promise.resolve([])) },
       });
       await expect(
-        config.setSessionConfigOption(harness.session.id, 'mode', 'default')
+        config.mutations.setSessionConfigOption(harness.session.id, 'mode', 'default')
       ).rejects.toThrow('read-only');
       await expect(
-        config.setSessionConfigOption(harness.session.id, 'collaboration_mode', 'default')
+        config.mutations.setSessionConfigOption(harness.session.id, 'collaboration_mode', 'default')
       ).rejects.toThrow('read-only');
       expect(harness.runtime.setConfigOption).not.toHaveBeenCalled();
       expect(harness.runtime.setSessionMode).not.toHaveBeenCalled();
@@ -643,31 +643,15 @@ describe('adversarial review startup permissions', () => {
         },
       });
       await expect(
-        harness.config.setSessionConfigOption(harness.session.id, configId, 'default')
+        harness.config.mutations.setSessionConfigOption(harness.session.id, configId, 'default')
       ).rejects.toThrow('read-only');
       expect(harness.repository.updateSession).not.toHaveBeenCalled();
     }
   );
 });
 
-vi.mock('@/backend/services/codex-accounts', () => ({
-  NATIVE_DEFAULT_CODEX_ACCOUNT_ID: 'codex-native-default',
-  codexAccountService: {
-    getRuntimeContext: vi.fn(async (accountId = 'codex-native-default') => ({
-      accountId,
-      homeDir: '/test/codex',
-      sessionsDir: '/test/codex/sessions',
-      env: { CODEX_HOME: '/test/codex' },
-    })),
-    getPreviewRuntimeContext: vi.fn(async ({ accountId = 'codex-native-default' } = {}) => ({
-      accountId,
-      homeDir: '/test/codex',
-      sessionsDir: '/test/codex/sessions',
-      env: { CODEX_HOME: '/test/codex' },
-    })),
-    withAccountReservation: vi.fn(async (input, create) =>
-      create(input.accountId ?? 'codex-native-default')
-    ),
-    getUsage: vi.fn(),
-  },
-}));
+vi.mock('@/backend/services/codex-accounts', () =>
+  import('@/backend/services/session/service/accounts/codex-accounts.test-helpers').then(
+    ({ createCodexAccountsMock }) => createCodexAccountsMock()
+  )
+);

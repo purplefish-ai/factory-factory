@@ -66,6 +66,31 @@ describe('check-single-writer', () => {
     return { status: violations.length > 0 ? 1 : 0, output: violations.join('\n') };
   }
 
+  it('permits snapshot stamping but rejects other raw SQL prompt writers', () => {
+    const rootDir = createTempBackend([
+      {
+        relPath: 'src/backend/lib/prompt-snapshot.ts',
+        content: "db.exec('UPDATE PromptAuthority SET hold=NULL')",
+      },
+      {
+        relPath: 'src/backend/lib/other.ts',
+        content:
+          "db.exec('UPDATE PromptAuthority SET hold=NULL'); db.prepare('DELETE FROM HumanSubmission').run()",
+      },
+    ]);
+    const violations = collectSingleWriterViolations({ rootDir });
+    expect(violations).toHaveLength(2);
+    expect(violations.every((item) => item.includes('other.ts'))).toBe(true);
+    const invalid = createTempBackend([
+      {
+        relPath: 'src/backend/lib/prompt-snapshot.ts',
+        content:
+          "db.exec('DELETE FROM PromptAuthority'); db.exec('UPDATE PromptAttempt SET outcome=NULL')",
+      },
+    ]);
+    expect(collectSingleWriterViolations({ rootDir: invalid })).toHaveLength(2);
+  });
+
   it.each([false, true])(
     'enforces ownership through the CLI (unauthorized: %s)',
     (unauthorized) => {
@@ -111,6 +136,19 @@ describe('check-single-writer', () => {
 
   describe('owned side tables', () => {
     const otherAccessor = 'src/backend/services/workspace/resources/other.accessor.ts';
+    it.each(['humanSubmission', 'promptAttempt', 'promptAuthority'])(
+      'protects %s through both clients',
+      (model) => {
+        for (const client of ['prisma', 'tx']) {
+          const rootDir = createTempBackend([
+            { relPath: otherAccessor, content: `${client}.${model}.updateMany({data:{}});` },
+          ]);
+          expect(runChecker(rootDir).output).toContain(
+            `${model} is written only by src/backend/services/session/resources/human-prompt.accessor.ts`
+          );
+        }
+      }
+    );
 
     it.each([
       ['call argument', 'tx.workspace.update(({ data: { prs: { create: {} } } }));'],
@@ -653,14 +691,19 @@ describe('check-single-writer', () => {
     });
   });
 
-  it('allows the run-script capability its own compare-and-swap writes', () => {
+  it.each([
+    ['resources/workspace-run-script.accessor.ts', 0],
+    ['service/lifecycle/workspace-run-script.service.ts', 1],
+  ] as const)('checks run-script compare-and-swap ownership in %s', (file, status) => {
     const tempRoot = createTempBackend([
       {
-        relPath: 'src/backend/services/workspace/service/lifecycle/workspace-run-script.service.ts',
+        relPath: `src/backend/services/workspace/${file}`,
         content: `
-          async function markRunning(workspaceAccessor) {
-            await workspaceAccessor.casRunScriptStatusUpdate('ws', 'STARTING', {
-              runScriptStatus: 'RUNNING',
+          import { prisma } from '@/backend/db';
+          async function markRunning() {
+            return prisma.workspaceRunScript.updateMany({
+              where: { workspaceId: 'ws', status: 'STARTING' },
+              data: { status: 'RUNNING' },
             });
           }
         `,
@@ -668,8 +711,10 @@ describe('check-single-writer', () => {
     ]);
 
     const result = runChecker(tempRoot);
-
-    expect(result.status).toBe(0);
+    expect(result.status).toBe(status);
+    if (status === 1) {
+      expect(result.output).toContain('unauthorized write to workspaceRunScript via updateMany()');
+    }
   });
 
   it('checks ownership for updateMany payload mutators', () => {

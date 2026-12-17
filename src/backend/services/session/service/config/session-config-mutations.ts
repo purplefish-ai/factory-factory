@@ -36,15 +36,18 @@ export class SessionConfigMutations {
     private readonly repository: SessionRepository,
     private readonly writer: SessionConfigWriter,
     private readonly inactive: SessionInactiveConfigOptions,
-    eventAuthority?: { assertOrdinary(sessionId: string): Promise<void> }
+    eventAuthority?: { assertOrdinary(sessionId: string): Promise<void> },
+    persist?: import('./session-queued-settings').PersistSettings
   ) {
     this.configUpdates = new SessionConfigMutationQueue(
       this.runtimeManager,
       (sessionId, configOptions) => this.writer.emitConfigOptions(sessionId, configOptions),
       eventAuthority?.assertOrdinary.bind(eventAuthority)
     );
-    this.queuedSettings = new SessionQueuedSettings(this.runtimeManager, (sessionId, operation) =>
-      this.configUpdates.run(sessionId, operation)
+    this.queuedSettings = new SessionQueuedSettings(
+      this.runtimeManager,
+      (sessionId, operation) => this.configUpdates.run(sessionId, operation),
+      persist
     );
   }
 
@@ -270,6 +273,7 @@ export class SessionConfigMutations {
     );
   }
 
+  /** Completes configuration publication, including rejection corrections, before settling. */
   async setSessionConfigOption(sessionId: string, configId: string, value: string): Promise<void> {
     await this.queuedSettings.capture(sessionId, configId, () =>
       this.setSessionConfigOptionUnserialized(sessionId, configId, value)

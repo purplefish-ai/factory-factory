@@ -38,7 +38,7 @@ import {
   persistChildNotification,
   persistParentNotification,
 } from '@/backend/orchestration/workspace-lifecycle/workspace-children.orchestrator';
-import { createWorkspaceFollowUp } from '@/backend/orchestration/workspace-lifecycle/workspace-follow-up.orchestrator';
+import { createHumanPrompts } from '@/backend/orchestration/workspace-lifecycle/workspace-follow-up.orchestrator';
 import { executeStartupScriptPipeline } from '@/backend/orchestration/workspace-lifecycle/workspace-init-script-pipeline';
 import {
   initializeWorkspaceWorktree,
@@ -119,7 +119,6 @@ import { cleanupOldLogFiles, createLogger, getLogFilePath } from './services/log
 import { periodicTaskService } from './services/periodic-task';
 import { type PortShareService, portShareService } from './services/port-share';
 import { findAvailablePort } from './services/port.service';
-import { rateLimiter } from './services/rate-limiter.service';
 import {
   createRunScriptService,
   FactoryConfigService,
@@ -168,6 +167,7 @@ import {
   generateWorkspaceMetadata,
   classifyAgentEvent,
   sessionInterceptorBridge,
+  projectQueue,
 } from './services/session';
 import { settingsHealthService, userSettingsService } from './services/settings';
 import { terminalService, terminalSessionService } from './services/terminal';
@@ -304,7 +304,6 @@ export type ApplicationServices = BridgeServices & {
   };
   portShareService: PortShareService;
   hostMetricsService: HostMetricsService;
-  rateLimiter: typeof rateLimiter;
   runScriptConfigPersistenceService: typeof runScriptConfigPersistenceService;
   runScriptService: RunScriptService;
   runScriptStateMachine: typeof runScriptStateMachine;
@@ -351,7 +350,7 @@ export type ApplicationServices = BridgeServices & {
     source: Parameters<typeof launchWorkspace>[0]
   ) => ReturnType<typeof launchWorkspace>;
   renameWorkspace: ReturnType<typeof createWorkspaceRename>['rename'];
-  acceptWorkspaceFollowUp: ReturnType<typeof createWorkspaceFollowUp>;
+  humanPrompts: ReturnType<typeof createHumanPrompts>;
   fireLifecycleNotification: typeof fireLifecycleNotification;
   persistChildNotification: typeof persistChildNotification;
   persistParentNotification: typeof persistParentNotification;
@@ -409,6 +408,10 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     publishAcceptedName: (id, name, updatedAt) =>
       services.workspaceSnapshotStore.publishAcceptedName(id, name, updatedAt),
   });
+  const hasRuntimeWork = () =>
+    [...services.acpRuntimeManager.getAllClients()].some(([id]) =>
+      services.acpRuntimeManager.isSessionWorking(id)
+    ) || services.agentRuntime.hasWork();
   const applicationUpdateService = new ApplicationUpdateService({
     release: applicationReleaseService,
     admission: applicationUpdateAdmission,
@@ -417,12 +420,11 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     manualCommand: existsSync(join(applicationReleaseService.getPackageRoot(), 'src/cli/index.ts'))
       ? 'Update this checkout with git pull and pnpm install, then restart Factory Factory.'
       : 'npm install -g factory-factory@latest',
-    hasWork: () =>
-      services.sessionDomainService.hasPendingUpdateWork() ||
-      [...services.acpRuntimeManager.getAllClients()].some(([id]) =>
-        services.acpRuntimeManager.isSessionWorking(id)
-      ) ||
-      services.agentRuntime.hasWork(),
+    hasWork: hasRuntimeWork,
+    canSwitchWriter: () =>
+      applicationUpdateAdmission.canSwitchWriter(
+        () => services.sessionDomainService.hasPendingUpdateWork() || hasRuntimeWork()
+      ),
   });
   // Workspace startup binds the issue conversation inside this graph's PR
   // monitoring scope, read at call time so tests can replace the dispatcher.
@@ -463,22 +465,20 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
           services.sessionDomainService.setHistoryRetryAt(id, retryAt),
         replaceTranscript: (id, transcript, options) =>
           services.sessionDomainService.replaceTranscript(id, transcript, options),
-        consumeInitialMessage: (id) => services.sessionDomainService.consumeInitialMessage(id),
-        enqueue: (id, message) => services.sessionDomainService.enqueue(id, message),
         emitDelta: (id, event) => services.sessionDomainService.emitDelta(id, event),
         prepareLoad: (id, runtime) => services.sessionDomainService.prepareLoad(id, runtime),
         finishLoad: (id) => services.sessionDomainService.finishLoad(id),
       },
       config: {
         getSessionConfigProjection: (id) =>
-          services.sessionConfigService.getSessionConfigProjection(id),
+          services.sessionConfigService.reader.getSessionConfigProjection(id),
       },
       hydrateLifecycleEvents: async (id) => {
         await services.sessionLifecycleEventService.hydrate(id);
         await services.widgetSpike?.hydrate(id);
       },
       getRuntimeSnapshot: (id) => services.sessionLifecycleService.getRuntimeSnapshot(id),
-      tryDispatchNextMessage: (id) => services.sessionDispatchService.tryDispatchNextMessage(id),
+      projectQueue: (id) => projectQueue(id, services.sessionDomainService),
     }),
     sessionConfigService,
     sessionPermissionService,
@@ -596,7 +596,6 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     workspacePrRecovery: createWorkspacePrRecovery(() => services),
     prObservationService,
     ratchetService: createRatchetService(() => services),
-    rateLimiter,
     workspaceInitQueue,
     getWorkspaceInitQueuePosition,
     expectWorkspaceSlotRequest,
@@ -654,8 +653,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     workspaceCreationService,
     workspaceDataService,
     renameWorkspace: workspaceRename.rename,
-    acceptWorkspaceFollowUp: (sessionId, acceptedAt) =>
-      createWorkspaceFollowUp(services)(sessionId, acceptedAt),
+    humanPrompts: createHumanPrompts(() => services),
     workspaceMaintenanceService,
     workspaceGitStateService,
     workspaceNotificationService,

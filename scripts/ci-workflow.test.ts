@@ -372,7 +372,10 @@ describe('Playwright browser suites', () => {
       'src/client/features/subagents/subagent-transcript-view.stories.tsx',
       'src/client/routes/projects/workspaces/workspace-detail-chat-content.stories.tsx',
     ],
-    drafts: ['src/client/features/kanban/workspace-creation-draft-storage.ts'],
+    drafts: [
+      'src/client/features/kanban/workspace-creation-draft-storage.ts',
+      'src/client/features/chat/pending-submission-storage.ts',
+    ],
   };
 
   // Suites CI does not run yet, each with what keeps it out. Remove an entry once the suite

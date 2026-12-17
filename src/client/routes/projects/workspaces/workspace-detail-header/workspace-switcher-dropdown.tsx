@@ -5,7 +5,11 @@ import { SectionLabel } from '@/client/components/section-label';
 import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-query';
 import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
 import { WorkspaceItemContent } from '@/client/layouts/app-shell/workspace-item-content';
-import { getWorkspaceTarget, workspaceTargetPath } from '@/client/lib/workspace-navigation';
+import {
+  getWorkspaceTarget,
+  WORKSPACE_SWITCH_STATE,
+  workspaceTargetPath,
+} from '@/client/lib/workspace-navigation';
 import {
   Select,
   SelectContent,
@@ -66,7 +70,7 @@ export function WorkspaceSwitcherDropdown({
     if (workspace) {
       const target = getWorkspaceTarget(workspace);
       openingRequest.current = Boolean(target.requestId);
-      void navigate(workspaceTargetPath(projectSlug, target));
+      void navigate(workspaceTargetPath(projectSlug, target), { state: WORKSPACE_SWITCH_STATE });
     }
   };
 

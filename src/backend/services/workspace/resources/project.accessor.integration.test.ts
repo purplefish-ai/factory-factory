@@ -1,26 +1,18 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { IssueProvider, WorkspaceStatus } from '@/shared/core/enums';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let projectAccessor: typeof import('@/backend/services/workspace/resources/project.accessor').projectAccessor;
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ projectAccessor } = await vi.importActual<
     typeof import('@/backend/services/workspace/resources/project.accessor')
   >('@/backend/services/workspace/resources/project.accessor'));
 }, 30_000);
 afterEach(async () => {
   await clearIntegrationDatabase(db.prisma);
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 function createProject(slug = 'demo') {

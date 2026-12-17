@@ -107,10 +107,6 @@ export const ConfigEnvSchema = z.object({
   CLAUDE_CONFIG_DIR: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
   // Not trimmed: the ACP adapter reads the raw value, and both must start the same file.
   CLAUDE_CODE_EXECUTABLE: z.string().optional().catch(undefined),
-  CLAUDE_RATE_LIMIT_PER_MINUTE: PositiveIntEnvSchema.catch(60),
-  CLAUDE_RATE_LIMIT_PER_HOUR: PositiveIntEnvSchema.catch(1000),
-  RATE_LIMIT_QUEUE_SIZE: PositiveIntEnvSchema.catch(100),
-  RATE_LIMIT_QUEUE_TIMEOUT_MS: PositiveIntEnvSchema.catch(30_000),
   CORS_ALLOWED_ORIGINS: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
   TRUSTED_LOCAL_CIDRS: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
   TRUST_PROXY_HEADERS: z.preprocess(parseBoolean, z.boolean()).catch(false),

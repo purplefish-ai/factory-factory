@@ -3,13 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { act, type ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { trpc } from '@/client/data/trpc';
 import { managedTriggerSchema } from '@/shared/agent-management';
 import { agentProjectSourcesSchema } from '@/shared/agent-validation';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { EventAgentInspection } from './event-agent-detail';
 import { EventAgentEditor } from './event-agent-editor';
 import { RetainedContinuation } from './event-agent-selection';
@@ -20,16 +20,10 @@ import {
 } from './event-agent.test-support';
 import type { EventAgent } from './types';
 
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 let queryClient: QueryClient;
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
+
 function button(text: string) {
   const node = [...container.querySelectorAll('button')].find((item) => item.textContent === text);
   if (!node) {
@@ -54,20 +48,13 @@ async function mount(children: ReactNode) {
   await act(() => root.render(children));
 }
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
 });
-afterEach(async () => {
-  await act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanup(() => queryClient.clear()));
 function sources(connection = 'A', cursor?: string) {
   const channels =
     cursor === 'page-2'
@@ -186,7 +173,7 @@ it('keeps three explicit Slack channel pages accessible in server order without 
   ]);
 });
 it('retains Slack records with a disabled loading control and retry after continuation failure', async () => {
-  const gate = deferred();
+  const gate = Promise.withResolvers<void>();
   let fail = true;
   const discover = vi.fn(async (input: { cursor?: string }) => {
     if (input.cursor) {
@@ -220,7 +207,7 @@ it('retains Slack records with a disabled loading control and retry after contin
   expect(container.textContent).toContain('A one');
 });
 it('drops a late old-connection Slack page and clears its accumulated records', async () => {
-  const gate = deferred();
+  const gate = Promise.withResolvers<void>();
   const discover = vi.fn(async (input: { connectionId?: string; cursor?: string }) => {
     const result = sources(input.connectionId, input.cursor);
     if (input.cursor && input.connectionId === 'A') {
@@ -352,7 +339,7 @@ it('keeps three retained inspection pages visible with loading state and stable-
   await harness.render();
   await click('Load more retained triggers');
   await waitForReact(() => expect(container.textContent).toContain('Retained second'));
-  const gate = deferred();
+  const gate = Promise.withResolvers<void>();
   harness.wait(gate.promise);
   await click('Load more retained triggers');
   expect(container.textContent).toContain('Retained second');
@@ -388,7 +375,7 @@ it.each(['project', 'agent', 'revision'] as const)(
     await harness.render();
     await click('Load more retained triggers');
     await waitForReact(() => expect(container.textContent).toContain('Retained second'));
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     harness.wait(gate.promise);
     await click('Load more retained triggers');
     const changed = {
@@ -415,9 +402,9 @@ it.each([
 ] as const)(
   'does not let old reload %s/%s replace a newer draft, feedback or busy state',
   async (operation, outcome) => {
-    const reload = deferred();
-    const source = deferred();
-    const newer = deferred();
+    const reload = Promise.withResolvers<void>();
+    const source = Promise.withResolvers<void>();
+    const newer = Promise.withResolvers<void>();
     const baseline = eventAgentFixture();
     const saving = vi.fn(() => newer.promise);
     await mount(

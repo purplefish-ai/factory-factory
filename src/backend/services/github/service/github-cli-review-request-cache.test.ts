@@ -6,9 +6,7 @@ const { execFile } = vi.hoisted(() => ({
 // The fixture substitutes a promise-returning exec function after promisify.
 vi.mock('node:child_process', () => ({ execFile }));
 vi.mock('node:util', () => ({ promisify: (fn: unknown) => fn }));
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import { githubCLIService } from './github-cli.service';
 import { REVIEW_REQUEST_CACHE_TTL_MS } from './github-cli/review-request-cache';
@@ -44,14 +42,6 @@ function searchPage(...numbers: number[]) {
 const numbers = async (repository?: string, options?: { forceRefresh?: boolean }) =>
   (await githubCLIService.listReviewRequests(repository, options)).map((pr) => pr.number);
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
-}
-
 beforeEach(() => {
   vi.resetAllMocks();
   githubCLIService.clearCaches();
@@ -84,7 +74,7 @@ it('serves repeated polls from one search per repository until the entry is stal
 });
 
 it('returns the stale entry while one background search refreshes it', async () => {
-  const refreshed = deferred<ReturnType<typeof searchPage>>();
+  const refreshed = Promise.withResolvers<ReturnType<typeof searchPage>>();
   execFile.mockResolvedValueOnce(searchPage(1)).mockReturnValueOnce(refreshed.promise);
 
   await numbers('o/r');
@@ -128,7 +118,7 @@ it('searches again for an explicit refresh even when the entry is fresh', async 
 });
 
 it('does not let an explicit refresh reuse a background search that was already running', async () => {
-  const running = deferred<ReturnType<typeof searchPage>>();
+  const running = Promise.withResolvers<ReturnType<typeof searchPage>>();
   execFile
     .mockResolvedValueOnce(searchPage(1))
     .mockReturnValueOnce(running.promise)
@@ -165,7 +155,7 @@ it('drops cached requests when gh reports the account is no longer authenticated
 });
 
 it('drops cached requests after a submitted review, including searches already running', async () => {
-  const running = deferred<ReturnType<typeof searchPage>>();
+  const running = Promise.withResolvers<ReturnType<typeof searchPage>>();
   execFile
     .mockResolvedValueOnce(searchPage(1))
     .mockReturnValueOnce(running.promise)

@@ -1,105 +1,23 @@
 // Child at-rest settlement: event runs settle once every child workspace is at
-// rest, or when the child-hold deadline passes. Fixture mirrors the monitor suite.
-import { mkdir } from 'node:fs/promises';
+// rest, or when the child-hold deadline passes.
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import {
-  createEventDeliveryFixture,
-  deferred,
-  releaseEventBoundaries,
-  waitForEventFixture,
-} from '@/backend/orchestration/testing/event-delivery.test-support';
-import { fakeEventProvider } from '@/backend/orchestration/testing/event-provider.test-support';
 import { agentRunResultSchema } from '@/shared/agent-runtime';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from './integration-db';
+import { EventMonitorFixture } from '@/test-utils/event-run.test-support';
 
-let db: IntegrationDatabase;
-let h: Awaited<ReturnType<typeof createEventDeliveryFixture>>;
-let provider: ReturnType<typeof fakeEventProvider>;
-let launch: Promise<unknown>;
-let observe: typeof import('@/backend/orchestration/agents/event-run/event-run-monitor.orchestrator').observeEventRun;
+let fixture: EventMonitorFixture;
+let db: EventMonitorFixture['db'];
+let h: EventMonitorFixture['delivery'];
+let observe: EventMonitorFixture['observe'];
+const row = () => fixture.row();
+const finish = () => fixture.finish();
 beforeEach(async () => {
-  db = await createIntegrationDatabase();
-  h = await createEventDeliveryFixture(db, 'CLAUDE', false, true);
-  vi.spyOn(process, 'kill').mockImplementation(() => {
-    throw new Error('No host signals');
-  });
-  const factory = await vi.importActual<
-    typeof import('@/backend/services/session/service/acp/acp-client-factory')
-  >('@/backend/services/session/service/acp/acp-client-factory');
-  const { AcpNativeSessionTracker } = await vi.importActual<
-    typeof import('@/backend/services/session/service/acp/acp-native-session-tracker')
-  >('@/backend/services/session/service/acp/acp-native-session-tracker');
-  const providerCreated = deferred<void>();
-  vi.spyOn(factory.AcpClientFactory.prototype, 'createClient').mockImplementation(({ options }) => {
-    provider = fakeEventProvider(
-      h.session.AcpProcessHandle,
-      options,
-      undefined,
-      new AcpNativeSessionTracker()
-    );
-    providerCreated.resolve();
-    return Promise.resolve(provider.handle);
-  });
-  vi.spyOn(h.workspace.gitOpsService, 'prepareWorktreeCreation').mockImplementation(
-    async (project, name) => ({
-      worktreePath: join(project.worktreeBasePath, name),
-      canonicalBasePath: project.worktreeBasePath,
-    })
-  );
-  vi.spyOn(h.workspace.gitOpsService, 'ensureBaseBranchExists').mockResolvedValue();
-  vi.spyOn(h.workspace.gitOpsService, 'createWorktree').mockImplementation(
-    async (project, name) => {
-      const worktreePath = join(project.worktreeBasePath, name);
-      await mkdir(worktreePath, { recursive: true });
-      return { worktreePath, branchName: 'event-test' };
-    }
-  );
-  const github = await vi.importActual<typeof import('@/backend/services/github')>(
-    '@/backend/services/github'
-  );
-  vi.spyOn(github.githubCLIService, 'getAuthenticatedUsername').mockResolvedValue('fixture');
-  const launcher = await vi.importActual<
-    typeof import('@/backend/orchestration/agents/event-run/event-run-launch.orchestrator')
-  >('@/backend/orchestration/agents/event-run/event-run-launch.orchestrator');
-  ({ observeEventRun: observe } = await vi.importActual<
-    typeof import('@/backend/orchestration/agents/event-run/event-run-monitor.orchestrator')
-  >('@/backend/orchestration/agents/event-run/event-run-monitor.orchestrator'));
-  launch = launcher.launchEventRun(h.claim, new AbortController().signal);
-  await waitForEventFixture(
-    providerCreated.promise.then(() => provider.called),
-    'monitor provider startup',
-    { settled: launch }
-  );
+  fixture = new EventMonitorFixture();
+  await fixture.setup();
+  ({ db, delivery: h, observe } = fixture);
 }, 30_000);
-afterEach(async () => {
-  vi.useRealTimers();
-  releaseEventBoundaries();
-  provider?.response.resolve({ stopReason: 'end_turn' });
-  try {
-    await launch;
-  } finally {
-    try {
-      await h.session.acpRuntimeManager.stopAllClients(10).catch(() => undefined);
-      h.session.sessionPromptTurnCompletionService.clearAll();
-      h.session.sessionDomainService.clearAllSessions();
-      expect(process.kill).not.toHaveBeenCalled();
-    } finally {
-      vi.restoreAllMocks();
-      await destroyIntegrationDatabase(db);
-      provider = undefined!;
-    }
-  }
-});
-const row = () => db.prisma.agentRun.findUniqueOrThrow({ where: { id: h.claim.runId } });
-async function finish() {
-  provider.response.resolve({ stopReason: 'end_turn' });
-  await launch;
-}
+afterEach(() => fixture.teardown());
+
 const createChild = (name = 'Child') =>
   h.creation.create({
     type: 'CHILD_WORKSPACE',
@@ -124,7 +42,7 @@ async function readyChild(name = 'Child') {
 /** A child whose first turn is in flight on its own fake provider. */
 async function workingChild() {
   const child = await readyChild('Working child');
-  const parentProvider = provider;
+  const parentProvider = fixture.provider;
   const session = await h.session.sessionDataService.createAgentSession({
     workspaceId: child.id,
     workflow: 'followup',
@@ -134,9 +52,9 @@ async function workingChild() {
   await h.session.sessionLifecycleService.startSession(session.id, { initialPrompt: '' });
   const turn = h.session.sessionService.sendSessionMessage(session.id, 'Child work');
   void turn.catch(() => undefined);
-  await vi.waitFor(() => expect(provider).not.toBe(parentProvider));
-  const childProvider = provider;
-  provider = parentProvider;
+  await vi.waitFor(() => expect(fixture.provider).not.toBe(parentProvider));
+  const childProvider = fixture.provider;
+  fixture.provider = parentProvider;
   await childProvider.called;
   return {
     child,
@@ -293,13 +211,13 @@ it('adds child pull request links to the run result under the 20-link cap', asyn
 });
 
 it('keeps a failed run held by a working child without stopping the child', async () => {
-  provider.response.resolve({
+  fixture.provider.response.resolve({
     stopReason: 'end_turn',
     _meta: {
       jetbrains: { air: { sessionFailure: { severity: 'error', title: 'Provider failed' } } },
     },
   });
-  await launch;
+  await fixture.launch;
   const child = await workingChild();
   const groups = await vi.importActual<
     typeof import('@/backend/services/session/service/acp/acp-owned-group')
@@ -379,6 +297,9 @@ it.each(['archive', 'delete'] as const)(
       const workspace = await h.workspace.workspaceDataService.findByIdWithProject(child.id);
       if (operation === 'archive') {
         await archives.archiveWorkspace(workspace!, {}, services);
+        expect(
+          await db.prisma.promptAuthority.findUnique({ where: { sessionId: childSession.id } })
+        ).toMatchObject({ hold: 'archive' });
       } else {
         await archives.cleanupWorkspaceRuntimeResources(child.id, services, 'delete');
         await h.workspace.workspaceDataService.delete(child.id);

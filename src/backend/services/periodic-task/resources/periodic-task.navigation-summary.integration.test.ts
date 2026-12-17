@@ -1,26 +1,18 @@
-import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createLogger } from '@/backend/services/logger.service';
 import { PeriodicTaskService } from '@/backend/services/periodic-task';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import type { PeriodicTaskExecutionStatus } from '@/shared/core';
-import type { PrismaClient } from '@prisma-gen/client';
 
-const state = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return state.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 const service = new PeriodicTaskService(createLogger('navigation-summary-test'));
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  state.prisma = db.prisma;
   await db.prisma.project.createMany({
     data: ['alpha', 'beta'].map((id) => ({
       id,
@@ -33,9 +25,6 @@ beforeAll(async () => {
 }, 30_000);
 afterEach(async () => {
   await db.prisma.periodicTask.deleteMany();
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 function createAgent(name: string, projectId = 'alpha', isEnabled = true) {
   return db.prisma.periodicTask.create({

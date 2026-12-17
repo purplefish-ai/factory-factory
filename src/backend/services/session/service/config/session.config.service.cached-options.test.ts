@@ -3,9 +3,7 @@ import type { AcpProcessHandle } from '@/backend/services/session/service/acp';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { SessionConfigService } from './session.config.service';
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 vi.mock('@/backend/services/settings', () => ({ userSettingsService: {} }));
 
 describe('inactive session config errors', () => {
@@ -38,9 +36,9 @@ describe('inactive session config errors', () => {
         sessionDomainService: unsafeCoerce(sessionDomainService),
       });
 
-      await expect(service.setSessionConfigOption('session-1', configId, 'true')).rejects.toThrow(
-        message
-      );
+      await expect(
+        service.mutations.setSessionConfigOption('session-1', configId, 'true')
+      ).rejects.toThrow(message);
       expect(option.currentValue).toBe(false);
       expect(repository.updateSession).not.toHaveBeenCalled();
       expect(sessionDomainService.emitDelta).not.toHaveBeenCalled();

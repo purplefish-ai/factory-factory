@@ -155,29 +155,6 @@ class WorkspacePrEventAccessor {
     }
     return ids;
   }
-  addEnabledControl(workspaceId: string, bindingRevision: number, replyToPrComments: boolean) {
-    return prisma.$transaction(async (tx) => {
-      const config = await tx.workspacePRMonitoring.findFirst({
-        where: {
-          workspaceId,
-          bindingRevision,
-          enabled: true,
-          deliveryMode: 'MAIN',
-          recipientSessionId: { not: null },
-        },
-      });
-      if (!config) {
-        return [];
-      }
-      return this.insert(tx, workspaceId, null, [
-        {
-          kind: 'MONITORING_ENABLED',
-          deduplicationKey: `enabled:${bindingRevision}`,
-          payload: { kind: 'MONITORING_ENABLED', workspaceId, bindingRevision, replyToPrComments },
-        },
-      ]);
-    });
-  }
   async listPending(workspaceId: string, prId?: string | null) {
     return (
       await readDeliveryEvents(prisma, {
@@ -384,16 +361,6 @@ class WorkspacePrEventAccessor {
   }
   cancelInTransaction(tx: Prisma.TransactionClient, workspaceId: string) {
     return tx.workspacePREvent.updateMany({
-      where: {
-        workspaceId,
-        state: EVENT.PENDING,
-        ...unclaimedDeliveryWhere,
-      },
-      data: { state: EVENT.CANCELLED },
-    });
-  }
-  cancelWorkspace(workspaceId: string) {
-    return prisma.workspacePREvent.updateMany({
       where: {
         workspaceId,
         state: EVENT.PENDING,

@@ -57,11 +57,14 @@ function runtimeModules(source: string, fileName: string): string[] {
   return modules;
 }
 
-it('loads only shared core at runtime, so reads and publication arrive as injected functions', () => {
+it('loads only shared core and the pure PR mapper at runtime', () => {
   // No GitHub, PR delivery, session or Linear module can reach the worker; the
   // collector passes the workspace read, the store publication and a logger.
   const source = readFileSync(resolve(REPOSITORY_ROOT, workerPath), 'utf8');
-  expect(runtimeModules(source, workerPath)).toEqual(['@/shared/core']);
+  expect(runtimeModules(source, workerPath)).toEqual(['@/shared/core', './pr-snapshot-fields']);
+  const mapperPath = 'src/backend/orchestration/snapshots/pr-snapshot-fields.ts';
+  const mapper = readFileSync(resolve(REPOSITORY_ROOT, mapperPath), 'utf8');
+  expect(runtimeModules(mapper, mapperPath)).toEqual([]);
 });
 
 it('counts re-exports and dynamic loads but not erased type imports', () => {

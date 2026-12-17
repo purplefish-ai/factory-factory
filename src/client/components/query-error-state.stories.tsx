@@ -58,7 +58,7 @@ export const LongServerMessage: Story = {
 export const InSettingsCard: Story = {
   args: {
     className: undefined,
-    title: "Couldn't load API usage",
+    title: "Couldn't load app info",
     error: { message: 'Service unavailable' },
   },
   decorators: [

@@ -1,27 +1,19 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { workspaceArchivedBlobsAccessor } from '@/backend/services/workspace/resources/workspace-archived-blobs.accessor';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import { Prisma, type PrismaClient } from '@prisma-gen/client';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
+import { Prisma } from '@prisma-gen/client';
 import {
   ARCHIVED_WORKSPACE_BLOB_RETENTION,
   archivedWorkspaceBlobRetentionService,
 } from './archived-workspace-blob-retention.service';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing test database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 const UPDATED_AT = new Date('2026-01-01T00:00:00.000Z');
 const TAIL = ARCHIVED_WORKSPACE_BLOB_RETENTION.initOutputTailChars;
 const attachment = { id: 'a1', name: 'shot.png', type: 'image/png', size: 4, data: 'iVBORw0K' };
@@ -33,15 +25,6 @@ const metadata = {
 const keptMetadata = { initialPrompt: 'Fix the login race', startupModePreset: 'plan' };
 const longLog = `${'early line\n'.repeat(1000)}final error: exit 1\n`;
 
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
 beforeEach(async () => {
   await db.prisma.workspace.deleteMany();
   await db.prisma.project.deleteMany();
