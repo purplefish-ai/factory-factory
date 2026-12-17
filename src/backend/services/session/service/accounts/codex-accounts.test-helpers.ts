@@ -1,7 +1,6 @@
 import { vi } from 'vitest';
 import type { codexAccountService } from '@/backend/services/codex-accounts';
-
-const defaultAccountId = 'codex-native-default';
+import { NATIVE_DEFAULT_CODEX_ACCOUNT_ID } from '@/shared/codex-accounts';
 
 function runtimeContext(accountId: string) {
   return {
@@ -14,14 +13,16 @@ function runtimeContext(accountId: string) {
 
 export function createCodexAccountsMock() {
   return {
-    NATIVE_DEFAULT_CODEX_ACCOUNT_ID: defaultAccountId,
+    NATIVE_DEFAULT_CODEX_ACCOUNT_ID,
     codexAccountService: {
-      getRuntimeContext: vi.fn(async (accountId = defaultAccountId) => runtimeContext(accountId)),
-      getPreviewRuntimeContext: vi.fn(async ({ accountId = defaultAccountId } = {}) =>
+      getRuntimeContext: vi.fn(async (accountId = NATIVE_DEFAULT_CODEX_ACCOUNT_ID) =>
         runtimeContext(accountId)
       ),
+      getPreviewRuntimeContext: vi.fn(
+        async ({ accountId = NATIVE_DEFAULT_CODEX_ACCOUNT_ID } = {}) => runtimeContext(accountId)
+      ),
       withAccountReservation: vi.fn(async (input, create) =>
-        create(input.accountId ?? defaultAccountId)
+        create(input.accountId ?? NATIVE_DEFAULT_CODEX_ACCOUNT_ID)
       ),
       getUsage: vi.fn<typeof codexAccountService.getUsage>(),
     },
