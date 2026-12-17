@@ -4,7 +4,7 @@
 // server exit, owner exit or time-out. In restart mode a backend exit is not a
 // server exit: the server process lives on and restarts the backend on request.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readlinkSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startEgressRecorder } from './egress.mjs';
@@ -33,6 +33,7 @@ const message = (error) => (error instanceof Error ? error.message : String(erro
  * @typedef {object} LaunchDependencies
  * @property {string} [root]
  * @property {string} [tempDir]
+ * @property {string} [cwd]
  * @property {NodeJS.ProcessEnv} [parentEnv]
  * @property {import('./process-group.mjs').ProcessSystem} [system]
  * @property {(command: string, args: string[], options: object) => any} [spawnImpl]
@@ -57,6 +58,7 @@ export async function run(
   {
     root = sandboxRoot(),
     tempDir = tmpdir(),
+    cwd = process.cwd(),
     parentEnv = process.env,
     system = realSystem,
     spawnImpl = spawn,
@@ -69,6 +71,7 @@ export async function run(
   } = {}
 ) {
   const state = { baseDir: null, recorder: null, server: null, stopping: null };
+  const preview = join(cwd, '.context', 'sandbox-port');
   let stopWatchdog = () => undefined;
   let resolveStopped;
   const stopped = new Promise((resolve) => {
@@ -147,6 +150,18 @@ export async function run(
         // The recorder must not outlive the launcher's run on this path either.
         await state.recorder?.close();
       }
+      if (workspace && state.baseDir) {
+        try {
+          if (readlinkSync(preview) === sandboxPaths(state.baseDir).portFile) {
+            rmSync(preview);
+          }
+        } catch (error) {
+          if (error.code !== 'ENOENT' && error.code !== 'EINVAL') {
+            log(message(error));
+            code = 1;
+          }
+        }
+      }
       resolveStopped(code);
       return code;
     })();
@@ -187,9 +202,6 @@ export async function run(
     state.baseDir = createSandboxDirectory(root, launcher, scenario);
     assertInsideTempDir(state.baseDir, tempDir);
     const paths = sandboxPaths(state.baseDir);
-    if (workspace) {
-      paths.portFile = join(process.cwd(), '.factory-factory-port');
-    }
     const record = readSandboxRecord(paths.sandboxJson);
     const save = () => writeSandboxRecord(paths.sandboxJson, record);
     stopWatchdog = startWatchdog({
@@ -279,6 +291,11 @@ export async function run(
           return;
         }
         save();
+        if (workspace) {
+          // Publish only a ready preview. Exclusive creation leaves other launches untouched.
+          mkdirSync(join(cwd, '.context'), { recursive: true });
+          symlinkSync(paths.portFile, preview);
+        }
         print(`SANDBOX_READY ${paths.sandboxJson}\n`);
         return;
       }

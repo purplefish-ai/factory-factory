@@ -41,6 +41,7 @@ describe('server environment', () => {
       BASE_DIR: '/tmp/ff-sandbox/sb-1',
       FF_PROJECT_ROOT: '/tmp/ff-sandbox/sb-1',
       WORKTREE_BASE_DIR: '/tmp/ff-sandbox/sb-1/worktrees',
+      WS_LOGS_PATH: '/tmp/ff-sandbox/sb-1/ws-logs',
       CODEX_HOME: '/tmp/ff-sandbox/sb-1/codex-home',
       CODEX_PATH: '/tmp/ff-sandbox/sb-1/bin/codex',
       CLAUDE_CONFIG_DIR: '/tmp/ff-sandbox/sb-1/claude-config',

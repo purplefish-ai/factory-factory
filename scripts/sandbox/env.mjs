@@ -1,5 +1,5 @@
 // The server's environment: an allowlist from the launcher plus sandbox paths.
-import { delimiter, dirname } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { sandboxPaths } from './paths.mjs';
 
 /** Parent variables the server keeps; everything else, including credentials, is dropped. */
@@ -52,6 +52,7 @@ function egressVariables(egressPort) {
 /**
  * The server inherits the allowlisted variables above. The launcher also
  * forwards `FF_A2UI_SPIKE=1` and an HTTP(S) registry URL when it has no userinfo.
+ * Only --workspace forwards an explicit `DISABLE_CORS_CHECKS=true`.
  * `HOME` is inside the sandbox.
  * `nodeDir` (this Node's directory) precedes the rest of `PATH`, so `node`
  * never resolves to a version-manager shim that needs the real `HOME`.
@@ -88,6 +89,7 @@ export function buildServerEnv({
     // Projects (by path or by clone) must live inside the sandbox.
     FF_PROJECT_ROOT: baseDir,
     WORKTREE_BASE_DIR: paths.worktreeBaseDir,
+    WS_LOGS_PATH: join(baseDir, 'ws-logs'),
     CODEX_HOME: paths.codexHome,
     CODEX_PATH: paths.codex,
     CLAUDE_CONFIG_DIR: paths.claudeConfigDir,
