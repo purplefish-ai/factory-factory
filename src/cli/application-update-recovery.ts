@@ -149,19 +149,12 @@ async function readPackage(path: string) {
 }
 async function restoreDatabase(state: Journal, owner: DataOwner) {
   const backup = state.databaseBackup;
-  const snapshot = backup ? await entry(backup) : undefined;
-  if (!(backup && snapshot?.isFile()) || snapshot.isSymbolicLink()) {
+  if (!backup) {
     throw new Error(
-      'The recorded database backup snapshot is missing or symbolic. Retain the previous installation and recover manually.'
+      'No database backup snapshot was recorded. Retain the previous installation and recover manually.'
     );
   }
-  const database = await entry(state.databasePath);
-  if (database && (!database.isFile() || database.isSymbolicLink())) {
-    throw new Error('The database recovery path is symbolic or is not a regular file.');
-  }
-  // This also revokes the departed backend's handoff token before replacing its database.
-  owner.assertExclusive(state.databasePath);
-  assertLegacyPromptRollback(database ? state.databasePath : undefined, backup);
+  assertLegacyPromptRollback(state.databasePath, backup, owner);
   await copyFile(backup, state.databasePath);
   await Promise.all(
     ['-wal', '-shm', '-journal'].map((suffix) =>

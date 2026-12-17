@@ -311,8 +311,7 @@ export async function runSupervisedServeSession(
       await snapshotSqliteDatabase(options.databasePath, snapshot);
       snapshotExists = true;
       return async () => {
-        options.owner.assertExclusive(options.databasePath);
-        assertLegacyPromptRollback(options.databasePath, snapshot);
+        assertLegacyPromptRollback(options.databasePath, snapshot, options.owner);
         await copyFile(snapshot, options.databasePath);
         // A failed migration can leave a journal which must not be replayed over the snapshot.
         await Promise.all(

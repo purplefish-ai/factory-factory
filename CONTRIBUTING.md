@@ -121,6 +121,12 @@ release that supports that schema. A stale snapshot can predate successful
 sends. Neither `--dev` nor `FF_ALLOW_UNKNOWN_MIGRATIONS` establishes
 compatibility.
 
+Automatic rollback also refuses symbolic links at the live database or snapshot
+path. If the live database is missing, any surviving SQLite sidecar (`-wal`,
+`-shm` or `-journal`) blocks restoration. The write-ahead log can hold committed
+changes. Preserve the snapshot, the original database location and all sidecars
+together for manual recovery.
+
 ### Checking an update with disposable data
 
 Use a disposable installation and a fresh `BASE_DIR`. Start the previous
