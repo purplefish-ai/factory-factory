@@ -90,6 +90,7 @@ export function GlobalSearch() {
     { query: debouncedQuery, includeArchived },
     {
       enabled: open,
+      trpc: { abortOnUnmount: true },
       staleTime: STALE_TIME_MS.workspaceContext,
     }
   );

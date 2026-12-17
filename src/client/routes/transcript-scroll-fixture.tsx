@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import { TRPCProvider } from '@/client/data/providers';
 import { ChatInput, ChatTranscript } from '@/client/features/chat';
 import { WorkspacePanelProvider, useChatTranscriptPersistence } from '@/client/features/workspace';
+import { ArchiveBody } from '@/client/features/workspace/closed-session-transcript-view';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { type GroupedMessageItem, isToolSequence } from '@/lib/chat-protocol';
+import { parseClosedSessionReadTranscript } from '@/shared/acp-protocol/protocol/closed-session-transcript-schema';
 import { TranscriptEngineFixture } from './transcript-engine-fixture';
 import { TranscriptHistoryFixture } from './transcript-history-fixture';
 
@@ -235,8 +237,42 @@ function TranscriptFixtureContent({ workspaceId }: { workspaceId: string }) {
   );
 }
 
+function ArchiveFixture({ length }: { length: number }) {
+  const [data] = useState(() => {
+    const messages = Array.from({ length }, (_, order) => {
+      const turn = Math.floor(order / 3);
+      const id = `call-${turn}`;
+      const role = order % 3 === 1 ? 'user' : 'assistant';
+      const block = [
+        { type: 'tool_use', id, name: 'Read', input: { file_path: `src/${turn}.ts` } },
+        { type: 'tool_result', tool_use_id: id, content: 'x'.repeat(512) },
+        { type: 'text', text: `Read ${turn}. Next.` },
+      ][order % 3];
+      return {
+        id: `row-${order}`,
+        source: 'agent',
+        timestamp: '2026-11-02T12:00:00Z',
+        order,
+        message: { type: role, message: { role, content: [block] } },
+      };
+    });
+    const wire = JSON.stringify({ version: 1, metadata: { provider: 'CODEX' }, messages });
+    performance.mark('archive-open');
+    return parseClosedSessionReadTranscript(wire);
+  });
+  return (
+    <div className="flex h-screen flex-col">
+      <ArchiveBody sessionId="fixture" data={data} />
+    </div>
+  );
+}
+
 export default function TranscriptScrollFixture() {
   const [workspaceId, setWorkspaceId] = useState('fixture-W1');
+  const archive = new URLSearchParams(location.search).get('archive');
+  if (archive === '3000' || archive === '12000' || archive === '120') {
+    return <ArchiveFixture length={Number(archive)} />;
+  }
   if (new URLSearchParams(location.search).get('history-tools') === '1') {
     return <TranscriptHistoryFixture />;
   }

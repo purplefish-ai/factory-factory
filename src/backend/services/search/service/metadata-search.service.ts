@@ -1,23 +1,30 @@
 import type { z } from 'zod';
-import { metadataSearchAccessor } from '@/backend/services/search/resources/metadata-search.accessor';
+import { MetadataSearchAccessor } from '@/backend/services/search/resources/metadata-search.accessor';
 import { SearchInputSchema, SearchResultSchema } from '@/shared/search';
 
-export const metadataSearchService = {
-  search(input: z.input<typeof SearchInputSchema>) {
-    const parsed = SearchInputSchema.parse(input);
-    const query = parsed.query.replace(/\s+/g, ' ').normalize('NFC').toLowerCase();
-    const candidates = metadataSearchAccessor.search({
-      ...parsed,
-      query,
-    });
-    return candidates.map((result) =>
-      SearchResultSchema.parse({
-        ...result,
-        matchSnippet: matchedSnippet(result, query),
-      })
-    );
-  },
-};
+export function createMetadataSearchService() {
+  const accessor = new MetadataSearchAccessor();
+  return {
+    stop: () => accessor.stop(),
+    async search(input: z.input<typeof SearchInputSchema>, signal?: AbortSignal) {
+      const parsed = SearchInputSchema.parse(input);
+      const query = parsed.query.replace(/\s+/g, ' ').normalize('NFC').toLowerCase();
+      const candidates = await accessor.search(
+        {
+          ...parsed,
+          query,
+        },
+        signal
+      );
+      return candidates.map((result) =>
+        SearchResultSchema.parse({
+          ...result,
+          matchSnippet: matchedSnippet(result, query),
+        })
+      );
+    },
+  };
+}
 
 function matchedSnippet(
   result: { title: string; subtitle: string; snippetText: string },

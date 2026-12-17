@@ -1,14 +1,18 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
 import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
 const db = useIntegrationDatabase();
-let search: typeof import('@/backend/services/search/service/metadata-search.service').metadataSearchService;
+let search: ReturnType<
+  typeof import('@/backend/services/search/service/metadata-search.service').createMetadataSearchService
+>;
 beforeAll(async () => {
-  ({ metadataSearchService: search } = await vi.importActual<
+  const { createMetadataSearchService } = await vi.importActual<
     typeof import('@/backend/services/search/service/metadata-search.service')
-  >('@/backend/services/search/service/metadata-search.service'));
+  >('@/backend/services/search/service/metadata-search.service');
+  search = createMetadataSearchService();
 }, 30_000);
+afterAll(() => search.stop());
 afterEach(async () => clearIntegrationDatabase(db.prisma));
 
 async function seed() {
@@ -91,14 +95,16 @@ describe('metadata search', () => {
     const target = await db.prisma.workspace.create({
       data: { projectId: project.id, name: 'Цель' },
     });
-    const { metadataSearchAccessor } = await vi.importActual<
+    const { MetadataSearchAccessor } = await vi.importActual<
       typeof import('@/backend/services/search/resources/metadata-search.accessor')
     >('@/backend/services/search/resources/metadata-search.accessor');
+    const metadataSearchAccessor = new MetadataSearchAccessor();
     const candidates = await metadataSearchAccessor.search({
       query: 'цель',
       includeArchived: false,
       limit: 1,
     });
+    await metadataSearchAccessor.stop();
     expect(candidates.map((r) => r.id)).toEqual([target.id]);
   });
 
@@ -280,5 +286,118 @@ describe('metadata search', () => {
     expect(await search.search({ query: ' ', limit: 1 })).toEqual([
       expect.objectContaining({ title: 'Most recent' }),
     ]);
+  });
+
+  it.each([1, 30, 50])(
+    'hydrates only eligible recent records including PR references at limit %i',
+    async (limit) => {
+      const { workspace, project, session } = await seed();
+      await db.prisma.workspacePR.create({
+        data: {
+          workspaceId: workspace.id,
+          url: 'https://github.com/example/repo/pull/5',
+          number: 5,
+          detachedAt: new Date(),
+        },
+      });
+      await db.prisma.agentSession.create({
+        data: { workspaceId: workspace.id, name: '   ', provider: 'CODEX', workflow: 'review' },
+      });
+      const archived = await db.prisma.project.create({
+        data: {
+          name: 'Other',
+          slug: 'other',
+          repoPath: '/other',
+          worktreeBasePath: '/trees',
+          isArchived: true,
+          updatedAt: new Date('2100-01-01T00:00:00Z'),
+        },
+      });
+      await db.prisma.$executeRaw`UPDATE Workspace SET updatedAt = '2099-01-01 00:00:00'`;
+      await db.prisma.$executeRaw`UPDATE AgentSession SET updatedAt = '2099-01-01T00:00:00.000Z'`;
+      await db.prisma
+        .$executeRaw`UPDATE Project SET updatedAt = 4070908800000 WHERE id = ${project.id}`;
+      const common = { archived: false, matchSnippet: null, projectSlug: 'factory' };
+      const results = [
+        {
+          ...common,
+          id: project.id,
+          kind: 'project',
+          title: project.name,
+          subtitle: project.repoPath,
+          workspaceId: null,
+          sessionId: null,
+        },
+        {
+          ...common,
+          id: session.id,
+          kind: 'session',
+          title: session.name,
+          subtitle: 'Factory · Search polish',
+          workspaceId: workspace.id,
+          sessionId: session.id,
+        },
+        {
+          ...common,
+          id: workspace.id,
+          kind: 'workspace',
+          title: workspace.name,
+          subtitle: 'Factory · feature/global-search · ENG-456 · Issue #123 · PR #789',
+          workspaceId: workspace.id,
+          sessionId: null,
+        },
+      ];
+      expect(await search.search({ query: '   ', limit })).toEqual(results.slice(0, limit));
+      expect(await search.search({ query: '', includeArchived: true, limit })).toEqual(
+        [
+          {
+            archived: true,
+            matchSnippet: null,
+            projectSlug: archived.slug,
+            id: archived.id,
+            kind: 'project',
+            title: archived.name,
+            subtitle: archived.repoPath,
+            workspaceId: null,
+            sessionId: null,
+          },
+          ...results,
+        ].slice(0, limit)
+      );
+    }
+  );
+
+  it('isolates concurrent viewers from cancelled active and queued jobs', async () => {
+    const { workspace } = await seed();
+    const first = new AbortController();
+    const second = new AbortController();
+    const active = search.search({ query: 'factory' }, first.signal);
+    const queued = search.search({ query: 'accessibility' }, second.signal);
+    const next = search.search({ query: 'keyboard' });
+    first.abort();
+    second.abort();
+    await expect(active).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(queued).rejects.toMatchObject({ name: 'AbortError' });
+    expect((await next).map((row) => row.id)).toEqual([workspace.id]);
+  });
+
+  it('bounds pending work and rejects outstanding and future jobs on shutdown', async () => {
+    const { createMetadataSearchService } = await vi.importActual<
+      typeof import('@/backend/services/search/service/metadata-search.service')
+    >('@/backend/services/search/service/metadata-search.service');
+    const service = createMetadataSearchService();
+    const all = Promise.allSettled(Array.from({ length: 33 }, () => service.search({ query: '' })));
+    await expect(service.search({ query: 'overflow' })).rejects.toThrow('queue is full');
+    await service.stop();
+    expect((await all).every((result) => result.status === 'rejected')).toBe(true);
+    await expect(service.search({ query: '' })).rejects.toThrow('stopped');
+  });
+
+  it('recovers from a failed SQLite read without poisoning the next request', async () => {
+    await seed();
+    await db.prisma.$executeRaw`UPDATE Workspace SET updatedAt = 'invalid'`;
+    await expect(search.search({ query: '' })).rejects.toThrow('Invalid search timestamp');
+    await db.prisma.$executeRaw`UPDATE Workspace SET updatedAt = CURRENT_TIMESTAMP`;
+    expect(await search.search({ query: '' })).toHaveLength(3);
   });
 });

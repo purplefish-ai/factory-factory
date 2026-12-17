@@ -11,8 +11,8 @@ interface ProjectScope {
 }
 
 const filesQuery: { error: Error | null } = { error: null };
-const useFilesQuery = vi.fn<FileMentionFileQuery<ProjectScope>['useQuery']>(() => ({
-  data: filesQuery.error ? undefined : { files: [] },
+const useFilesQuery = vi.fn<FileMentionFileQuery<ProjectScope>['useQuery']>((_input, options) => ({
+  data: filesQuery.error || !options.enabled ? undefined : { files: [] },
   isLoading: false,
   error: filesQuery.error,
 }));
@@ -96,6 +96,7 @@ function openMentionMenu(rendered: RenderedHook, value: string) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   filesQuery.error = null;
   useFilesQuery.mockClear();
   for (const { container, root } of mountedRoots.splice(0)) {
@@ -106,25 +107,60 @@ afterEach(() => {
 
 describe('useFileMentions file list', () => {
   it('fetches only while the menu is open, with the scope and the typed filter', () => {
+    vi.useFakeTimers();
     const rendered = renderHook();
     expect(useFilesQuery).toHaveBeenLastCalledWith(
-      { projectId: 'project-1', query: '', limit: 50 },
-      { enabled: false, staleTime: 30_000 }
+      { projectId: 'project-1', query: undefined, limit: 50 },
+      { enabled: false, staleTime: 30_000, trpc: { abortOnUnmount: true } }
     );
 
     openMentionMenu(rendered, 'see @src/ma');
+    expect(rendered.getResult().filesLoading).toBe(true);
+    flushSync(() => vi.advanceTimersByTime(100));
     expect(useFilesQuery).toHaveBeenLastCalledWith(
       { projectId: 'project-1', query: 'src/ma', limit: 50 },
-      { enabled: true, staleTime: 30_000 }
+      { enabled: true, staleTime: 30_000, trpc: { abortOnUnmount: true } }
     );
+  });
+
+  it('starts only the empty and settled lookups and consumes Enter while pending', () => {
+    vi.useFakeTimers();
+    const rendered = renderHook();
+    for (const prefix of [
+      '@',
+      '@s',
+      '@sr',
+      '@src',
+      '@src/',
+      '@src/m',
+      '@src/ma',
+      '@src/mai',
+      '@src/main',
+    ]) {
+      openMentionMenu(rendered, prefix);
+      flushSync(() => vi.advanceTimersByTime(30));
+    }
+    expect(rendered.getResult().delegateToFileMentionMenu('Enter')).toBe('handled');
+    flushSync(() => vi.advanceTimersByTime(100));
+    expect(
+      useFilesQuery.mock.calls
+        .filter(([, options]) => options.enabled)
+        .map(([input]) => input.query)
+    ).toEqual(['', 'src/main']);
+    openMentionMenu(rendered, '@old');
+    flushSync(() => rendered.getResult().handleFileMentionMenuClose());
+    flushSync(() => vi.advanceTimersByTime(200));
+    expect(
+      useFilesQuery.mock.calls.some(([input, opts]) => input.query === 'old' && opts.enabled)
+    ).toBe(false);
   });
 
   it('does not fetch before the scope is ready', () => {
     const rendered = renderHook({ scopeReady: false });
     openMentionMenu(rendered, '@src');
     expect(useFilesQuery).toHaveBeenLastCalledWith(
-      { projectId: 'project-1', query: 'src', limit: 50 },
-      { enabled: false, staleTime: 30_000 }
+      { projectId: 'project-1', query: undefined, limit: 50 },
+      { enabled: false, staleTime: 30_000, trpc: { abortOnUnmount: true } }
     );
   });
 

@@ -1,1 +1,1 @@
-export { metadataSearchService } from './service/metadata-search.service';
+export { createMetadataSearchService } from './service/metadata-search.service';

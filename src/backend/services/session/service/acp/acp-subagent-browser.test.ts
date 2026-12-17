@@ -76,6 +76,7 @@ describe('AcpSubagentBrowser', () => {
       browser.readSubagentTranscript(handle, { subagentId: 'child-native', limit: 10 })
     ).resolves.toEqual({
       projectionBoundary: 'turn',
+      historyRevision: expect.any(String),
       updates: [
         {
           sessionUpdate: 'agent_message_chunk',
@@ -244,6 +245,7 @@ describe('AcpSubagentBrowser', () => {
     const browser = new AcpSubagentBrowser();
     const extMethod = vi.fn().mockResolvedValue({
       projectionBoundary: 'turn',
+      historyRevision: 'untrusted',
       updates: [
         {
           sessionUpdate: 'agent_message_chunk',

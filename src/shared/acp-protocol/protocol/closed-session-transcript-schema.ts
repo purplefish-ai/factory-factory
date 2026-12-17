@@ -20,7 +20,32 @@ export const ClosedSessionReadTranscriptSchema = ArchivedJsonRecordSchema.transf
 
 export type ClosedSessionReadTranscript = z.infer<typeof ClosedSessionReadTranscriptSchema>;
 
+// JSON.parse already produces fresh plain data with own reserved keys. The
+// only non-JSON values it can yield are overflowing numbers (e.g. 1e400).
+// Check these in place instead of rebuilding every object on both ends.
+function finiteJson(value: unknown): boolean {
+  if (typeof value === 'number') {
+    return Number.isFinite(value);
+  }
+  if (!value || typeof value !== 'object') {
+    return true;
+  }
+  return Array.isArray(value) ? value.every(finiteJson) : Object.values(value).every(finiteJson);
+}
+
+function isDecodedTranscript(value: unknown): value is ClosedSessionReadTranscript {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    'messages' in value &&
+    Object.hasOwn(value, 'messages') &&
+    Array.isArray(value.messages) &&
+    finiteJson(value)
+  );
+}
+
 export function parseClosedSessionReadTranscript(serialized: unknown) {
   const value: unknown = JSON.parse(z.string().parse(serialized));
-  return ClosedSessionReadTranscriptSchema.parse(value);
+  return isDecodedTranscript(value) ? value : ClosedSessionReadTranscriptSchema.parse(value);
 }

@@ -222,7 +222,7 @@ export const projectRouter = router({
         limit: z.number().min(1).max(100).default(50),
       })
     )
-    .query(async ({ ctx, input }) => {
+    .query(async ({ ctx, input, signal }) => {
       const { projectManagementService } = ctx.appContext.services;
       const project = await projectManagementService.findById(input.projectId);
       if (!project) {
@@ -232,6 +232,7 @@ export const projectRouter = router({
       const files = await searchFilesRecursive(project.repoPath, {
         query: input.query,
         limit: input.limit,
+        signal,
       });
 
       return { files };

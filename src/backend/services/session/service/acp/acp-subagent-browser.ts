@@ -15,6 +15,8 @@ import {
 import type { AcpProcessHandle } from './acp-process-handle';
 import { AcpSubagentBrowseError, getAcpErrorLogDetails } from './acp-runtime-errors';
 
+const providerTranscriptSchema = subagentReadResultSchema.omit({ historyRevision: true });
+
 type SubagentBrowseOperation = 'list' | 'transcript';
 
 function subagentBrowseMessage(
@@ -152,7 +154,10 @@ export class AcpSubagentBrowser {
         SUBAGENTS_READ_METHOD,
         parsedParams.data
       );
-      return subagentReadResultSchema.parse(response);
+      // External providers cannot certify that earlier turns are unchanged.
+      const result = providerTranscriptSchema.parse(response);
+      delete result.historyRevision;
+      return result;
     } catch (error) {
       throw normalizeSubagentBrowseError(error, 'transcript');
     }

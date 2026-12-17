@@ -20,14 +20,15 @@ const mocks = vi.hoisted(() => ({
   readSubagentTranscript: vi.fn(),
 }));
 
+vi.mock('@/client/features/subagents/use-subagent-transcript-query', () => ({
+  useSubagentTranscriptQuery: mocks.readSubagentTranscript,
+}));
+
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
       listSubagents: {
         useInfiniteQuery: mocks.listSubagents,
-      },
-      readSubagentTranscript: {
-        useInfiniteQuery: mocks.readSubagentTranscript,
       },
     },
   },
@@ -93,15 +94,10 @@ describe('WorkspaceDetailPage', () => {
     await act(() => {
       root.render(createElement(RouterProvider, { router }));
     });
-    expect(mocks.readSubagentTranscript).toHaveBeenCalledWith(
-      {
-        sessionId: 'session-first',
-        subagentId: 'child-first',
-        cursor: null,
-        limit: 10,
-      },
-      expect.any(Object)
-    );
+    expect(mocks.readSubagentTranscript).toHaveBeenCalledWith({
+      sessionId: 'session-first',
+      subagentId: 'child-first',
+    });
     expect(container.textContent).toContain('Loading transcript…');
     // The panel loads its sub-agent trackers lazily.
     await act(() => vi.dynamicImportSettled());

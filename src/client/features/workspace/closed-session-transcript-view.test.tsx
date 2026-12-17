@@ -9,6 +9,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trpc, type AppRouter } from '@/client/data/trpc';
 import { parseClosedSessionReadTranscript } from '@/shared/acp-protocol/protocol/closed-session-transcript-schema';
+import * as projection from './closed-session-transcript-items';
 import { ClosedSessionTranscriptView } from './closed-session-transcript-view';
 
 type Wire = inferRouterOutputs<AppRouter>['closedSessions']['getTranscriptJson'];
@@ -122,6 +123,24 @@ function failRead(fixture: ReturnType<typeof renderWire>, kind: (typeof failureK
 }
 
 describe('compatible archive view with real query selection, projection and rich renderer', () => {
+  it('skips projection on a parent rerender and recomputes for changed data', async () => {
+    const project = vi.spyOn(projection, 'projectClosedSessionTranscriptRows');
+    try {
+      const fixture = renderWire(JSON.stringify({ messages: [user('before')] }));
+      await vi.waitFor(() => expect(fixture.container.textContent).toContain('before'));
+      project.mockClear();
+      fixture.renderSession('closed');
+      expect(project).not.toHaveBeenCalled();
+      fixture.queryClient.setQueryData(
+        getQueryKey(trpc.closedSessions.getTranscriptJson, { id: 'closed' }, 'query'),
+        JSON.stringify({ messages: [user('after')] })
+      );
+      await vi.waitFor(() => expect(fixture.container.textContent).toContain('after'));
+      expect(project).toHaveBeenCalledTimes(1);
+    } finally {
+      project.mockRestore();
+    }
+  });
   it('renders legacy Claude interruption records without rewriting the archive', async () => {
     const marker = '[Request interrupted by user for tool use]';
     const wire = JSON.stringify({

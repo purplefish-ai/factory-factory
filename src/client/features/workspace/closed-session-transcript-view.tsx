@@ -1,12 +1,13 @@
 import { ChatsCircleIcon } from '@phosphor-icons/react/dist/csr/ChatsCircle';
+import { memo, useMemo } from 'react';
 import { EmptyState } from '@/client/components/empty-state';
-import { OutputBlock } from '@/client/components/output-block';
 import { QueryState } from '@/client/components/query-state';
 import { trpc } from '@/client/data/trpc';
-import { GroupedMessageItemRenderer } from '@/client/features/chat';
-import { useFollowOutput } from '@/client/hooks/use-follow-output';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { parseClosedSessionReadTranscript } from '@/shared/acp-protocol/protocol/closed-session-transcript-schema';
+import { ReadOnlyTranscript } from '@/client/features/chat';
+import {
+  type ClosedSessionReadTranscript,
+  parseClosedSessionReadTranscript,
+} from '@/shared/acp-protocol/protocol/closed-session-transcript-schema';
 import { projectClosedSessionTranscriptRows } from './closed-session-transcript-items';
 
 interface ClosedSessionTranscriptViewProps {
@@ -14,7 +15,6 @@ interface ClosedSessionTranscriptViewProps {
 }
 
 export function ClosedSessionTranscriptView({ sessionId }: ClosedSessionTranscriptViewProps) {
-  const followOutputRef = useFollowOutput();
   const transcriptQuery = trpc.closedSessions.getTranscriptJson.useQuery(
     { id: sessionId },
     { select: parseClosedSessionReadTranscript, structuralSharing: false }
@@ -44,23 +44,16 @@ export function ClosedSessionTranscriptView({ sessionId }: ClosedSessionTranscri
           />
         }
       >
-        {(data) => (
-          <ScrollArea key={sessionId} viewportRef={followOutputRef} className="min-h-0 flex-1">
-            <div className="p-4 space-y-4">
-              {projectClosedSessionTranscriptRows(data.messages, data).map(({ item, key }) =>
-                item.kind === 'rich' ? (
-                  <GroupedMessageItemRenderer key={key} item={item.value} />
-                ) : (
-                  <section key={key} aria-label="Archived message JSON">
-                    <div className="text-xs text-muted-foreground">Archived message JSON</div>
-                    <OutputBlock wrap>{JSON.stringify(item.value, null, 2)}</OutputBlock>
-                  </section>
-                )
-              )}
-            </div>
-          </ScrollArea>
-        )}
+        {(data) => <ArchiveBody key={sessionId} sessionId={sessionId} data={data} />}
       </QueryState>
     </div>
   );
 }
+
+export const ArchiveBody = memo(function ArchiveBody({
+  sessionId,
+  data,
+}: ClosedSessionTranscriptViewProps & { data: ClosedSessionReadTranscript }) {
+  const rows = useMemo(() => projectClosedSessionTranscriptRows(data.messages, data), [data]);
+  return <ReadOnlyTranscript identity={sessionId} rows={rows} />;
+});

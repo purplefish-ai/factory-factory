@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { trpc } from '@/client/data/trpc';
 import { projectAcpTranscriptUpdates } from '@/client/features/chat';
 import { subscribeToSubagentChanges } from '@/client/lib/subagent-events';
 import { createTrailingRefresh } from '@/client/lib/trailing-refresh';
@@ -10,6 +9,7 @@ import {
   type SubagentTranscriptState,
 } from './subagent-transcript-content';
 import type { SubagentSelection } from './types';
+import { useSubagentTranscriptQuery } from './use-subagent-transcript-query';
 
 export interface SubagentTranscriptViewProps {
   selection: SubagentSelection;
@@ -22,17 +22,10 @@ export function SubagentTranscriptView({
   workspaceId,
   scroll,
 }: SubagentTranscriptViewProps) {
-  const query = trpc.session.readSubagentTranscript.useInfiniteQuery(
-    {
-      sessionId: selection.parentSessionId,
-      subagentId: selection.subagent.id,
-      cursor: null,
-      limit: 10,
-    },
-    {
-      getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    }
-  );
+  const query = useSubagentTranscriptQuery({
+    sessionId: selection.parentSessionId,
+    subagentId: selection.subagent.id,
+  });
 
   const projectedPageCacheRef = useRef(
     new WeakMap<

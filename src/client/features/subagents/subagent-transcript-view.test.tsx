@@ -62,6 +62,9 @@ vi.mock('@/client/features/chat', async () => {
   const renderItem = (item: { id: string; text?: string }) =>
     createMockElement('div', { key: item.id, 'data-message-id': item.id }, item.text ?? item.id);
   return {
+    useGroupedChatMessages: (
+      await vi.importActual<typeof import('@/lib/chat-protocol')>('@/lib/chat-protocol')
+    ).groupAdjacentToolCalls,
     GroupedMessageItemRenderer: ({ item }: { item: { id: string; text?: string } }) =>
       renderItem(item),
     projectAcpTranscriptUpdates: mocks.projectAcpTranscriptUpdates,
@@ -75,20 +78,10 @@ vi.mock('@/client/features/chat', async () => {
   };
 });
 
-vi.mock('@/client/data/trpc', () => ({
-  trpc: {
-    session: {
-      readSubagentTranscript: {
-        useInfiniteQuery: (...args: unknown[]) => {
-          mocks.useInfiniteQuery(...args);
-          return {
-            ...mocks.queryResult,
-            fetchNextPage: mocks.fetchNextPage,
-            refetch: mocks.refetch,
-          };
-        },
-      },
-    },
+vi.mock('./use-subagent-transcript-query', () => ({
+  useSubagentTranscriptQuery: (...args: unknown[]) => {
+    mocks.useInfiniteQuery(...args);
+    return { ...mocks.queryResult, fetchNextPage: mocks.fetchNextPage, refetch: mocks.refetch };
   },
 }));
 
@@ -277,10 +270,10 @@ describe('SubagentTranscriptView', () => {
 
     render();
 
-    expect(mocks.useInfiniteQuery).toHaveBeenLastCalledWith(
-      { sessionId: 'session-1', subagentId: 'child-1', cursor: null, limit: 10 },
-      expect.objectContaining({ getNextPageParam: expect.any(Function) })
-    );
+    expect(mocks.useInfiniteQuery).toHaveBeenLastCalledWith({
+      sessionId: 'session-1',
+      subagentId: 'child-1',
+    });
     expect(container.textContent).toContain('Newest transcript turn');
     expect(container.textContent).toContain('Load older');
   });
