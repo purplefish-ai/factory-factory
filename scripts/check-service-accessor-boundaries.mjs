@@ -265,6 +265,10 @@ const ACCESSOR_POLICIES = {
     owner: 'session',
     module: 'src/backend/services/session/resources/session-lifecycle-event.accessor',
   },
+  runtimeOwnerAccessor: {
+    owner: 'session',
+    module: 'src/backend/services/session/resources/runtime-owner.accessor',
+  },
   humanPromptAccessor: {
     owner: 'session',
     module: 'src/backend/services/session/resources/human-prompt.accessor',
