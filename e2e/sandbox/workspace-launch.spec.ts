@@ -20,10 +20,14 @@ test('the narrowest desktop sidebar keeps both launch modes readable', async ({ 
   const sidebar = page.locator('[data-sidebar="content"]');
   await sidebar.getByRole('button', { name: 'New workspace' }).click();
   await expectFullLabel(sidebar.getByRole('button', { name: 'Launch', exact: true }));
-  await sidebar.getByRole('button', { name: 'Choose launch mode' }).click();
+  const modeButton = sidebar.getByRole('button', { name: 'Choose launch mode' });
+  await modeButton.click();
   await page.getByRole('menuitem', { name: /Create automation/ }).click();
   await expectFullLabel(sidebar.getByRole('button', { name: /^Create/ }));
-  await expect(sidebar.getByRole('button', { name: 'Choose launch mode' })).toBeInViewport({
-    ratio: 1,
+  // On a long board, focus can leave the button a fraction of a pixel above
+  // the scrollport. Reset only vertical scroll so horizontal clipping still fails.
+  await sidebar.evaluate((element) => {
+    element.scrollTop = 0;
   });
+  await expect(modeButton).toBeInViewport({ ratio: 1 });
 });
