@@ -1,113 +1,27 @@
-import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   createEventDeliveryFixture,
   boundary,
   deferred,
-  releaseEventBoundaries,
-  waitForEventFixture,
 } from '@/backend/orchestration/testing/event-delivery.test-support';
-import { fakeEventProvider } from '@/backend/orchestration/testing/event-provider.test-support';
 import { exportDataSchema } from '@/shared/schemas/export-data.schema';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from './integration-db';
+import { EventMonitorFixture } from '@/test-utils/event-run.test-support';
 
-let db: IntegrationDatabase;
-let h: Awaited<ReturnType<typeof createEventDeliveryFixture>>;
-let provider: ReturnType<typeof fakeEventProvider>;
-let launch: Promise<unknown>;
-let observe: typeof import('@/backend/orchestration/agents/event-run/event-run-monitor.orchestrator').observeEventRun;
+let fixture: EventMonitorFixture;
+let db: EventMonitorFixture['db'];
+let h: EventMonitorFixture['delivery'];
+let observe: EventMonitorFixture['observe'];
+const row = () => fixture.row();
+const finish = () => fixture.finish();
 beforeEach(async (context) => {
-  db = await createIntegrationDatabase();
-  h = await createEventDeliveryFixture(db, 'CLAUDE', false, true);
-  if (context.task.name.includes('configured four-hour')) {
-    await db.prisma.userSettings.upsert({
-      where: { userId: 'default' },
-      create: { userId: 'default', turnLimitMinutes: 240 },
-      update: { turnLimitMinutes: 240 },
-    });
-  }
-  vi.spyOn(process, 'kill').mockImplementation(() => {
-    throw new Error('No host signals');
-  });
-  const factory = await vi.importActual<
-    typeof import('@/backend/services/session/service/acp/acp-client-factory')
-  >('@/backend/services/session/service/acp/acp-client-factory');
-  const { AcpNativeSessionTracker } = await vi.importActual<
-    typeof import('@/backend/services/session/service/acp/acp-native-session-tracker')
-  >('@/backend/services/session/service/acp/acp-native-session-tracker');
-  const providerCreated = deferred<void>();
-  vi.spyOn(factory.AcpClientFactory.prototype, 'createClient').mockImplementation(({ options }) => {
-    provider = fakeEventProvider(
-      h.session.AcpProcessHandle,
-      options,
-      undefined,
-      new AcpNativeSessionTracker()
-    );
-    providerCreated.resolve();
-    return Promise.resolve(provider.handle);
-  });
-  vi.spyOn(h.workspace.gitOpsService, 'prepareWorktreeCreation').mockImplementation(
-    async (project, name) => ({
-      worktreePath: join(project.worktreeBasePath, name),
-      canonicalBasePath: project.worktreeBasePath,
-    })
-  );
-  vi.spyOn(h.workspace.gitOpsService, 'ensureBaseBranchExists').mockResolvedValue();
-  vi.spyOn(h.workspace.gitOpsService, 'createWorktree').mockImplementation(
-    async (project, name) => {
-      const worktreePath = join(project.worktreeBasePath, name);
-      await mkdir(worktreePath, { recursive: true });
-      return { worktreePath, branchName: 'event-test' };
-    }
-  );
-  const github = await vi.importActual<typeof import('@/backend/services/github')>(
-    '@/backend/services/github'
-  );
-  vi.spyOn(github.githubCLIService, 'getAuthenticatedUsername').mockResolvedValue('fixture');
-  const launcher = await vi.importActual<
-    typeof import('@/backend/orchestration/agents/event-run/event-run-launch.orchestrator')
-  >('@/backend/orchestration/agents/event-run/event-run-launch.orchestrator');
-  ({ observeEventRun: observe } = await vi.importActual<
-    typeof import('@/backend/orchestration/agents/event-run/event-run-monitor.orchestrator')
-  >('@/backend/orchestration/agents/event-run/event-run-monitor.orchestrator'));
-  launch = launcher.launchEventRun(h.claim, new AbortController().signal);
-  await waitForEventFixture(
-    providerCreated.promise.then(() => provider.called),
-    'monitor provider startup',
-    { settled: launch }
-  );
+  fixture = new EventMonitorFixture();
+  await fixture.setup(context.task.name.includes('configured four-hour') ? 240 : undefined);
+  ({ db, delivery: h, observe } = fixture);
 }, 30_000);
-afterEach(async () => {
-  vi.useRealTimers();
-  releaseEventBoundaries();
-  provider?.response.resolve({ stopReason: 'end_turn' });
-  try {
-    await launch;
-  } finally {
-    try {
-      await h.session.acpRuntimeManager.stopAllClients(10).catch(() => undefined);
-      h.session.sessionPromptTurnCompletionService.clearAll();
-      h.session.sessionDomainService.clearAllSessions();
-      expect(process.kill).not.toHaveBeenCalled();
-    } finally {
-      vi.restoreAllMocks();
-      await destroyIntegrationDatabase(db);
-      provider = undefined!;
-    }
-  }
-});
-const row = () => db.prisma.agentRun.findUniqueOrThrow({ where: { id: h.claim.runId } });
-async function finish() {
-  provider.response.resolve({ stopReason: 'end_turn' });
-  await launch;
-}
+afterEach(() => fixture.teardown());
+
 const goal = (active: boolean) =>
-  provider.update({
+  fixture.provider.update({
     sessionUpdate: 'session_info_update',
     _meta: { jetbrains: { air: { goal: active ? { status: 'active' } : null } } },
   });
@@ -119,7 +33,7 @@ it.each(['goal', 'child', 'turn', 'task', 'request', 'prompt'] as const)(
       goal(true);
     }
     if (kind === 'child') {
-      provider.update({
+      fixture.provider.update({
         sessionUpdate: 'subagent_spawned',
         subagentSessionId: 'child',
         name: 'Child',
@@ -127,7 +41,11 @@ it.each(['goal', 'child', 'turn', 'task', 'request', 'prompt'] as const)(
       });
     }
     if (kind === 'turn' || kind === 'task') {
-      provider.update({ sessionUpdate: 'async_task_spawned', asyncTaskId: 'work', taskType: kind });
+      fixture.provider.update({
+        sessionUpdate: 'async_task_spawned',
+        asyncTaskId: 'work',
+        taskType: kind,
+      });
     }
     if (kind === 'request') {
       h.session.sessionDomainService.setPendingInteractiveRequest(h.attempt.sessionId, {
@@ -140,7 +58,7 @@ it.each(['goal', 'child', 'turn', 'task', 'request', 'prompt'] as const)(
       });
     }
     if (kind === 'prompt') {
-      provider.handle.isPromptInFlight = true;
+      fixture.provider.handle.isPromptInFlight = true;
     }
     expect(await observe(h.claim)).toBe('HELD');
     expect(await row()).toMatchObject({ status: 'RUNNING' });
@@ -148,14 +66,14 @@ it.each(['goal', 'child', 'turn', 'task', 'request', 'prompt'] as const)(
       goal(false);
     }
     if (kind === 'child') {
-      provider.update({
+      fixture.provider.update({
         sessionUpdate: 'subagent_state_update',
         subagentSessionId: 'child',
         state: 'completed',
       });
     }
     if (kind === 'turn' || kind === 'task') {
-      provider.update({
+      fixture.provider.update({
         sessionUpdate: 'async_task_state_update',
         asyncTaskId: 'work',
         state: 'completed',
@@ -165,7 +83,7 @@ it.each(['goal', 'child', 'turn', 'task', 'request', 'prompt'] as const)(
       h.session.sessionDomainService.clearPendingInteractiveRequest(h.attempt.sessionId);
     }
     if (kind === 'prompt') {
-      provider.handle.isPromptInFlight = false;
+      fixture.provider.handle.isPromptInFlight = false;
     }
     expect(await observe(h.claim)).toBe('SETTLED');
   }
@@ -178,23 +96,23 @@ it.each(['missing', 'replay', 'replayed', 'source', 'lifecycle'] as const)(
       h.session.eventOwnedWork.forget(h.attempt.sessionId);
     }
     if (kind === 'replay' || kind === 'replayed') {
-      provider.handle.nativeSessionTracker!.beginHistoryReplay();
+      fixture.provider.handle.nativeSessionTracker!.beginHistoryReplay();
     }
     if (kind === 'replayed') {
-      provider.handle.nativeSessionTracker!.completeHistoryReplay();
+      fixture.provider.handle.nativeSessionTracker!.completeHistoryReplay();
     }
     if (kind === 'source') {
-      provider.handle.providerSessionId = 'replacement';
+      fixture.provider.handle.providerSessionId = 'replacement';
     }
     if (kind === 'lifecycle') {
-      provider.handle.eventLifecycleGeneration!++;
+      fixture.provider.handle.eventLifecycleGeneration!++;
     }
     expect(await observe(h.claim)).toBe('HELD');
     expect(await row()).toMatchObject({ status: 'RUNNING' });
   }
 );
 it('holds idle-looking state before the correlated initial outcome', async () => {
-  provider.handle.isPromptInFlight = false;
+  fixture.provider.handle.isPromptInFlight = false;
   expect(await observe(h.claim)).toBe('HELD');
   expect(await row()).toMatchObject({ status: 'RUNNING' });
 });
@@ -203,12 +121,12 @@ it.each(['work', 'source', 'replay', 'prompt', 'child-tool', 'child-text'] as co
   async (kind) => {
     await finish();
     if (kind === 'child-tool' || kind === 'child-text') {
-      provider.update({
+      fixture.provider.update({
         sessionUpdate: 'subagent_spawned',
         subagentSessionId: 'child',
         name: 'Child',
       });
-      provider.update({
+      fixture.provider.update({
         sessionUpdate: 'subagent_state_update',
         subagentSessionId: 'child',
         state: 'completed',
@@ -231,18 +149,18 @@ it.each(['work', 'source', 'replay', 'prompt', 'child-tool', 'child-text'] as co
       goal(false);
     }
     if (kind === 'source') {
-      provider.handle.providerSessionId = 'replacement';
+      fixture.provider.handle.providerSessionId = 'replacement';
     }
     if (kind === 'replay') {
-      provider.handle.nativeSessionTracker!.beginHistoryReplay();
-      provider.handle.nativeSessionTracker!.completeHistoryReplay();
+      fixture.provider.handle.nativeSessionTracker!.beginHistoryReplay();
+      fixture.provider.handle.nativeSessionTracker!.completeHistoryReplay();
     }
     if (kind === 'prompt') {
-      provider.handle.isPromptInFlight = true;
-      provider.handle.isPromptInFlight = false;
+      fixture.provider.handle.isPromptInFlight = true;
+      fixture.provider.handle.isPromptInFlight = false;
     }
     if (kind === 'child-tool' || kind === 'child-text') {
-      provider.handle.nativeSessionTracker!.onRawMessage({
+      fixture.provider.handle.nativeSessionTracker!.onRawMessage({
         method: 'session/update',
         params: {
           sessionId: 'child',
@@ -282,7 +200,7 @@ it('unions PR results while held and preserves success despite a later ordinary 
   expect(await row()).toMatchObject({ result: { pullRequests: [{ number: 42 }] } });
   await db.prisma.workspacePR.delete({ where: { id: pr.prId } });
   const initial = (await h.read()).evidence?.outcome;
-  provider.connection.prompt.mockRejectedValueOnce(new Error('Later human failure'));
+  fixture.provider.connection.prompt.mockRejectedValueOnce(new Error('Later human failure'));
   await expect(
     h.session.sessionService.sendSessionMessage(h.attempt.sessionId, 'Follow up')
   ).rejects.toThrow('Later human failure');
@@ -305,7 +223,9 @@ it('settles the configured four-hour send timeout only after strict owned stop',
     typeof import('@/backend/services/session/service/acp/acp-owned-group')
   >('@/backend/services/session/service/acp/acp-owned-group');
   vi.spyOn(groups, 'stopOwnedRuntimeGroup').mockResolvedValue('LOCAL_RUNTIME_GROUP_STOPPED');
-  provider.child.once('exit', () => provider.response.reject(new Error('Transport closed')));
+  fixture.provider.child.once('exit', () =>
+    fixture.provider.response.reject(new Error('Transport closed'))
+  );
   await db.prisma.agentInitialDelivery.update({
     where: { runId: h.claim.runId },
     data: { sendingAt: new Date(Date.now() - 4 * 60 * 60 * 1000 - 1) },
@@ -346,6 +266,7 @@ it('keeps a default Claude event running beyond four hours', async () => {
 it('keeps a Codex event turn running past four hours without advertising a deadline', async () => {
   await finish();
   h = await createEventDeliveryFixture(db, 'CODEX', false, true);
+  fixture.delivery = h;
   const accounts = await vi.importActual<typeof import('@/backend/services/codex-accounts')>(
     '@/backend/services/codex-accounts'
   );
@@ -364,9 +285,9 @@ it('keeps a Codex event turn running past four hours without advertising a deadl
   const launcher = await vi.importActual<
     typeof import('@/backend/orchestration/agents/event-run/event-run-launch.orchestrator')
   >('@/backend/orchestration/agents/event-run/event-run-launch.orchestrator');
-  launch = launcher.launchEventRun(h.claim, new AbortController().signal);
-  await vi.waitFor(() => expect(provider.handle.provider).toBe('CODEX'));
-  await provider.called;
+  fixture.launch = launcher.launchEventRun(h.claim, new AbortController().signal);
+  await vi.waitFor(() => expect(fixture.provider.handle.provider).toBe('CODEX'));
+  await fixture.provider.called;
   await db.prisma.agentInitialDelivery.update({
     where: { runId: h.claim.runId },
     data: { sendingAt: new Date(Date.now() - 5 * 60 * 60 * 1000) },
@@ -393,8 +314,8 @@ it('keeps a Codex event turn running past four hours without advertising a deadl
 });
 
 it('requires strict runtime stop for a cancelled terminal response', async () => {
-  provider.response.resolve({ stopReason: 'cancelled' });
-  await launch;
+  fixture.provider.response.resolve({ stopReason: 'cancelled' });
+  await fixture.launch;
   expect(await observe(h.claim)).toBe('HELD');
   expect(await row()).toMatchObject({ status: 'RUNNING' });
 }, 15_000);
@@ -405,8 +326,8 @@ it('settles deliberate user stop only with correlated stop and known tracked-wor
   >('@/backend/services/session/service/acp/acp-owned-group');
   vi.spyOn(groups, 'stopOwnedRuntimeGroup').mockResolvedValue('LOCAL_RUNTIME_GROUP_STOPPED');
   await h.session.sessionLifecycleService.stopSession(h.attempt.sessionId, { reason: 'USER_STOP' });
-  provider.response.resolve({ stopReason: 'cancelled' });
-  await launch;
+  fixture.provider.response.resolve({ stopReason: 'cancelled' });
+  await fixture.launch;
   expect(await observe(h.claim)).toBe('SETTLED');
   expect(await row()).toMatchObject({ status: 'CANCELLED' });
 });
@@ -414,7 +335,7 @@ it('settles deliberate user stop only with correlated stop and known tracked-wor
 it('rejects targeted stop if the expected attempt or source changed, without stopping a human runtime', async () => {
   await finish();
   const fence = await h.read();
-  provider.handle.providerSessionId = 'human-runtime';
+  fixture.provider.handle.providerSessionId = 'human-runtime';
   await expect(
     h.session.interruptEventInitial(h.attempt.sessionId, 'TIMEOUT', {
       attempt: fence.attempt,
@@ -422,7 +343,7 @@ it('rejects targeted stop if the expected attempt or source changed, without sto
       assertCurrent: () => undefined,
     })
   ).rejects.toThrow();
-  expect(provider.child.kill).not.toHaveBeenCalled();
+  expect(fixture.provider.child.kill).not.toHaveBeenCalled();
   expect((await h.read()).evidence?.stop).toBeUndefined();
 });
 
@@ -438,7 +359,9 @@ it.each(['ARCHIVED', 'deleted'] as const)(
       typeof import('@/backend/services/session/service/acp/acp-owned-group')
     >('@/backend/services/session/service/acp/acp-owned-group');
     vi.spyOn(groups, 'stopOwnedRuntimeGroup').mockResolvedValue('LOCAL_RUNTIME_GROUP_STOPPED');
-    provider.child.once('exit', () => provider.response.reject(new Error('Transport closed')));
+    fixture.provider.child.once('exit', () =>
+      fixture.provider.response.reject(new Error('Transport closed'))
+    );
     if (state === 'deleted') {
       await h.workspace.workspaceDataService.delete(h.claim.reservedWorkspaceId);
     } else {
@@ -461,14 +384,14 @@ it('observes a crashed provider as FAILED only after resolving its local stop an
     typeof import('@/backend/services/session/service/acp/acp-owned-group')
   >('@/backend/services/session/service/acp/acp-owned-group');
   vi.spyOn(groups, 'stopOwnedRuntimeGroup').mockResolvedValue('LOCAL_RUNTIME_GROUP_STOPPED');
-  provider.child.exitCode = 1;
-  provider.child.emit('exit', 1, null);
-  provider.child.emit('close', 1, null);
+  fixture.provider.child.exitCode = 1;
+  fixture.provider.child.emit('exit', 1, null);
+  fixture.provider.child.emit('close', 1, null);
   await vi.waitFor(async () =>
     expect((await h.read()).evidence?.stop?.cause).toBe('UNEXPECTED_EXIT')
   );
-  provider.response.reject(new Error('Provider crashed'));
-  await launch;
+  fixture.provider.response.reject(new Error('Provider crashed'));
+  await fixture.launch;
   expect(await observe(h.claim)).toBe('HELD');
   goal(false);
   expect(await observe(h.claim)).toBe('SETTLED');
@@ -498,7 +421,7 @@ it.each([false, true])(
       workerGeneration: h.claim.workerGeneration + 1,
       attemptCount: 1,
     });
-    expect(provider.connection.prompt).toHaveBeenCalledOnce();
+    expect(fixture.provider.connection.prompt).toHaveBeenCalledOnce();
     if (lost) {
       await expect(h.owner.eventRunLaunch.read(h.claim)).rejects.toThrow();
     }
@@ -522,27 +445,27 @@ it('rechecks expected stop source after the authority read await', async () => {
   });
   void stop.catch(() => undefined);
   await gate.entered;
-  provider.handle.providerSessionId = 'replacement';
+  fixture.provider.handle.providerSessionId = 'replacement';
   gate.release();
   await expect(stop).rejects.toThrow('source changed');
-  expect(provider.child.kill).not.toHaveBeenCalled();
+  expect(fixture.provider.child.kill).not.toHaveBeenCalled();
 });
 
 it('preserves an ordinary follow-up during cleanup of a cancelled initial outcome', async () => {
-  provider.response.resolve({ stopReason: 'cancelled' });
-  await launch;
+  fixture.provider.response.resolve({ stopReason: 'cancelled' });
+  await fixture.launch;
   const reply = deferred<{ stopReason: 'end_turn' }>();
   const promptStarted = Promise.withResolvers<void>();
-  provider.connection.prompt.mockImplementationOnce(() => {
+  fixture.provider.connection.prompt.mockImplementationOnce(() => {
     promptStarted.resolve();
     return reply.promise;
   });
   const human = h.session.sessionService.sendSessionMessage(h.attempt.sessionId, 'Human follow-up');
   await promptStarted.promise;
-  expect(provider.connection.prompt).toHaveBeenCalledTimes(2);
+  expect(fixture.provider.connection.prompt).toHaveBeenCalledTimes(2);
   try {
     expect(await observe(h.claim)).toBe('HELD');
-    expect(provider.child.kill).not.toHaveBeenCalled();
+    expect(fixture.provider.child.kill).not.toHaveBeenCalled();
   } finally {
     reply.resolve({ stopReason: 'end_turn' });
     await human;
@@ -556,13 +479,13 @@ it('retains a PR created before initial provider failure without turning failure
     'https://github.com/org/repo/pull/42'
   );
   expect(await observe(h.claim)).toBe('HELD');
-  provider.response.resolve({
+  fixture.provider.response.resolve({
     stopReason: 'end_turn',
     _meta: {
       jetbrains: { air: { sessionFailure: { severity: 'error', title: 'Provider failed' } } },
     },
   });
-  await launch;
+  await fixture.launch;
   const groups = await vi.importActual<
     typeof import('@/backend/services/session/service/acp/acp-owned-group')
   >('@/backend/services/session/service/acp/acp-owned-group');
@@ -582,7 +505,7 @@ it('does not convert a failed authoritative read into an empty successful worksp
   );
   await expect(observe(h.claim)).rejects.toThrow('Read unavailable');
   expect(await row()).toMatchObject({ status: 'RUNNING', completedAt: null });
-  expect(provider.connection.prompt).toHaveBeenCalledOnce();
+  expect(fixture.provider.connection.prompt).toHaveBeenCalledOnce();
 });
 
 it.each(['lifecycle', 'retained stop source'] as const)(
@@ -595,8 +518,8 @@ it.each(['lifecycle', 'retained stop source'] as const)(
     await h.session.sessionLifecycleService.stopSession(h.attempt.sessionId, {
       reason: 'USER_STOP',
     });
-    provider.response.resolve({ stopReason: 'cancelled' });
-    await launch;
+    fixture.provider.response.resolve({ stopReason: 'cancelled' });
+    await fixture.launch;
     const writes = await vi.importActual<
       typeof import('@/backend/services/agent-definition/resources/agent-run-settlement-writes')
     >('@/backend/services/agent-definition/resources/agent-run-settlement-writes');
@@ -664,7 +587,7 @@ it.each([
     const rejected = expect(stop).rejects.toThrow();
     await gate.entered;
     if (changed === 'source') {
-      provider.handle.providerSessionId = 'replacement';
+      fixture.provider.handle.providerSessionId = 'replacement';
     } else if (changed === 'work') {
       goal(true);
     } else {
@@ -862,11 +785,11 @@ it('does not reuse initial stopped-work coverage after a later runtime starts an
   >('@/backend/services/session/service/acp/acp-owned-group');
   vi.spyOn(groups, 'stopOwnedRuntimeGroup').mockResolvedValue('LOCAL_RUNTIME_GROUP_STOPPED');
   await finish();
-  const initialProvider = provider;
+  const initialProvider = fixture.provider;
   await h.session.sessionLifecycleService.stopSession(h.attempt.sessionId, { reason: 'USER_STOP' });
   const initialStop = (await h.read()).evidence!.stop!;
   await h.session.sessionLifecycleService.startSession(h.attempt.sessionId, { initialPrompt: '' });
-  expect(provider).not.toBe(initialProvider);
+  expect(fixture.provider).not.toBe(initialProvider);
   await h.session.acpRuntimeManager.stopAndQuiesce(h.attempt.sessionId);
   expect(h.session.acpRuntimeManager.getRuntimeStopSource(h.attempt.sessionId)).not.toEqual(
     initialStop.source

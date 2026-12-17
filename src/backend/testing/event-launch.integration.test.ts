@@ -16,108 +16,27 @@ import {
   createEventDeliveryFixture,
   boundary,
   deferred,
-  releaseEventBoundaries,
 } from '@/backend/orchestration/testing/event-delivery.test-support';
-import {
-  eventProviderCollection,
-  fakeEventProvider,
-} from '@/backend/orchestration/testing/event-provider.test-support';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { EventLaunchFixture } from '@/test-utils/event-run.test-support';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 
-let db: IntegrationDatabase;
-let h: Awaited<ReturnType<typeof createEventDeliveryFixture>>;
-let providerCollection: ReturnType<typeof eventProviderCollection>;
-let providers: ReturnType<typeof eventProviderCollection>['providers'];
-const getProvider = (sessionId: string) =>
-  providers.findLast((provider) => provider.options.sessionId === sessionId);
-const tasks: Promise<unknown>[] = [];
 const execFileAsync = promisify(execFile);
+let fixture: EventLaunchFixture;
+let db: EventLaunchFixture['db'];
+let h: EventLaunchFixture['delivery'];
+let providerCollection: EventLaunchFixture['providerCollection'];
+let tasks: EventLaunchFixture['tasks'];
 beforeEach(async () => {
-  db = await createIntegrationDatabase();
-  providerCollection = eventProviderCollection();
-  providers = providerCollection.providers;
+  fixture = new EventLaunchFixture();
   scriptProcess.spawn.mockReset();
   const nativeProcess =
     await vi.importActual<typeof import('node:child_process')>('node:child_process');
   scriptProcess.spawn.mockImplementation(nativeProcess.spawn);
-  tasks.length = 0;
-  h = await createEventDeliveryFixture(db, 'CLAUDE', false, true);
-  vi.spyOn(process, 'kill').mockImplementation(() => {
-    throw new Error('No host signals');
-  });
-  const factory = await vi.importActual<
-    typeof import('@/backend/services/session/service/acp/acp-client-factory')
-  >('@/backend/services/session/service/acp/acp-client-factory');
-  const { AcpNativeSessionTracker } = await vi.importActual<
-    typeof import('@/backend/services/session/service/acp/acp-native-session-tracker')
-  >('@/backend/services/session/service/acp/acp-native-session-tracker');
-  vi.spyOn(factory.AcpClientFactory.prototype, 'createClient').mockImplementation(
-    async ({ options }) => {
-      const run = await db.prisma.agentRun.findUniqueOrThrow({
-        where: { reservedSessionId: options.sessionId },
-      });
-      expect(run.workspaceId).toBe(run.reservedWorkspaceId);
-      expect(
-        await db.prisma.workspace.findUnique({ where: { id: run.workspaceId! } })
-      ).toMatchObject({ status: 'READY' });
-      const provider = fakeEventProvider(
-        h.session.AcpProcessHandle,
-        options,
-        async () => {
-          expect(
-            await db.prisma.agentInitialDelivery.findUnique({ where: { runId: run.id } })
-          ).toMatchObject({ state: 'SENDING' });
-        },
-        new AcpNativeSessionTracker()
-      );
-      providerCollection.add(provider);
-      return provider.handle;
-    }
-  );
-  vi.spyOn(h.workspace.gitOpsService, 'prepareWorktreeCreation').mockImplementation(
-    async (project, name) => ({
-      worktreePath: join(project.worktreeBasePath, name),
-      canonicalBasePath: project.worktreeBasePath,
-    })
-  );
-  vi.spyOn(h.workspace.gitOpsService, 'ensureBaseBranchExists').mockResolvedValue();
-  vi.spyOn(h.workspace.gitOpsService, 'createWorktree').mockImplementation(
-    async (project, name) => {
-      const run = await db.prisma.agentRun.findUniqueOrThrow({
-        where: { reservedWorkspaceId: name.replace('workspace-', '') },
-      });
-      expect(run.workspaceId).toBe(run.reservedWorkspaceId);
-      const worktreePath = join(project.worktreeBasePath, name);
-      await mkdir(worktreePath, { recursive: true });
-      return { worktreePath, branchName: 'event-test' };
-    }
-  );
-  const github = await vi.importActual<typeof import('@/backend/services/github')>(
-    '@/backend/services/github'
-  );
-  vi.spyOn(github.githubCLIService, 'getAuthenticatedUsername').mockResolvedValue('fixture');
+
+  await fixture.setup();
+  ({ db, delivery: h, providerCollection, tasks } = fixture);
 }, 30_000);
-afterEach(async () => {
-  try {
-    releaseEventBoundaries();
-    for (const provider of providers) {
-      provider.response.resolve({ stopReason: 'end_turn' });
-    }
-    await Promise.allSettled(tasks);
-    await h?.session.acpRuntimeManager.stopAllClients(10).catch(() => undefined);
-    h?.session.sessionPromptTurnCompletionService.clearAll();
-    h?.session.sessionDomainService.clearAllSessions();
-    expect(process.kill).not.toHaveBeenCalled();
-  } finally {
-    vi.restoreAllMocks();
-    await destroyIntegrationDatabase(db);
-  }
-});
+afterEach(() => fixture.teardown());
 
 it.each([false, true])(
   'creates, links, sends and settles with positive owned-work coverage (shell=%s)',
@@ -130,7 +49,7 @@ it.each([false, true])(
     tasks.push(task);
     void task.catch(() => undefined);
     await providerCollection.waitForProviders(1, task);
-    const provider = getProvider(h.attempt.sessionId)!;
+    const provider = fixture.getProvider(h.attempt.sessionId)!;
     await provider.called;
     if (shell) {
       provider.update({
@@ -185,7 +104,7 @@ it('hands four independent committed claims off without waiting for turns and de
   await createEventAdmissionFixture(db);
   expect(await h.owner.claimNextRun()).toEqual({ status: 'DEFERRED', reason: 'CAPACITY' });
   await providerCollection.waitForProviders(4);
-  for (const provider of providers) {
+  for (const provider of fixture.providers) {
     await provider.called;
     provider.response.resolve({ stopReason: 'end_turn' });
   }
@@ -250,14 +169,14 @@ it.each(['workspace', 'session', 'link'] as const)(
     await launchEventRun(h.claim, cancellation.signal);
     expect(spy).toHaveBeenCalledOnce();
     spy.mockRestore();
-    expect(providers.length).toBe(0);
+    expect(fixture.providers.length).toBe(0);
     expect(h.workspace.gitOpsService.createWorktree).not.toHaveBeenCalled();
     const [recovered] = await h.owner.eventRunLaunch.recover([], 4);
     expect(recovered?.claim.reservedWorkspaceId).toBe(h.claim.reservedWorkspaceId);
     const task = launchEventRun(recovered!.claim, new AbortController().signal);
     tasks.push(task);
     await providerCollection.waitForProviders(1, task);
-    const provider = getProvider(h.claim.reservedSessionId)!;
+    const provider = fixture.getProvider(h.claim.reservedSessionId)!;
     await provider.called;
     provider.response.resolve({ stopReason: 'end_turn' });
     await task;
@@ -309,7 +228,7 @@ it('holds preparation capacity when an owned Git cleanup loses its canonical bas
   });
   expect(await h.owner.eventRunLaunch.recover([], 4)).toEqual([]);
   expect(await h.read()).toMatchObject({ state: 'PENDING' });
-  expect(providers.length).toBe(0);
+  expect(fixture.providers.length).toBe(0);
 });
 
 it('does not reset the original setup deadline on a safe retry', async () => {
@@ -331,9 +250,9 @@ it('does not reset the original setup deadline on a safe retry', async () => {
   // Resolve a wrong implementation's prompt so this regression fails without hanging teardown.
   await vi.waitFor(async () => {
     const run = await db.prisma.agentRun.findUniqueOrThrow({ where: { id: h.claim.runId } });
-    expect(run.status === 'FAILED' || providers.length > 0).toBe(true);
+    expect(run.status === 'FAILED' || fixture.providers.length > 0).toBe(true);
   });
-  for (const provider of providers) {
+  for (const provider of fixture.providers) {
     provider.response.resolve({ stopReason: 'end_turn' });
   }
   await task;
@@ -384,7 +303,7 @@ it('holds the selected Codex reservation through freeze and session creation and
   const task = launchEventRun(recovered.claim, new AbortController().signal);
   tasks.push(task);
   await providerCollection.waitForProviders(1, task);
-  const provider = getProvider(codex.claim.reservedSessionId)!;
+  const provider = fixture.getProvider(codex.claim.reservedSessionId)!;
   await provider.called;
   expect(provider.options.codexAccountContext?.accountId).toBe('event-test-account');
   expect(provider.handle.configOptions).toEqual(
@@ -411,7 +330,7 @@ it('uses the current authorized attempt message while retaining original run pro
   const task = launchEventRun(claim, new AbortController().signal);
   tasks.push(task);
   await providerCollection.waitForProviders(1, task);
-  const provider = getProvider(claim.reservedSessionId)!;
+  const provider = fixture.getProvider(claim.reservedSessionId)!;
   await provider.called;
   expect(await h.read()).toMatchObject({
     state: 'SENDING',
@@ -444,13 +363,13 @@ it('fences invocation when lease renewal fails during the committed SENDING obse
   await consumer.maintain(new AbortController().signal);
   gate.release();
   await consumer.drain();
-  expect(getProvider(h.claim.reservedSessionId)!.connection.prompt).not.toHaveBeenCalled();
+  expect(fixture.getProvider(h.claim.reservedSessionId)!.connection.prompt).not.toHaveBeenCalled();
   // The expired owner cannot relabel its committed uncertainty or stop a runtime.
   const fence = await h.read();
   expect(fence.state).toBe('SENDING');
   expect(fence.evidence?.stop).toBeUndefined();
   expect(fence.evidence?.outcome).toBeUndefined();
-  expect(getProvider(h.claim.reservedSessionId)!.child.kill).not.toHaveBeenCalled();
+  expect(fixture.getProvider(h.claim.reservedSessionId)!.child.kill).not.toHaveBeenCalled();
   expect(
     await db.prisma.agentRun.findUniqueOrThrow({ where: { id: h.claim.runId } })
   ).toMatchObject({ status: 'RUNNING' });
@@ -580,7 +499,7 @@ it.each([
     } else {
       expect(run.nextAttemptAt).toBeNull();
     }
-    expect(providers.length).toBe(0);
+    expect(fixture.providers.length).toBe(0);
   }
 );
 
@@ -645,7 +564,7 @@ it('honors typed transient Retry-After from setup without resetting identity or 
   expect(run.nextAttemptAt!.getTime()).toBeGreaterThanOrEqual(before + 90_000);
   expect(await db.prisma.workspace.count()).toBe(1);
   expect(await db.prisma.agentSession.count()).toBe(1);
-  expect(providers.length).toBe(0);
+  expect(fixture.providers.length).toBe(0);
 });
 
 it.each(['stall', 'reject'] as const)(
@@ -707,7 +626,7 @@ it.each(['stall', 'reject'] as const)(
         launchPhase: 'NEEDS_ATTENTION',
         reasonCode: 'PREPARATION_CLEANUP_UNCERTAIN',
       });
-      expect(providers.length).toBe(0);
+      expect(fixture.providers.length).toBe(0);
     } finally {
       gate.release();
       vi.useRealTimers();
@@ -837,7 +756,7 @@ it('directly joins pending Git before allowing shutdown to finish', async () => 
     await stopping;
     await consumer.drain();
   }
-  expect(providers.length).toBe(0);
+  expect(fixture.providers.length).toBe(0);
 });
 
 it.each(['before Git', 'after Git'] as const)(
@@ -877,7 +796,7 @@ it.each(['before Git', 'after Git'] as const)(
       await consumer.drain();
       expect(finish).not.toHaveBeenCalled();
       expect(disposition).not.toHaveBeenCalled();
-      expect(providers.length).toBe(0);
+      expect(fixture.providers.length).toBe(0);
       expect(h.workspace.gitOpsService.createWorktree).toHaveBeenCalledTimes(
         position === 'before Git' ? 0 : 1
       );
@@ -897,7 +816,7 @@ it('interrupts a stalled prompt as SHUTDOWN with uncertainty and no ordinary lif
   const consumer = createEventRunConsumer();
   await consumer.consumeClaim(h.claim, new AbortController().signal);
   await providerCollection.waitForProviders(1);
-  const provider = getProvider(h.attempt.sessionId)!;
+  const provider = fixture.getProvider(h.attempt.sessionId)!;
   await provider.called;
   await consumer.stop();
   const stopped = await h.read();
