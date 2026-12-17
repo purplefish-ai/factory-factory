@@ -7,6 +7,7 @@ import { type UseChatStateReturn, useChatState } from '@/client/features/chat/us
 import type { ChatMessage } from '@/lib/chat-protocol';
 import { TextRenderer } from './agent-activity/message-renderers/stream-event-renderer';
 import { StreamingTextProvider } from './agent-activity/message-renderers/streaming-text-context';
+import { testHandoff } from './pending-submissions.test-helpers';
 import { STREAM_DELTA_WINDOW_MS } from './stream-delta-coalescer';
 
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
@@ -26,7 +27,7 @@ interface ChatStateHarnessProps {
 
 function ChatStateHarness({ dbSessionId, chatRef, renders, showReply }: ChatStateHarnessProps) {
   renders.count += 1;
-  const chat = useChatState({ dbSessionId, send });
+  const chat = useChatState({ handoffRef: testHandoff(dbSessionId), dbSessionId, send });
   chatRef.current = chat;
   if (!showReply) {
     return null;

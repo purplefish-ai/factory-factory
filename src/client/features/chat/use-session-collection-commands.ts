@@ -82,9 +82,9 @@ export function useSessionCollectionCommands({
     },
   });
   const deleteSession = trpc.session.deleteSession.useMutation({
-    onSuccess: (_data, { id }) =>
+    onSuccess: ({ storageScope }, { id }) =>
       runInBackground(
-        discardPendingSession(id),
+        discardPendingSession(storageScope, id),
         'Could not clear pending messages for the deleted chat.'
       ),
     onMutate: async ({ id }) => {

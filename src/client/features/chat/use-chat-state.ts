@@ -45,7 +45,7 @@ export interface UseChatStateOptions {
   /** Send function from WebSocket transport. */
   send: WebSocketSend;
   onPromptChange?: () => void;
-  handoffRef?: React.RefObject<PromptHandoff | undefined>;
+  handoffRef: React.RefObject<PromptHandoff | undefined>;
 }
 
 export interface UseChatStateReturn extends Omit<ChatState, 'queuedMessages'> {

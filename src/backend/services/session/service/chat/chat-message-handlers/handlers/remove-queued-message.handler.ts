@@ -15,18 +15,15 @@ export function createRemoveQueuedMessageHandler(
       return { replies: [{ type: 'error', error: { kind: 'background_monitoring_required' } }] };
     }
     const result = await deps.cancelHuman(sessionId, messageId);
-    if (result !== 'cancelled') {
+    if (result === 'stale') {
+      return { replies: [{ type: 'error', error: { kind: 'message_not_queued' } }] };
+    }
+    if (result === 'already_started') {
       return {
         replies: [
           {
             type: 'error',
-            error: {
-              kind: 'queue_input_invalid',
-              reason:
-                result === 'already_started'
-                  ? 'Delivery may already be underway.'
-                  : 'Message changed. Refresh the queue.',
-            },
+            error: { kind: 'queue_input_invalid', reason: 'Delivery may already be underway.' },
           },
         ],
       };

@@ -1,4 +1,5 @@
 import { ApplicationError } from '@/backend/lib/application-error';
+import { createLogger } from '@/backend/services/logger.service';
 import type { SessionConfigReader } from '@/backend/services/session/service/config/session-config-projection';
 import {
   isSameHistoryFile,
@@ -18,6 +19,8 @@ import {
 import type { CommandInfo, SessionDeltaEvent } from '@/shared/acp-protocol';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import type { SessionCommandOutcome } from './session-command.types';
+
+const logger = createLogger('session-load');
 
 export interface SessionLoadReplay {
   replayEvents: SessionDeltaEvent[];
@@ -80,7 +83,12 @@ export class SessionLoadService {
     await this.checkRetainedStore(sessionId);
     await this.deps.hydrateProviderHistory(sessionId, session);
     await this.deps.hydrateLifecycleEvents(sessionId);
-    await this.deps.projectQueue(sessionId);
+    try {
+      await this.deps.projectQueue(sessionId);
+    } catch {
+      // A later read can refresh the queue independently of the hydrated history.
+      logger.warn('Queue projection deferred', { sessionId });
+    }
     return {
       status: 'ready',
       sessionId,

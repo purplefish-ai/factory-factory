@@ -9,6 +9,7 @@ import type {
   SessionCommandHandler,
   SessionExecutionCommandServices,
 } from '@/backend/services/session/service/chat/session-command.types';
+import { MessageState } from '@/shared/acp-protocol';
 import { PR_EVENT_MESSAGE_ID_PREFIX } from '@/shared/pr-monitoring';
 import type { QueueMessageInput } from '@/shared/websocket';
 import { isWorkspaceNotificationId } from '@/shared/workspace-notifications';
@@ -30,12 +31,24 @@ function validateAttachments(attachments: QueueMessageInput['attachments']): str
   }
 }
 
-function isReservedSubmission(message: QueueMessageInput): boolean {
+function isReservedId(id: string): boolean {
   return (
-    message.source !== undefined ||
-    message.id?.startsWith(PR_EVENT_MESSAGE_ID_PREFIX) ||
-    isWorkspaceNotificationId(message.id)
+    id.startsWith('initial-') ||
+    id.startsWith(PR_EVENT_MESSAGE_ID_PREFIX) ||
+    isWorkspaceNotificationId(id)
   );
+}
+
+// Database exceptions may contain submitted text. Log only recognized diagnostic codes.
+function resumeFailure(error: unknown) {
+  const code = error instanceof Error && 'code' in error ? error.code : undefined;
+  if (
+    typeof code === 'string' &&
+    /^(P[0-9]{4}|SQLITE_BUSY|SQLITE_LOCKED|ETIMEDOUT|ECONNRESET)$/.test(code)
+  ) {
+    return code;
+  }
+  return error instanceof TypeError ? 'TypeError' : 'unknown';
 }
 
 function validateQueueMessageInput(
@@ -51,7 +64,11 @@ function validateQueueMessageInput(
     return 'Missing message id';
   }
 
-  if (isReservedSubmission(message)) {
+  if (
+    message.source !== undefined ||
+    isReservedId(message.id) ||
+    (message.replaces && isReservedId(message.replaces))
+  ) {
     return 'Reserved message id';
   }
 
@@ -67,24 +84,19 @@ export function createQueueMessageHandler(
   return async ({ sessionId }, message) => {
     const text = message.text?.trim();
     const messageId = message.id;
-    const queuedMsg = buildQueuedMessage(messageId, message, text ?? '');
-    const frame = message;
     const invalid = validateQueueMessageInput(message, text);
-    if (
-      invalid ||
-      !frame.generation ||
-      frame.capability !== 'durable-human-prompts-v1' ||
-      messageId.startsWith('initial-') ||
-      frame.replaces?.startsWith('initial-')
-    ) {
+    if (invalid || !message.generation || message.capability !== 'durable-human-prompts-v1') {
+      const reason = invalid ?? 'Refresh this page to use durable messages.';
+      if (!messageId) {
+        return { replies: [{ type: 'error', error: { kind: 'queue_input_invalid', reason } }] };
+      }
       return {
         replies: [
           {
-            type: 'error',
-            error: {
-              kind: 'queue_input_invalid',
-              reason: invalid ?? 'Refresh this page to use durable messages.',
-            },
+            type: 'message_state_changed',
+            id: messageId,
+            newState: MessageState.REJECTED,
+            errorMessage: reason,
           },
         ],
       };
@@ -92,9 +104,9 @@ export function createQueueMessageHandler(
     const isCurrent = deps.backgroundDelivery.captureResumeGuard(sessionId);
     const result = await deps.submitHuman({
       sessionId,
-      generation: frame.generation,
-      replaces: frame.replaces,
-      message: queuedMsg,
+      generation: message.generation,
+      replaces: message.replaces,
+      message: buildQueuedMessage(messageId, message, text ?? ''),
     });
     if (!result.current) {
       const reason = {
@@ -104,24 +116,27 @@ export function createQueueMessageHandler(
       }[result.result];
       return { replies: [{ type: 'error', error: { kind: 'queue_input_invalid', reason } }] };
     }
-    if (result.position >= 0) {
-      const accepted = buildAcceptedMessageStateChange(
-        messageId,
-        result.current.message,
-        result.position
+    // A retry can arrive after dispatch. Acknowledge the durable ID without
+    // projecting the message back into the live queue.
+    const accepted =
+      result.position >= 0
+        ? buildAcceptedMessageStateChange(messageId, result.current.message, result.position)
+        : {
+            type: 'message_state_changed' as const,
+            id: messageId,
+            newState: MessageState.ACCEPTED,
+          };
+    if (result.result === 'duplicate') {
+      return { replies: [{ type: 'session_delta', data: accepted }] };
+    }
+    deps.domain.emitDelta(sessionId, accepted);
+    crashAt('after-message-queued');
+    void deps.backgroundDelivery
+      .userResume(sessionId, isCurrent)
+      .catch((error: unknown) =>
+        logger.warn('Background resume deferred', { sessionId, cause: resumeFailure(error) })
       );
-      if (result.result === 'duplicate') {
-        return { replies: [{ type: 'session_delta', data: accepted }] };
-      }
-      deps.domain.emitDelta(sessionId, accepted);
-    }
-    if (result.result === 'inserted') {
-      crashAt('after-message-queued');
-      void deps.backgroundDelivery
-        .userResume(sessionId, isCurrent)
-        .catch(() => logger.warn('Background resume deferred', { sessionId }));
-      await deps.tryDispatchNextMessage(sessionId);
-    }
+    await deps.tryDispatchNextMessage(sessionId);
     return { replies: [] };
   };
 }

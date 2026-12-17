@@ -81,6 +81,7 @@ export class SessionStoreRegistry {
     this.stores.delete(sessionId);
     if (rejectionsToPreserve?.length || outcomesToPreserve?.length) {
       const preservedStore = this.getOrCreate(sessionId);
+      preservedStore.promptRevision = existing?.promptRevision;
       preservedStore.recentRejections = rejectionsToPreserve ?? [];
       preservedStore.transcript = outcomesToPreserve ?? [];
       rebuildTranscriptIndex(preservedStore);

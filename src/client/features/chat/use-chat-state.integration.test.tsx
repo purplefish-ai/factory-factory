@@ -939,3 +939,18 @@ describe('useChatState derived values during streaming', () => {
     }
   });
 });
+
+it('reports queue commands dropped while disconnected', () => {
+  const { chatRef, cleanup } = renderChatState(
+    'session',
+    vi.fn(() => false)
+  );
+  try {
+    chatRef.current!.removeQueuedMessage('id');
+    chatRef.current!.resumeQueuedMessages();
+    expect(toast.error).toHaveBeenCalledWith('Removal was not sent. Reconnect and try again.');
+    expect(toast.error).toHaveBeenCalledWith('Resume was not sent. Reconnect and try again.');
+  } finally {
+    cleanup();
+  }
+});

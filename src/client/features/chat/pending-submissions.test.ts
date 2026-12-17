@@ -49,6 +49,8 @@ function fixture(initial: QueueMessageInput[] = [frame]) {
   );
   const resolve = vi.fn(async (): Promise<'resolved' | 'stale'> => 'resolved');
   const resume = vi.fn(async () => 'resolved' as const);
+  const onChange = vi.fn();
+  const settled = vi.fn();
   const open = () =>
     new PendingSession({
       sessionId: 'session',
@@ -60,10 +62,10 @@ function fixture(initial: QueueMessageInput[] = [frame]) {
         sentQueueFrames.push([message, options]);
         return true;
       },
-      onChange: vi.fn(),
-      settled: vi.fn(),
+      onChange,
+      settled,
     });
-  return { open, lookup, resolve, resume, data, sentQueueFrames };
+  return { open, onChange, settled, lookup, resolve, resume, data, sentQueueFrames };
 }
 
 it('looks up pending IDs before any reconnect send', async () => {
@@ -167,4 +169,63 @@ it('bounds status requests and recognizes a replacement accepted in another tab'
   expect(lookup.mock.calls.map(([input]) => input.messageIds.length)).toEqual([0, 256, 1]);
   expect(data.has('256')).toBe(false);
   expect(data.size).toBe(256);
+});
+
+it('settles only confirmed or explicitly retired IDs', async () => {
+  const { open, lookup, settled } = fixture([
+    frame,
+    { ...frame, id: 'confirmed' },
+    { ...frame, id: 'replace' },
+  ]);
+  const session = open();
+  lookup.mockResolvedValue({
+    ...status,
+    submissions: [{ messageId: 'confirmed', revision: 4, disposition: 'queued' }],
+  });
+  await session.refresh();
+  expect(settled.mock.calls).toEqual([[['confirmed']]]);
+  await session.discard(frame.id);
+  await session.replace('replace');
+  expect(settled.mock.calls).toEqual([[['confirmed']], [[frame.id]], [['replace']]]);
+});
+
+it('withdraws the handoff before restarting a read across generations', async () => {
+  const { open, lookup, onChange } = fixture(
+    Array.from({ length: 257 }, (_, i) => ({ ...frame, id: String(i) }))
+  );
+  const session = open();
+  await session.refresh();
+  const published: (string | undefined)[] = [];
+  onChange.mockImplementation(() => published.push(session.handoff?.generation));
+  lookup.mockResolvedValueOnce(status).mockResolvedValue({ ...status, generation: 'next' });
+  await session.refresh();
+  expect(published).toEqual([undefined, 'next']);
+});
+
+it('explains unavailable actions after a failed status refresh', async () => {
+  const { open, lookup, resume, data } = fixture();
+  const session = open();
+  lookup.mockResolvedValue({ ...status, hold: 'restore' });
+  await session.refresh();
+  lookup.mockRejectedValueOnce(new Error('offline'));
+  await session.refresh();
+  await session.view.resume?.();
+  expect(session.view.error).toMatch(/action was not sent/i);
+  await session.discard(frame.id);
+  expect(resume).not.toHaveBeenCalled();
+  expect(data.has(frame.id)).toBe(true);
+});
+
+it('clears old drafts before publishing a storage scope change', async () => {
+  const { open, lookup, onChange, data } = fixture();
+  const session = open();
+  await session.refresh();
+  expect(session.view.missing).toEqual([frame]);
+  const visible: string[][] = [];
+  onChange.mockImplementation(() => visible.push(session.view.missing.map((row) => row.id)));
+  lookup.mockResolvedValue({ ...status, generation: 'new', storageScope: 'other' });
+  await session.refresh();
+  expect(visible).toEqual([[]]);
+  expect(session.handoff).toBeUndefined();
+  expect(data.has(frame.id)).toBe(true);
 });

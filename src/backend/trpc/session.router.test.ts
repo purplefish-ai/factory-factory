@@ -912,7 +912,9 @@ describe('sessionRouter', () => {
     expect(mockSessionDataService.deleteAgentSession).not.toHaveBeenCalled();
     expect(sessionDomainService.clearSession).not.toHaveBeenCalled();
 
-    await caller.deleteSession({ id: 's1' });
+    await expect(caller.deleteSession({ id: 's1' })).resolves.toMatchObject({
+      storageScope: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
     expect(mockSessionDataService.deleteAgentSession).toHaveBeenCalledWith('s1');
   });
 

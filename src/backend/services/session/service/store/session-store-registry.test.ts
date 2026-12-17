@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX } from '@/shared/workspace-notifications';
+import { projectHumanQueue } from './session-queue';
 import { SessionStoreRegistry } from './session-store-registry';
 
 it('counts dispatching work after it has left the queue', () => {
@@ -121,6 +122,7 @@ describe('SessionStoreRegistry history retry cooldowns', () => {
         planModeEnabled: false,
       },
     });
+    store.promptRevision = 7;
     store.recentRejections = [
       activeRejection,
       {
@@ -134,6 +136,7 @@ describe('SessionStoreRegistry history retry cooldowns', () => {
 
     registry.clearSession('session-1', { preserveRejections: true });
 
+    expect(projectHumanQueue(registry.getOrCreate('session-1'), 6, store.queue)).toBe(false);
     expect(registry.getOrCreate('session-1')).toMatchObject({
       initialized: false,
       queue: [],

@@ -98,3 +98,14 @@ it('reconciles a pending ID in the snapshot queue even when omitted from transcr
   expect(next.pendingMessages.size).toBe(0);
   expect(next.queuedMessages.has('queued')).toBe(true);
 });
+
+it('settles a duplicate receipt without recreating an old queue item', () => {
+  const state = send(send(createInitialChatState(), 'duplicate'), 'pending');
+  const next = chatReducer(state, {
+    type: 'MESSAGE_STATE_CHANGED',
+    payload: { id: 'duplicate', newState: MessageState.ACCEPTED },
+  });
+  expect([...next.pendingMessages.keys()]).toEqual(['pending']);
+  expect(next.queuedMessages.size).toBe(0);
+  expect(next.messages).toEqual([]);
+});
