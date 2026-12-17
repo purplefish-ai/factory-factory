@@ -15,6 +15,7 @@ import { PENDING_REPLY_LABEL } from '@/shared/workspace-conversation-summary';
 import { type AgentSession, Prisma, type SessionProvider } from '@prisma-gen/client';
 import { agentSessionLaunchOriginAccessor } from './agent-session-launch-origin.accessor';
 import { findEventSessionForCreation } from './event-session-creation';
+import { pinFirstConversation, reviewPromptBindings, promptBinding } from './human-prompt.accessor';
 
 export type AgentSessionRecord = AgentSession;
 
@@ -690,7 +691,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
   }
 
   update(id: string, data: UpdateAgentSessionInput): Promise<AgentSessionRecord> {
-    return prisma.agentSession.update({
+    const update = {
       where: {
         id,
         ...(data.workflow !== undefined
@@ -698,6 +699,21 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
           : {}),
       },
       data: toAgentSessionUpdateData(data),
+    };
+    if (data.providerSessionId === undefined && data.provider === undefined) {
+      return prisma.agentSession.update(update);
+    }
+    return prisma.$transaction(async (tx) => {
+      const previous = await tx.agentSession.findUniqueOrThrow({
+        where: { id },
+        select: { providerSessionId: true },
+      });
+      const session = await tx.agentSession.update(update);
+      if (previous.providerSessionId === null && session.providerSessionId) {
+        await pinFirstConversation(tx, session);
+      }
+      await reviewPromptBindings(tx, id, promptBinding(session));
+      return session;
     });
   }
 
@@ -742,24 +758,29 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     id: string,
     input: ProviderIdentityRolloverInput
   ): Promise<number> {
-    const result = await prisma.agentSession.updateMany({
-      where: {
-        id,
-        providerSessionId: input.previousProviderSessionId,
-        updatedAt: input.expectedUpdatedAt,
-        providerMetadata: { equals: input.expectedProviderMetadata ?? Prisma.AnyNull },
-      },
-      data: {
-        providerSessionId: input.providerSessionId,
-        providerMetadata: input.providerMetadata,
-        actionTurnId: null,
-        actionSourceHash: null,
-        attentionDismissal: Prisma.DbNull,
-        actionContext: Prisma.DbNull,
-        inferredAction: Prisma.DbNull,
-      },
+    return prisma.$transaction(async (tx) => {
+      const result = await tx.agentSession.updateMany({
+        where: {
+          id,
+          providerSessionId: input.previousProviderSessionId,
+          updatedAt: input.expectedUpdatedAt,
+          providerMetadata: { equals: input.expectedProviderMetadata ?? Prisma.AnyNull },
+        },
+        data: {
+          providerSessionId: input.providerSessionId,
+          providerMetadata: input.providerMetadata,
+          actionTurnId: null,
+          actionSourceHash: null,
+          attentionDismissal: Prisma.DbNull,
+          actionContext: Prisma.DbNull,
+          inferredAction: Prisma.DbNull,
+        },
+      });
+      if (result.count) {
+        await reviewPromptBindings(tx, id);
+      }
+      return result.count;
     });
-    return result.count;
   }
 
   delete(id: string): Promise<AgentSessionRecord> {

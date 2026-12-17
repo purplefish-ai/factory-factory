@@ -4,6 +4,8 @@ import {
   AcpRuntimeManager,
   createManagerTestHarness,
   setupSuccessfulSpawn,
+  mockLoadSession,
+  mockNewSession,
 } from './acp-runtime-manager.test-harness';
 import {
   defaultContext,
@@ -158,4 +160,27 @@ it('uses the reserved incarnation for the installed adapter and fences it after 
   await manager.stopClient('session-1');
   expect(() => runtime?.assertCurrent()).toThrow(/current/);
   expect(await manager.ensureExclusiveRuntime('session-1')).toBe('available');
+});
+
+it('never falls back to a new Claude conversation for saved human input', async () => {
+  const { manager } = createManagerTestHarness();
+  manager.configureDataOwner({
+    id: 'owner',
+    assertCurrent: () => undefined,
+    ensureExclusive: async () => 'available',
+    requiresExistingConversation: async () => true,
+    reserve: async () => ({ register: async () => undefined, release: async () => undefined }),
+  });
+  exitChildAfterSigterm(setupSuccessfulSpawn({ loadSession: true }));
+  mockNewSession.mockClear();
+  mockLoadSession.mockRejectedValueOnce(new Error('missing'));
+  await expect(
+    manager.getOrCreateClient(
+      'session',
+      { ...defaultOptions(), resumeProviderSessionId: 'bound' },
+      defaultHandlers(),
+      defaultContext()
+    )
+  ).rejects.toThrow();
+  expect(mockNewSession).not.toHaveBeenCalled();
 });
