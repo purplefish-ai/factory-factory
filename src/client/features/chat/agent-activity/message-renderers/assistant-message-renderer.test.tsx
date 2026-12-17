@@ -6,7 +6,9 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentMessage } from '@/lib/chat-protocol';
 import { A2UI_BASIC_CATALOG_ID } from '@/shared/acp-protocol/protocol/widget-surface';
+import { createTestRoot } from '@/test-utils/react-root';
 import { AssistantMessageRenderer, LoadingIndicator } from './assistant-message-renderer';
+import { ThinkingCompletionProvider } from './thinking-completion-context';
 import { resolveWidgetSurface } from './widget-surface-tree';
 
 vi.mock('./widget-surface-tree', { spy: true });
@@ -390,4 +392,154 @@ describe('AssistantMessageRenderer', () => {
     expect(container.textContent).toContain('Turn stopped: reached the 4-hour limit.');
     root.unmount();
   });
+});
+
+const raw = ':codex-file-citation{path="/repo/report.xlsx" artifact_kind=workbook purpose=output}';
+const cases: [AgentMessage, string | null][] = [
+  [
+    { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: raw }] } },
+    'report.xlsx',
+  ],
+  [{ type: 'result', result: raw }, 'report.xlsx'],
+  [
+    {
+      type: 'stream_event',
+      event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: raw } },
+    },
+    'report.xlsx',
+  ],
+  [
+    {
+      type: 'assistant',
+      message: { role: 'assistant', content: '[/repo/report.xlsx](/repo/report.xlsx)' },
+    },
+    '/repo/report.xlsx',
+  ],
+  [{ type: 'user', message: { role: 'user', content: raw } }, null],
+  [
+    {
+      type: 'assistant',
+      message: { role: 'assistant', content: [{ type: 'thinking', thinking: raw }] },
+    },
+    null,
+  ],
+  [
+    {
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: 'tool-1', content: raw }],
+      },
+    },
+    null,
+  ],
+];
+
+it.each(cases)('handles citations by message role (#%#)', async (message, label) => {
+  const snapshot = structuredClone(message);
+  const root = createTestRoot();
+  const { container } = root;
+  const open = vi.fn();
+  try {
+    await act(() =>
+      root.render(
+        <AssistantMessageRenderer
+          message={message}
+          resolveWorkspaceFileLink={(href) => (href === '/repo/report.xlsx' ? 'report.xlsx' : null)}
+          onWorkspaceFileLink={open}
+        />
+      )
+    );
+    if (label) {
+      expect(container.querySelectorAll('a')).toHaveLength(1);
+      const link = container.querySelector('a');
+      expect(link?.textContent).toBe(label);
+      expect(open).not.toHaveBeenCalled();
+      link?.click();
+      expect(open).toHaveBeenCalledExactlyOnceWith('report.xlsx');
+    } else {
+      const toggle = container.querySelector('button');
+      if (toggle) {
+        await act(() => toggle.click());
+      }
+      expect(container.querySelector('a')).toBeNull();
+      expect(container.textContent).toContain(raw);
+    }
+    expect(message).toEqual(snapshot);
+  } finally {
+    await root.cleanup();
+  }
+});
+
+it('links only answer text when a reply mixes thinking and text blocks', async () => {
+  const root = createTestRoot();
+  const { container } = root;
+  const message: AgentMessage = {
+    type: 'assistant',
+    message: {
+      role: 'assistant',
+      content: [
+        { type: 'text', text: 'Before' },
+        { type: 'thinking', thinking: raw },
+        { type: 'text', text: '**Final' },
+        { type: 'text', text: 'answer**' },
+        { type: 'text', text: raw },
+      ],
+    },
+  };
+  try {
+    await act(() =>
+      root.render(
+        <AssistantMessageRenderer
+          message={message}
+          resolveWorkspaceFileLink={() => 'report.xlsx'}
+          onWorkspaceFileLink={vi.fn()}
+        />
+      )
+    );
+    expect(container.querySelectorAll('a')).toHaveLength(1);
+    expect(container.textContent).toContain(raw);
+    expect(container.textContent).toMatch(/Before.*Thinking.*Final.*report\.xlsx/s);
+    expect(container.querySelector('strong')?.textContent).toContain('answer');
+  } finally {
+    await root.cleanup();
+  }
+});
+
+it('shows progress only for trailing reasoning in an active assistant message', async () => {
+  const root = createTestRoot();
+  const thinking = [
+    { type: 'thinking' as const, thinking: 'First step' },
+    { type: 'thinking' as const, thinking: 'Second step' },
+  ];
+  const render = (answered: boolean) =>
+    act(() =>
+      root.render(
+        <ThinkingCompletionProvider running lastThinkingMessageId="active">
+          <AssistantMessageRenderer
+            messageId="active"
+            message={{
+              type: 'assistant',
+              message: {
+                role: 'assistant',
+                content: answered ? [...thinking, { type: 'text', text: 'Answer' }] : thinking,
+              },
+            }}
+          />
+        </ThinkingCompletionProvider>
+      )
+    );
+  try {
+    await render(false);
+    const spinners = root.container.querySelectorAll('[data-slot="spinner"]');
+    expect(spinners).toHaveLength(1);
+    const lastBlock = root.container.lastElementChild;
+    expect(lastBlock?.textContent).toContain('Second step');
+    expect(lastBlock?.querySelector('[data-slot="spinner"]')).toBe(spinners[0]);
+    await render(true);
+    expect(root.container.querySelector('[data-slot="spinner"]')).toBeNull();
+    expect(root.container.textContent).toContain('Answer');
+  } finally {
+    await root.cleanup();
+  }
 });

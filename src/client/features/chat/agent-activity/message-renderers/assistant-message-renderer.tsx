@@ -3,9 +3,10 @@ import { ErrorBoundary } from '@/client/error-boundary';
 import { ToolInfoRenderer } from '@/client/features/chat/agent-activity/tool-renderers';
 import { formatThinkingText } from '@/client/features/chat/thinking-preview';
 import { Spinner } from '@/components/ui/spinner';
-import type { AgentMessage } from '@/lib/chat-protocol';
+import type { AgentContentItem, AgentMessage } from '@/lib/chat-protocol';
 import {
   extractTextFromMessage,
+  isTextContent,
   isThinkingContent,
   isToolResultMessage,
   isToolUseMessage,
@@ -122,6 +123,25 @@ function renderTranscriptCard({
   return null;
 }
 
+// Keep adjacent text in one Markdown document, but never include reasoning
+// in a document that interprets file citations.
+function splitAssistantContent(content: AgentContentItem[]) {
+  const blocks: { type: 'thinking' | 'text'; start: number; lines: string[] }[] = [];
+  for (const [start, item] of content.entries()) {
+    if (isThinkingContent(item)) {
+      blocks.push({ type: 'thinking', start, lines: [item.thinking] });
+    } else if (isTextContent(item) && item.text) {
+      const previous = blocks.at(-1);
+      if (previous?.type === 'text') {
+        previous.lines.push(item.text);
+      } else {
+        blocks.push({ type: 'text', start, lines: [item.text] });
+      }
+    }
+  }
+  return blocks;
+}
+
 /**
  * Renders an assistant message, handling different message types.
  */
@@ -179,34 +199,31 @@ export const AssistantMessageRenderer = memo(function AssistantMessageRenderer({
     );
   }
 
-  if (message.message && Array.isArray(message.message.content)) {
-    const contentItems = message.message.content;
-    const firstContent = contentItems[0];
-    if (contentItems.length === 1 && firstContent && isThinkingContent(firstContent)) {
-      return (
+  const content = message.message?.content;
+  const assistant = message.type === 'assistant' && message.message?.role !== 'user';
+  const textProps = { messageId, className, resolveWorkspaceFileLink, onWorkspaceFileLink };
+  if (
+    Array.isArray(content) &&
+    content.some(isThinkingContent) &&
+    (assistant || content.length === 1)
+  ) {
+    return splitAssistantContent(content).map(({ type, start, lines }) =>
+      type === 'thinking' ? (
         <ThinkingRenderer
-          text={firstContent.thinking}
-          messageId={messageId}
-          className={className}
-          resolveWorkspaceFileLink={resolveWorkspaceFileLink}
-          onWorkspaceFileLink={onWorkspaceFileLink}
+          key={start}
+          text={lines.join('\n')}
+          {...textProps}
+          messageId={start === content.length - 1 ? messageId : undefined}
         />
-      );
-    }
+      ) : (
+        <TextRenderer key={start} text={lines.join('\n')} assistantFileCitations {...textProps} />
+      )
+    );
   }
 
-  // Handle regular assistant/user messages with content
   const text = extractTextFromMessage(message);
   if (text) {
-    return (
-      <TextRenderer
-        text={text}
-        messageId={messageId}
-        className={className}
-        resolveWorkspaceFileLink={resolveWorkspaceFileLink}
-        onWorkspaceFileLink={onWorkspaceFileLink}
-      />
-    );
+    return <TextRenderer text={text} assistantFileCitations={assistant} {...textProps} />;
   }
 
   // Fallback for system messages

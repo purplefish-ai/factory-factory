@@ -72,3 +72,48 @@ describe('TextRenderer streaming', () => {
     expect(container.querySelector('[data-sd-animate]')).toBeNull();
   });
 });
+
+it.each([true, false])(
+  'links a citation only once complete, with reduced motion %s',
+  async (reduced) => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: reduced,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const token =
+      ':codex-file-citation{path="/repo/.tmp/performance-pilot/Performance-Review.xlsx" artifact_kind="workbook" purpose="output"}';
+    const open = vi.fn();
+    const resolve = (href: string) => (href.startsWith('/repo/') ? href.slice(6) : null);
+    const show = (text: string, live: boolean) =>
+      act(() =>
+        root.render(
+          <StreamingTextProvider streamingMessageId={live ? 'one' : null}>
+            <TextRenderer
+              assistantFileCitations
+              text={text}
+              messageId="one"
+              resolveWorkspaceFileLink={resolve}
+              onWorkspaceFileLink={open}
+            />
+          </StreamingTextProvider>
+        )
+      );
+    for (let i = 1; i < token.length; i++) {
+      await show(token.slice(0, i), true);
+      expect(container.querySelector('a')).toBeNull();
+    }
+    await show(token, true);
+    expect(container.querySelectorAll('a')).toHaveLength(1);
+    expect(container.querySelector('a')?.textContent).toBe('Performance-Review.xlsx');
+    await show(token, false);
+    expect(container.querySelectorAll('a')).toHaveLength(1);
+    await act(() => root.render(null));
+    await show(token, false);
+    expect(container.querySelectorAll('a')).toHaveLength(1);
+    expect(open).not.toHaveBeenCalled();
+    const partial = `${token.slice(0, -1)} interrupted`;
+    await show(partial, false);
+    expect(container.textContent).toBe(partial);
+  }
+);

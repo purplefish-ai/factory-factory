@@ -39,6 +39,7 @@ export const StreamEventRenderer = memo(function StreamEventRenderer({
       if (isTextContent(block)) {
         return (
           <TextRenderer
+            assistantFileCitations
             text={block.text}
             messageId={messageId}
             className={className}
@@ -109,6 +110,7 @@ export const StreamDeltaRenderer = memo(function StreamDeltaRenderer({
 // =============================================================================
 
 export interface TextRendererProps {
+  assistantFileCitations?: boolean;
   text: string;
   /** The ID of the ChatMessage containing this text (to detect the streaming reply) */
   messageId?: string;
@@ -123,6 +125,7 @@ export interface TextRendererProps {
  * coalescer paces streaming text updates, so each update renders directly.
  */
 export const TextRenderer = memo(function TextRenderer({
+  assistantFileCitations,
   text,
   messageId,
   className,
@@ -133,6 +136,7 @@ export const TextRenderer = memo(function TextRenderer({
   return (
     <MarkdownRenderer
       content={text}
+      assistantFileCitations={assistantFileCitations}
       streaming={streaming}
       className={className}
       resolveWorkspaceFileLink={resolveWorkspaceFileLink}
@@ -302,6 +306,7 @@ export const ResultRenderer = memo(function ResultRenderer({
   if (message.result && typeof message.result === 'string') {
     return (
       <MarkdownRenderer
+        assistantFileCitations
         content={message.result}
         className={className}
         resolveWorkspaceFileLink={resolveWorkspaceFileLink}
