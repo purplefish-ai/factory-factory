@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import {
+  copyFile,
   chmod,
   mkdir,
   mkdtemp,
@@ -16,6 +17,7 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { initializeRestoredPrompts } from '@/backend/lib/prompt-snapshot';
 import { createBackup, describeMismatchedSources, registerBackupCommand } from './backup';
 import { readBackup } from './backup-manifest';
 
@@ -65,6 +67,38 @@ describe('ff backup', () => {
     await rm(root, { recursive: true, force: true });
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
+  });
+
+  it('marks only a durable backup for fresh authority on every restore', async () => {
+    writer.exec(
+      "CREATE TABLE PromptAuthority (sessionId TEXT,generation TEXT,revision INTEGER,hold TEXT); INSERT INTO PromptAuthority VALUES ('one','live',1,NULL); CREATE TABLE HumanSubmission (sessionId TEXT,generation TEXT,disposition TEXT); INSERT INTO HumanSubmission VALUES ('one','live','queued');"
+    );
+    const { directory } = await createBackup({
+      databasePath,
+      baseDir,
+      applicationVersion: '1.2.3',
+      destination: join(root, 'out'),
+    });
+    const backup = await readBackup(directory);
+    const generations = new Set(['live']);
+    for (let i = 0; i < 2; i++) {
+      const path = join(root, `restored-${i}`);
+      await copyFile(backup.databasePath, path);
+      initializeRestoredPrompts(path);
+      const db = new Database(path);
+      try {
+        const generation = db.prepare('SELECT generation FROM PromptAuthority').pluck().get();
+        expect(db.prepare('SELECT generation FROM HumanSubmission').pluck().get()).toBe(generation);
+        expect(db.prepare('SELECT hold FROM PromptAuthority').pluck().get()).toBe('restore');
+        initializeRestoredPrompts(path);
+        expect(db.prepare('SELECT generation FROM PromptAuthority').pluck().get()).toBe(generation);
+        generations.add(String(generation));
+      } finally {
+        db.close();
+      }
+    }
+    expect(generations.size).toBe(3);
+    expect(writer.prepare('SELECT generation FROM PromptAuthority').pluck().get()).toBe('live');
   });
 
   it('snapshots a database a running backend has open and is writing to', async () => {

@@ -13,6 +13,7 @@ import {
 } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Command } from 'commander';
+import { stampPromptSnapshot } from '@/backend/lib/prompt-snapshot';
 import { snapshotSqliteDatabase } from '@/backend/lib/sqlite-snapshot';
 import { getPreMigrationBackupDirectory } from '@/backend/migrate-with-backup';
 import {
@@ -385,6 +386,7 @@ export async function createBackup(options: CreateBackupOptions): Promise<Backup
   try {
     const leftovers = isDefault ? await findLeftoverBackups(dirname(directory), building) : [];
     await snapshotSqliteDatabase(databasePath, join(building, BACKUP_DATABASE_FILE));
+    stampPromptSnapshot(join(building, BACKUP_DATABASE_FILE));
     const manifest = BackupManifestSchema.parse({
       formatVersion: BACKUP_FORMAT_VERSION,
       applicationVersion: options.applicationVersion,

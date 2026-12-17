@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { type PrismaModelName, prismaModelNames } from '@/backend/services/registry';
-import { questionResponsesRecoveryProfile } from '@/shared/schemas/question-responses-recovery.schema';
+import { promptRecoveryProfile } from '@/shared/schemas/prompt-recovery.schema';
 import {
   type RecoveryMetadata,
   currentRecoveryProfile,
@@ -23,20 +23,18 @@ export function assertRecoveryModelCoverage(modelNames: readonly string[]): void
   }
 }
 export function createBaseRecoveryManifest(): RecoveryMetadata & {
-  profile: typeof questionResponsesRecoveryProfile;
+  profile: typeof promptRecoveryProfile;
 } {
   assertRecoveryModelCoverage(prismaModelNames);
-  return recoveryMetadataSchema
-    .safeExtend({ profile: z.literal(questionResponsesRecoveryProfile) })
-    .parse({
-      version: 1,
-      profile: questionResponsesRecoveryProfile,
-      status: 'PARTIAL',
-      capabilities: currentRecoveryProfile.capabilities,
-      coverage: Object.entries(coverage).map(([model, entry]) => ({
-        model,
-        ...entry,
-      })),
-      exclusions: recoveryExclusions(questionResponsesRecoveryProfile),
-    });
+  return recoveryMetadataSchema.safeExtend({ profile: z.literal(promptRecoveryProfile) }).parse({
+    version: 1,
+    profile: promptRecoveryProfile,
+    status: 'PARTIAL',
+    capabilities: currentRecoveryProfile.capabilities,
+    coverage: Object.entries(coverage).map(([model, entry]) => ({
+      model,
+      ...entry,
+    })),
+    exclusions: recoveryExclusions(promptRecoveryProfile),
+  });
 }

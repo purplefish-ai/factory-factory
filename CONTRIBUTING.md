@@ -192,3 +192,11 @@ contributing.
 
 By contributing to Factory Factory, you agree that your contributions will be
 licensed under the MIT License.
+
+### Restoring human prompts
+
+Use `ff backup` or the application export for a restorable copy. The receiving
+backend pauses imported prompts for explicit review. An older snapshot may
+predate actions the provider has already performed. Check their effects before
+authorizing any further delivery. Copying a live SQLite file by hand is
+unsupported because it bypasses the restore marker and may omit WAL contents.

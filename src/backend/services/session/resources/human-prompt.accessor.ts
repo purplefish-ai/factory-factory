@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import type { QueuedMessage } from '@/shared/acp-protocol';
+import { type PromptRecovery, promptRecoverySchema } from '@/shared/schemas/prompt-recovery.schema';
 import { AttachmentSchema, ChatSettingsSchema } from '@/shared/websocket/chat-message.schema';
 import { type AgentSession, type HumanSubmission, Prisma } from '@prisma-gen/client';
 
@@ -87,6 +88,112 @@ export async function readQueue(tx: Tx, sessionId: string) {
     },
   });
   return authority && { revision: authority.revision, rows: authority.submissions.map(view) };
+}
+
+export async function dueSessions(cursor?: string) {
+  const rows = await prisma.promptAuthority.findMany({
+    where: {
+      sessionId: cursor ? { gt: cursor } : undefined,
+      hold: null,
+      session: { workspace: { status: 'READY', archiveIncomplete: false } },
+      submissions: {
+        some: { disposition: 'queued', OR: [{ retryAt: null }, { retryAt: { lte: new Date() } }] },
+      },
+      attempts: { none: { outcome: 'unknown', decision: null, submissions: { some: {} } } },
+    },
+    select: { sessionId: true },
+    orderBy: { sessionId: 'asc' },
+    take: 100,
+  });
+  return rows.map((row) => row.sessionId);
+}
+
+export async function exportPrompts(tx: Tx) {
+  const rows = await tx.promptAuthority.findMany({
+    orderBy: { sessionId: 'asc' },
+    include: {
+      submissions: { orderBy: { sequence: 'asc' } },
+      attempts: { orderBy: { createdAt: 'asc' } },
+    },
+  });
+  return promptRecoverySchema.parse({
+    version: 1,
+    sessions: rows.map(({ sessionId, revision, hold, submissions, attempts }) => ({
+      sessionId,
+      revision,
+      hold,
+      submissions: submissions.map(
+        ({
+          sessionId: _session,
+          generation: _generation,
+          sequence: _sequence,
+          acceptedAt,
+          retryAt,
+          ...row
+        }) => ({
+          ...row,
+          acceptedAt: acceptedAt.toISOString(),
+          retryAt: retryAt?.toISOString() ?? null,
+        })
+      ),
+      attempts: attempts.map(
+        ({
+          sessionId: _session,
+          generation: _generation,
+          runtimeId: _runtime,
+          createdAt,
+          binding,
+          ...row
+        }) => {
+          const { source: _source, ...identity } = z.record(z.string(), z.json()).parse(binding);
+          return { ...row, binding: identity, createdAt: createdAt.toISOString() };
+        }
+      ),
+    })),
+  });
+}
+
+export async function restorePrompts(
+  tx: Tx,
+  section: PromptRecovery | undefined,
+  created: ReadonlySet<string>
+) {
+  for (const { sessionId, revision, hold, submissions, attempts } of section?.sessions ?? []) {
+    if (!created.has(sessionId)) {
+      continue;
+    }
+    const generation = randomUUID();
+    await tx.promptAuthority.create({
+      data: {
+        sessionId,
+        generation,
+        revision: revision + 1,
+        hold: hold === 'archive' ? 'archive' : 'restore',
+      },
+    });
+    for (const row of attempts) {
+      await tx.promptAttempt.create({
+        data: {
+          ...row,
+          sessionId,
+          runtimeId: 'retired',
+          generation: 'retired',
+          createdAt: new Date(row.createdAt),
+        },
+      });
+    }
+    for (const row of submissions) {
+      await tx.humanSubmission.create({
+        data: {
+          ...row,
+          sessionId,
+          generation,
+          acceptedAt: new Date(row.acceptedAt),
+          retryAt: row.retryAt ? new Date(row.retryAt) : null,
+        },
+      });
+    }
+  }
 }
 
 export async function resumeAuthority(

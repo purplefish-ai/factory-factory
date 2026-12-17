@@ -24,6 +24,8 @@ export type { SessionInitPolicyBridge, SessionWorkspaceBridge } from './service/
 
 export { submitHuman, projectQueue } from './service/store/human-submission.service';
 export { promptStatus, decidePrompt, cancelHuman } from './service/store/human-prompt-decisions';
+export { exportPrompts, restorePrompts } from './resources/human-prompt.accessor';
+export { startSubmissionReconciler } from './service/store/submission-reconciler';
 // Chat services
 export {
   chatEventForwarderService,

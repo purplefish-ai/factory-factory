@@ -34,6 +34,7 @@ import {
   readPeriodicConfigRecoveryIds,
   restorePeriodicConfigRecovery,
 } from '@/backend/services/periodic-task';
+import { exportPrompts, restorePrompts } from '@/backend/services/session';
 import {
   type DataBackupTransactionClient,
   dataBackupAccessor,
@@ -619,6 +620,7 @@ class DataBackupService {
       automationDefinitions,
       slackConnections,
       questionResponses,
+      prompts,
     } = await dataBackupAccessor.withExportSnapshot(async (tx) => ({
       ...(await dataBackupAccessor.getSnapshotForExport(tx)),
       codexAccounts: await exportCodexAccountMetadata(tx),
@@ -629,6 +631,7 @@ class DataBackupService {
       automationDefinitions: await exportAutomationDefinitionsRecovery(tx),
       slackConnections: await exportSlackConnectionsRecovery(tx),
       questionResponses: await exportQuestionResponses(tx),
+      prompts: await exportPrompts(tx),
     }));
 
     const exportData: ExportData = {
@@ -646,6 +649,7 @@ class DataBackupService {
           automationDefinitions,
           slackConnections,
           questionResponses,
+          prompts,
         },
         projects: projects.map((p) => ({
           id: p.id,
@@ -892,6 +896,7 @@ class DataBackupService {
         claudeAccountIds,
         jsonNullIds
       );
+      await restorePrompts(tx, recoverySections?.prompts, createdSessionIds);
       await restoreQuestionResponses(tx, recoverySections?.questionResponses, createdSessionIds);
       await restorePRBackupState(input.data.workspaces, importedWorkspaceIds, tx, inertTransforms);
       const terminalSessions = await importTerminalSessions(
