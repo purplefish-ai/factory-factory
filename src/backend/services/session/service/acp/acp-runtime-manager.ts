@@ -417,43 +417,51 @@ export class AcpRuntimeManager {
     ) {
       throw new AcpSteeringNotSentError(`ACP session is not ready for steering: ${sessionId}`);
     }
+    return this.admission.run(() => this.steerAdmittedTurn(sessionId, handle, prompt, options));
+  }
+
+  /** Update readiness must wait for timeout cleanup even after the prompt slot clears. */
+  private async steerAdmittedTurn(
+    sessionId: string,
+    handle: AcpProcessHandle,
+    prompt: ContentBlock[],
+    options?: AcpSteeringOptions
+  ) {
     try {
       const revision = handle.promptRevision;
       const identity = this.getRuntimeIdentity(sessionId);
       const providerSessionId = handle.acpSessionId;
-      return await this.admission.run(async () => {
-        const checkAuthority =
-          identity && this.dataOwner?.preparePrompt
-            ? await this.dataOwner.preparePrompt(sessionId, identity.runtimeIncarnationId, true)
-            : undefined;
-        const assertCurrent = () => {
-          identity?.assertCurrent();
-          checkAuthority?.();
-          if (
-            !handle.isPromptInFlight ||
-            handle.promptRevision !== revision ||
-            handle.acpSessionId !== providerSessionId ||
-            this.supervisor.getClient(sessionId) !== handle ||
-            this.supervisor.isStopInProgress(sessionId) ||
-            !handle.isRunning() ||
-            handle.configurationReady !== undefined
-          ) {
-            throw new AcpSteeringNotSentError('The active turn changed during steering');
-          }
-        };
-        const observed = options?.observePrompt?.(prompt, options.lifecycleGeneration ?? 0);
-        const observation = observed?.createObservation(
-          {
-            version: 1,
-            provider: handle.provider,
-            providerSessionId,
-            runtimeIncarnationId: this.supervisor.getRuntimeIncarnation(sessionId, handle),
-            lifecycleGeneration: observed.lifecycleGeneration,
-          },
-          assertCurrent
-        );
-        return steerAcpPrompt(handle, prompt, options, observation, assertCurrent);
-      });
+      const checkAuthority =
+        identity && this.dataOwner?.preparePrompt
+          ? await this.dataOwner.preparePrompt(sessionId, identity.runtimeIncarnationId, true)
+          : undefined;
+      const assertCurrent = () => {
+        identity?.assertCurrent();
+        checkAuthority?.();
+        if (
+          !handle.isPromptInFlight ||
+          handle.promptRevision !== revision ||
+          handle.acpSessionId !== providerSessionId ||
+          this.supervisor.getClient(sessionId) !== handle ||
+          this.supervisor.isStopInProgress(sessionId) ||
+          !handle.isRunning() ||
+          handle.configurationReady !== undefined
+        ) {
+          throw new AcpSteeringNotSentError('The active turn changed during steering');
+        }
+      };
+      const observed = options?.observePrompt?.(prompt, options.lifecycleGeneration ?? 0);
+      const observation = observed?.createObservation(
+        {
+          version: 1,
+          provider: handle.provider,
+          providerSessionId,
+          runtimeIncarnationId: this.supervisor.getRuntimeIncarnation(sessionId, handle),
+          lifecycleGeneration: observed.lifecycleGeneration,
+        },
+        assertCurrent
+      );
+      return await steerAcpPrompt(handle, prompt, options, observation, assertCurrent);
     } catch (error) {
       if (error instanceof AcpSteeringTimeoutError && options?.preserveRuntimeOnTimeout) {
         error.message = options.observePrompt
