@@ -47,47 +47,12 @@ it('returns later provider failure to the per-request outcome callback', async (
 
 describe('socket-free command registry', () => {
   it('uses the supplied application capabilities for every migrated command', async () => {
-    const sessionConfigService = {
-      setSessionModel: vi.fn().mockResolvedValue(undefined),
-      setSessionReasoningEffort: vi.fn().mockResolvedValue(undefined),
-      getChatBarCapabilities: vi.fn().mockResolvedValue(EMPTY_CHAT_BAR_CAPABILITIES),
-      setSessionThinkingBudget: vi.fn().mockResolvedValue(undefined),
-      setSessionConfigOption: vi.fn().mockResolvedValue(undefined),
-      getSessionConfigOptions: vi.fn(() => []),
-    };
+    const services = createChatRouterServices(sessionCommandFactories);
+    const { reader, mutations } = services.config;
     const respondToPermission = vi.fn(() => true);
     const registry = createChatCommandRegistry({
-      ...createChatRouterServices(sessionCommandFactories),
-      execution: {
-        domain: {
-          existingSubmission: vi.fn(),
-          rejectQueuedAdmission: vi.fn(),
-          hasQueuedMessage: vi.fn(() => true),
-          holdMessageForAdmission: vi.fn(() => vi.fn()),
-          waitForMessageAdmission: vi.fn(),
-          markError: vi.fn(),
-          rejectMessage: vi.fn(),
-          enqueue: vi.fn(),
-          emitDelta: vi.fn(),
-          removeQueuedMessage: vi.fn(),
-        },
-        lifecycle: { getSessionOptions: vi.fn(), stopSession: vi.fn() },
-        backgroundDelivery: {
-          captureResumeGuard: () => () => true,
-          userResume: vi.fn().mockResolvedValue(undefined),
-        },
-        clearPendingRequest: vi.fn(),
-      },
-      runtime: { isSessionRunning: () => false },
-      config: sessionConfigService,
+      ...services,
       permission: { respondToPermission },
-      prompt: { sendSessionMessage: vi.fn() },
-      startup: { getSessionClient: () => undefined, getOrCreateSessionClient: vi.fn() },
-      dispatch: {
-        steerQueuedMessage: vi.fn().mockResolvedValue(undefined),
-        tryDispatchNextMessage: vi.fn(),
-        setManualDispatchResume: vi.fn(),
-      },
     });
     const context = { sessionId: 'injected-session', workingDir: '/injected/worktree' };
     expect(
@@ -110,22 +75,15 @@ describe('socket-free command registry', () => {
       requestId: 'request',
       optionId: 'allow',
     });
-    expect(sessionConfigService.setSessionModel).toHaveBeenCalledWith(
-      'injected-session',
-      'chosen',
-      'user'
-    );
-    expect(sessionConfigService.setSessionReasoningEffort).toHaveBeenCalledWith(
+    expect(mutations.setSessionModel).toHaveBeenCalledWith('injected-session', 'chosen', 'user');
+    expect(mutations.setSessionReasoningEffort).toHaveBeenCalledWith(
       'injected-session',
       null,
       'user'
     );
-    expect(sessionConfigService.getChatBarCapabilities).toHaveBeenCalledWith('injected-session');
-    expect(sessionConfigService.setSessionThinkingBudget).toHaveBeenCalledWith(
-      'injected-session',
-      12
-    );
-    expect(sessionConfigService.setSessionConfigOption).toHaveBeenCalledWith(
+    expect(reader.getChatBarCapabilities).toHaveBeenCalledWith('injected-session');
+    expect(mutations.setSessionThinkingBudget).toHaveBeenCalledWith('injected-session', 12);
+    expect(mutations.setSessionConfigOption).toHaveBeenCalledWith(
       'injected-session',
       'mode',
       'plan'
@@ -173,14 +131,6 @@ it('routes execution commands using injected application capabilities and typed 
     runtime: { isSessionRunning: () => true },
     prompt: { sendSessionMessage },
     startup: { getSessionClient: vi.fn(), getOrCreateSessionClient },
-    config: {
-      setSessionModel: vi.fn(),
-      setSessionReasoningEffort: vi.fn(),
-      getChatBarCapabilities: vi.fn(),
-      setSessionThinkingBudget: vi.fn(),
-      setSessionConfigOption: vi.fn(),
-      getSessionConfigOptions: vi.fn(),
-    },
     permission: { respondToPermission: vi.fn() },
     dispatch: {
       steerQueuedMessage: vi.fn(),

@@ -67,7 +67,7 @@ function setup(eventAuthority?: Pick<EventSessionAuthority, 'assertOrdinary'>) {
   };
   const repository = new SessionRepository(unsafeCoerce(accessor));
   const domain = { emitDelta: vi.fn() };
-  const service = new SessionConfigService({
+  const { mutations: service } = new SessionConfigService({
     eventAuthority,
     runtimeManager: unsafeCoerce(runtime),
     repository,

@@ -314,36 +314,34 @@ it.each([
         return result;
       }
     );
-    const { SessionConfigService } = await vi.importActual<
-      typeof import('@/backend/services/session/service/config/session.config.service')
-    >('@/backend/services/session/service/config/session.config.service');
-    const configure = SessionConfigService.prototype.configureQueuedMessage;
+    const { SessionConfigMutations } = await vi.importActual<
+      typeof import('@/backend/services/session/service/config/session-config-mutations')
+    >('@/backend/services/session/service/config/session-config-mutations');
+    const configure = SessionConfigMutations.prototype.configureQueuedMessage;
     const held = boundary();
     let complete: () => void = () => undefined;
     let beforeConfig = -1;
     let beforePrompt = -1;
-    vi.spyOn(SessionConfigService.prototype, 'configureQueuedMessage').mockImplementation(function (
-      this: InstanceType<typeof SessionConfigService>,
-      id,
-      ...args
-    ) {
-      if (id === other.id) {
-        const provider = providers[1]!;
-        const configuration = provider.handle.beginConfiguration();
-        complete = () => configuration.complete();
-        beforeConfig = provider.connection.setSessionConfigOption.mock.calls.length;
-        beforePrompt = provider.connection.prompt.mock.calls.length;
-        const pending = provider.handle.configurationReady;
-        const read = vi
-          .spyOn(provider.handle, 'configurationReady', 'get')
-          .mockImplementation(() => {
-            read.mockRestore();
-            void held.wait();
-            return pending;
-          });
+    vi.spyOn(SessionConfigMutations.prototype, 'configureQueuedMessage').mockImplementation(
+      function (this: InstanceType<typeof SessionConfigMutations>, id, ...args) {
+        if (id === other.id) {
+          const provider = providers[1]!;
+          const configuration = provider.handle.beginConfiguration();
+          complete = () => configuration.complete();
+          beforeConfig = provider.connection.setSessionConfigOption.mock.calls.length;
+          beforePrompt = provider.connection.prompt.mock.calls.length;
+          const pending = provider.handle.configurationReady;
+          const read = vi
+            .spyOn(provider.handle, 'configurationReady', 'get')
+            .mockImplementation(() => {
+              read.mockRestore();
+              void held.wait();
+              return pending;
+            });
+        }
+        return configure.call(this, id, ...args);
       }
-      return configure.call(this, id, ...args);
-    });
+    );
     const dispatch = h.session.sessionDispatchService.tryDispatchNextMessage.bind(
       h.session.sessionDispatchService
     );

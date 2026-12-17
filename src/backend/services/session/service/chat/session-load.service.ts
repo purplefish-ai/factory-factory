@@ -1,5 +1,5 @@
 import { ApplicationError } from '@/backend/lib/application-error';
-import type { ResolvedSessionConfigProjection } from '@/backend/services/session/service/config/session-config-projection';
+import type { SessionConfigReader } from '@/backend/services/session/service/config/session-config-projection';
 import {
   isSameHistoryFile,
   statHistoryFile,
@@ -56,9 +56,7 @@ export interface SessionLoadDependencies {
   > & {
     prepareLoad(sessionId: string, runtime: SessionRuntimeState): SessionLoadReplay;
   };
-  config: {
-    getSessionConfigProjection(sessionId: string): Promise<ResolvedSessionConfigProjection>;
-  };
+  config: Pick<SessionConfigReader, 'getSessionConfigProjection'>;
   getCachedCommands(provider: 'CLAUDE' | 'CODEX'): Promise<CommandInfo[] | null>;
   tryDispatchNextMessage(sessionId: string): Promise<void>;
 }

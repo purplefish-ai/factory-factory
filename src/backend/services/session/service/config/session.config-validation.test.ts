@@ -55,7 +55,7 @@ describe('cached ACP configuration validation', () => {
       },
     });
 
-    const capabilities = await service.getChatBarCapabilities('session-1');
+    const capabilities = await service.reader.getChatBarCapabilities('session-1');
 
     expect(capabilities.model).toEqual({
       enabled: true,
@@ -94,8 +94,10 @@ describe('cached ACP configuration validation', () => {
           },
         },
       });
-      await expect(service.getSessionConfigOptionsWithFallback('session-1')).resolves.toEqual([]);
-      await expect(service.getChatBarCapabilities('session-1')).resolves.toEqual(
+      await expect(
+        service.reader.getSessionConfigOptionsWithFallback('session-1')
+      ).resolves.toEqual([]);
+      await expect(service.reader.getChatBarCapabilities('session-1')).resolves.toEqual(
         EMPTY_CHAT_BAR_CAPABILITIES
       );
     }

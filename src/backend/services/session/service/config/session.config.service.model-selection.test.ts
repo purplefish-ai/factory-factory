@@ -60,7 +60,7 @@ function setup() {
 describe('durable session model selection', () => {
   it('persists a stopped model edit for the next startup', async () => {
     const h = setup();
-    await h.service.setSessionModel('session', 'second');
+    await h.service.mutations.setSessionModel('session', 'second');
     expect(h.session.model).toBe('second');
     expect(h.session.providerMetadata.acpConfigSnapshot.configOptions[0]?.currentValue).toBe(
       'second'
@@ -73,7 +73,7 @@ describe('durable session model selection', () => {
     const handle = createTestProcessHandle();
     handle.configOptions = h.configOptions;
     h.runtime.getClient.mockReturnValue(handle);
-    await expect(h.service.setSessionModel('session', 'missing')).rejects.toThrow(
+    await expect(h.service.mutations.setSessionModel('session', 'missing')).rejects.toThrow(
       'Unsupported model'
     );
     expect(h.runtime.setSessionModel).not.toHaveBeenCalled();
@@ -84,9 +84,9 @@ describe('durable session model selection', () => {
     const handle = createTestProcessHandle();
     handle.configOptions = h.configOptions;
     h.runtime.getClient.mockReturnValue(handle);
-    await expect(h.service.setSessionConfigOption('session', 'model', 'missing')).rejects.toThrow(
-      'Unsupported model'
-    );
+    await expect(
+      h.service.mutations.setSessionConfigOption('session', 'model', 'missing')
+    ).rejects.toThrow('Unsupported model');
     expect(h.runtime.setSessionModel).not.toHaveBeenCalled();
   });
 
@@ -97,7 +97,7 @@ describe('durable session model selection', () => {
     handle.deferPromptReadiness();
     h.runtime.getClient.mockReturnValue(handle);
     h.runtime.setSessionModel.mockImplementation(async () => handle.configOptions);
-    const changing = h.service.setSessionModel('session', 'second');
+    const changing = h.service.mutations.setSessionModel('session', 'second');
     handle.configOptions = h.configOptions;
     handle.completeConfiguration();
     await changing;
@@ -111,7 +111,7 @@ describe('durable session model selection', () => {
     if (model?.type === 'select') {
       h.configOptions[0] = { ...model, currentValue: 'unavailable' };
     }
-    const options = await h.service.getSessionConfigOptionsWithFallback('session');
+    const options = await h.service.reader.getSessionConfigOptionsWithFallback('session');
     expect(options.find((option) => option.category === 'model')?.currentValue).toBe('unavailable');
     expect(h.repository.updateSession).not.toHaveBeenCalled();
   });
@@ -124,7 +124,7 @@ describe('durable session model selection', () => {
       discovering.resolve();
       return discovered.promise;
     });
-    const reading = h.service.getSessionConfigOptionsWithFallback('session');
+    const reading = h.service.reader.getSessionConfigOptionsWithFallback('session');
     await discovering.promise;
     const handle = createTestProcessHandle();
     handle.configOptions = h.configOptions.map((option) =>
@@ -144,9 +144,9 @@ describe('durable session model selection', () => {
       discovering.resolve();
       return discovered.promise;
     });
-    const reading = h.service.getSessionConfigOptionsWithFallback('session');
+    const reading = h.service.reader.getSessionConfigOptionsWithFallback('session');
     await discovering.promise;
-    await h.service.setSessionConfigOption('session', 'model', 'second');
+    await h.service.mutations.setSessionConfigOption('session', 'model', 'second');
     discovered.resolve([{ id: 'second', displayName: 'Second', isDefault: true }]);
     expect((await reading)[0]?.currentValue).toBe('second');
     expect(h.session.model).toBe('second');

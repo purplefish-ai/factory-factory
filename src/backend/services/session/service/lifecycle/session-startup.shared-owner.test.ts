@@ -109,7 +109,7 @@ it('keeps a coalesced borrower shared after the real manager creator has complet
   expect(h.fail).not.toHaveBeenCalled();
   expect(h.runtimeManager.stopClient).not.toHaveBeenCalled();
   expect(h.handle.configurationReady).toBeUndefined();
-  await expect(h.config.setSessionModel(h.session.id, 'third')).resolves.toBeUndefined();
+  await expect(h.config.mutations.setSessionModel(h.session.id, 'third')).resolves.toBeUndefined();
   expect(h.row().model).toBe('third');
   expect(h.sendSessionMessage).not.toHaveBeenCalled();
   await manager.stopClient(h.session.id);

@@ -87,7 +87,7 @@ function setup() {
     emitDelta: vi.fn(),
     consumeInitialMessage: vi.fn(() => null),
   };
-  const config = new SessionConfigService({
+  const { reader: config } = new SessionConfigService({
     repository: unsafeCoerce(repository),
     runtimeManager: unsafeCoerce(runtime),
     launchOptionsService: launchOptions,
@@ -340,8 +340,8 @@ describe('load configuration projection', () => {
       test.setHandle(options('retired'));
       test.repository.getSessionById.mockResolvedValue(row('CODEX', options('durable')));
       // The convenience readers resolve through the reader that owns them.
-      const resolve = test.config.reader.getSessionConfigProjection.bind(test.config.reader);
-      vi.spyOn(test.config.reader, 'getSessionConfigProjection').mockImplementation(async (id) => {
+      const resolve = test.config.getSessionConfigProjection.bind(test.config);
+      vi.spyOn(test.config, 'getSessionConfigProjection').mockImplementation(async (id) => {
         const resolved = await resolve(id);
         queueMicrotask(test.retireHandle);
         return resolved;

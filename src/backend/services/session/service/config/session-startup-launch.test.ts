@@ -185,7 +185,7 @@ describe('startup thinking intent precedence', () => {
       },
     });
     f.runtime.getClient.mockReturnValue(undefined);
-    await f.service.setSessionModel('session', 'second');
+    await f.service.mutations.setSessionModel('session', 'second');
     f.handle.configOptions = [
       { ...model, currentValue: 'second' },
       {

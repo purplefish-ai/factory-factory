@@ -103,7 +103,9 @@ describe('server review startup ownership contracts', () => {
         .catch((failure) => failure);
       await held.started;
       expect(await h.service.getOrCreateSessionClient(h.session.id)).toBe(h.handle);
-      const borrower = h.config.setSessionModel(h.session.id, 'third').catch((failure) => failure);
+      const borrower = h.config.mutations
+        .setSessionModel(h.session.id, 'third')
+        .catch((failure) => failure);
       held.release();
       expect(await starting).toEqual(expect.objectContaining({ message: error.message }));
       expect(await readiness).toEqual(expect.objectContaining({ message: error.message }));

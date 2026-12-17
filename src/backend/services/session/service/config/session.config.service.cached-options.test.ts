@@ -38,9 +38,9 @@ describe('inactive session config errors', () => {
         sessionDomainService: unsafeCoerce(sessionDomainService),
       });
 
-      await expect(service.setSessionConfigOption('session-1', configId, 'true')).rejects.toThrow(
-        message
-      );
+      await expect(
+        service.mutations.setSessionConfigOption('session-1', configId, 'true')
+      ).rejects.toThrow(message);
       expect(option.currentValue).toBe(false);
       expect(repository.updateSession).not.toHaveBeenCalled();
       expect(sessionDomainService.emitDelta).not.toHaveBeenCalled();

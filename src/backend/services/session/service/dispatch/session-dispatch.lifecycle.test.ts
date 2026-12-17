@@ -84,7 +84,7 @@ vi.mock('@/backend/services/session/service/acp', () => ({
 }));
 
 vi.mock('@/backend/services/session/service/composition/session-core-services', () => ({
-  sessionConfigService: mockSessionService,
+  sessionConfigService: { mutations: mockSessionService },
   sessionLifecycleService: mockSessionService,
   sessionPermissionService: {},
   sessionService: mockSessionService,

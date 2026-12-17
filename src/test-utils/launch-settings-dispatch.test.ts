@@ -118,7 +118,7 @@ function setup(provider: ChatProvider) {
   const prompted: { effort: unknown; plan: unknown }[] = [];
   const dispatcher = new SessionDispatchService({
     runtimeManager: runtime,
-    configService,
+    configService: configService.mutations,
     promptService: {
       steerSessionMessage: async () => ({ outcome: 'injected' }),
       sendSessionMessage: () => {

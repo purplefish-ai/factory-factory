@@ -16,7 +16,7 @@ it('publishes the superseding native selection before acknowledging a settled ed
       await writing.wait();
     }
   };
-  const handler = createSetConfigOptionHandler({ sessionConfigService: h.service });
+  const handler = createSetConfigOptionHandler(h.service.mutations);
   const result = handler(
     { sessionId: 'session', workingDir: '/tmp' },
     {
@@ -44,7 +44,7 @@ it('returns a correlated error when the runtime changes before an edit settles',
       await writing.wait();
     }
   };
-  const handler = createSetConfigOptionHandler({ sessionConfigService: h.service });
+  const handler = createSetConfigOptionHandler(h.service.mutations);
   const result = handler(
     { sessionId: 'session', workingDir: '/tmp' },
     {
@@ -76,7 +76,7 @@ it('does not acknowledge a configuration whose durable write rejects', async () 
   const h = setupAuthority();
   const failure = new Error('Snapshot storage unavailable');
   h.hooks.cas = () => Promise.reject(failure);
-  const handler = createSetConfigOptionHandler({ sessionConfigService: h.service });
+  const handler = createSetConfigOptionHandler(h.service.mutations);
   const outcome = await handler(
     { sessionId: 'session', workingDir: '/tmp' },
     {

@@ -1,7 +1,7 @@
 import type { AcpProcessHandle } from '@/backend/services/session/service/acp';
 import type { AcpRuntimeManager } from '@/backend/services/session/service/acp/acp-runtime-manager';
 import type { SessionCallerGuard } from '@/backend/services/session/service/bridges';
-import type { SessionConfigService } from '@/backend/services/session/service/config/session.config.service';
+import type { SessionConfigMutations } from '@/backend/services/session/service/config/session-config-mutations';
 import type { SessionBackgroundDeliveryService } from '@/backend/services/session/service/delivery/session-background-delivery.service';
 import type {
   MailRecoveryRetry,
@@ -72,7 +72,7 @@ export interface SessionDispatchDependencies {
   eventAuthority?: { assertOrdinary(sessionId: string): Promise<void> };
   runtimeManager: Pick<AcpRuntimeManager, 'isSessionPromptInFlight' | 'isSessionRunning'>;
   configService: Pick<
-    SessionConfigService,
+    SessionConfigMutations,
     'configureQueuedMessage' | 'resolveQueuedMessageSettings'
   >;
   promptService: {

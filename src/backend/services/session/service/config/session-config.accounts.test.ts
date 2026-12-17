@@ -42,7 +42,7 @@ describe('stored Codex account catalog identity', () => {
     'uses the saved profile for passive display (binding=%s)',
     async (binding) => {
       const { config, getModels } = setup(binding);
-      await config.getChatBarCapabilities('session');
+      await config.reader.getChatBarCapabilities('session');
       expect(getModels).toHaveBeenCalledExactlyOnceWith(binding ?? NATIVE_DEFAULT_CODEX_ACCOUNT_ID);
     }
   );
@@ -50,7 +50,7 @@ describe('stored Codex account catalog identity', () => {
     'validates stopped edits on the saved profile (binding=%s)',
     async (binding) => {
       const { config, getModels, updateSession } = setup(binding);
-      await config.setSessionConfigOption('session', 'model', 'native-model');
+      await config.mutations.setSessionConfigOption('session', 'model', 'native-model');
       expect(getModels).toHaveBeenCalledExactlyOnceWith(binding ?? NATIVE_DEFAULT_CODEX_ACCOUNT_ID);
       expect(updateSession).toHaveBeenCalledWith(
         'session',

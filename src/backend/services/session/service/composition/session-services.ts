@@ -50,7 +50,7 @@ export {
 export const sessionDispatchService = new SessionDispatchService({
   eventAuthority: eventSessionAuthority,
   runtimeManager: acpRuntimeManager,
-  configService: sessionConfigService,
+  configService: sessionConfigService.mutations,
   promptService: sessionService,
   backgroundDelivery: sessionBackgroundDeliveryService,
 });

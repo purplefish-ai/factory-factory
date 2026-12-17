@@ -114,13 +114,13 @@ describe('explicit stopped edits during a pending launch', () => {
     'preserves latest %s effort and Plan edits through startup',
     async (provider) => {
       const f = fixture(provider);
-      await f.service.setSessionConfigOption('session-1', 'effort', 'low');
+      await f.service.mutations.setSessionConfigOption('session-1', 'effort', 'low');
       expect(readSessionLaunchSettings(f.session.providerMetadata)).toEqual({
         reasoningEffort: 'low',
         planModeEnabled: true,
         applied: false,
       });
-      await f.service.setSessionConfigOption('session-1', f.mode, f.off);
+      await f.service.mutations.setSessionConfigOption('session-1', f.mode, f.off);
       expect(readSessionLaunchSettings(f.session.providerMetadata)).toEqual({
         reasoningEffort: 'low',
         ...(provider === 'CLAUDE' ? { accessMode: 'acceptEdits' } : {}),
@@ -146,8 +146,8 @@ describe('explicit stopped edits during a pending launch', () => {
   );
   it('keeps already consumed launch intent unchanged after later stopped edits', async () => {
     const f = fixture('CODEX', true);
-    await f.service.setSessionConfigOption('session-1', 'effort', 'low');
-    await f.service.setSessionConfigOption('session-1', f.mode, f.off);
+    await f.service.mutations.setSessionConfigOption('session-1', 'effort', 'low');
+    await f.service.mutations.setSessionConfigOption('session-1', f.mode, f.off);
     expect(readSessionLaunchSettings(f.session.providerMetadata)).toEqual({
       reasoningEffort: 'high',
       planModeEnabled: true,

@@ -8,13 +8,12 @@ import type { SetThinkingBudgetMessage } from '@/shared/websocket';
 
 const logger = createLogger('chat-message-handlers');
 
-export function createSetThinkingBudgetHandler(deps: {
-  sessionConfigService: Pick<SessionCommandConfigService, 'setSessionThinkingBudget'>;
-}): SessionCommandHandler<SetThinkingBudgetMessage> {
-  const { sessionConfigService } = deps;
+export function createSetThinkingBudgetHandler(
+  mutations: Pick<SessionCommandConfigService['mutations'], 'setSessionThinkingBudget'>
+): SessionCommandHandler<SetThinkingBudgetMessage> {
   return async ({ sessionId }, message) => {
     try {
-      await sessionConfigService.setSessionThinkingBudget(sessionId, message.max_tokens);
+      await mutations.setSessionThinkingBudget(sessionId, message.max_tokens);
       if (DEBUG_CHAT_WS) {
         logger.info('[Chat WS] Set thinking budget', {
           sessionId,

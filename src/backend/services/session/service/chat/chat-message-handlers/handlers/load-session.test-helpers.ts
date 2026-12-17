@@ -30,7 +30,7 @@ export function createLoadSessionTestHandler(deps: {
       finishLoad: (id) => sessionDomainService.finishLoad(id),
       prepareLoad: (id, runtime) => sessionDomainService.prepareLoad(id, runtime),
     },
-    config: sessionConfigService,
+    config: sessionConfigService.reader,
     getCachedCommands: (provider) => slashCommandCacheService.getCachedCommands(provider),
     tryDispatchNextMessage: deps.tryDispatchNextMessage,
   });

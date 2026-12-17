@@ -1,8 +1,9 @@
+import type { SessionConfigMutations } from '@/backend/services/session/service/config/session-config-mutations';
+import type { SessionConfigReader } from '@/backend/services/session/service/config/session-config-projection';
 import type { SessionBackgroundDeliveryService } from '@/backend/services/session/service/delivery/session-background-delivery.service';
 import type { SessionLifecycleService } from '@/backend/services/session/service/lifecycle/session.lifecycle.service';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import type { AgentContentItem, WebSocketMessage } from '@/shared/acp-protocol';
-import type { SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import type { ChatMessageInput } from '@/shared/websocket';
 
@@ -67,21 +68,15 @@ export interface SessionPermissionCommandService {
   ): boolean | Promise<boolean>;
 }
 
-export interface SessionModelCommandService {
-  setSessionModel(sessionId: string, model?: string, source?: 'user'): Promise<void>;
-  setSessionReasoningEffort(
-    sessionId: string,
-    reasoningEffort: string | null,
-    source?: 'user'
-  ): Promise<void> | void;
-  getChatBarCapabilities(sessionId: string): Promise<ChatBarCapabilities>;
-}
-
-export interface SessionCommandConfigService extends SessionModelCommandService {
-  setSessionThinkingBudget(sessionId: string, maxTokens: number | null): Promise<void>;
-  /** Completes configuration publication, including rejection corrections, before settling. */
-  setSessionConfigOption(sessionId: string, configId: string, value: string): Promise<void>;
-  getSessionConfigOptions(sessionId: string): SessionConfigOption[];
+export interface SessionCommandConfigService {
+  reader: Pick<SessionConfigReader, 'getChatBarCapabilities'>;
+  mutations: Pick<
+    SessionConfigMutations,
+    | 'setSessionModel'
+    | 'setSessionReasoningEffort'
+    | 'setSessionThinkingBudget'
+    | 'setSessionConfigOption'
+  >;
 }
 
 /** Execution capabilities; leaf commands neither own the runtime graph nor its transports. */

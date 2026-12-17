@@ -152,7 +152,7 @@ describe('durable final launch snapshot with production repository CAS', () => {
     async ({ id, value, expected }) => {
       const f = fixture();
       f.failWrites(1);
-      await f.service.setSessionConfigOption('session-1', id, value);
+      await f.service.mutations.setSessionConfigOption('session-1', id, value);
       expect(readSessionLaunchSettings(f.row.providerMetadata)).toEqual(expected);
       expect(f.accessor.updateIfProviderIdentity).toHaveBeenCalledTimes(2);
     }
@@ -163,7 +163,7 @@ describe('durable final launch snapshot with production repository CAS', () => {
       f.changeLaunch({ planModeEnabled: false });
       return Promise.reject(new Error('Transient failure'));
     });
-    await f.service.setSessionConfigOption('session-1', 'effort', 'low');
+    await f.service.mutations.setSessionConfigOption('session-1', 'effort', 'low');
     expect(readSessionLaunchSettings(f.row.providerMetadata)).toEqual({
       reasoningEffort: 'low',
       planModeEnabled: false,
@@ -176,7 +176,7 @@ describe('durable final launch snapshot with production repository CAS', () => {
       f.changeLaunch({ reasoningEffort: 'low' });
       return Promise.reject(new Error('Transient failure'));
     });
-    await f.service.setSessionConfigOption('session-1', 'collaboration_mode', 'default');
+    await f.service.mutations.setSessionConfigOption('session-1', 'collaboration_mode', 'default');
     expect(readSessionLaunchSettings(f.row.providerMetadata)).toEqual({
       reasoningEffort: 'low',
       planModeEnabled: false,
@@ -189,9 +189,9 @@ describe('durable final launch snapshot with production repository CAS', () => {
   ])('rejects stopped $id edits when both durable writes fail', async ({ id, value }) => {
     const f = fixture();
     f.failWrites(2);
-    await expect(f.service.setSessionConfigOption('session-1', id, value)).rejects.toThrow(
-      'Storage unavailable'
-    );
+    await expect(
+      f.service.mutations.setSessionConfigOption('session-1', id, value)
+    ).rejects.toThrow('Storage unavailable');
     expect(readSessionLaunchSettings(f.row.providerMetadata)).toEqual({
       reasoningEffort: 'medium',
       planModeEnabled: true,

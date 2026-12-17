@@ -620,10 +620,10 @@ describe('adversarial review startup permissions', () => {
         codexModelCatalogService: { getModels: vi.fn(() => Promise.resolve([])) },
       });
       await expect(
-        config.setSessionConfigOption(harness.session.id, 'mode', 'default')
+        config.mutations.setSessionConfigOption(harness.session.id, 'mode', 'default')
       ).rejects.toThrow('read-only');
       await expect(
-        config.setSessionConfigOption(harness.session.id, 'collaboration_mode', 'default')
+        config.mutations.setSessionConfigOption(harness.session.id, 'collaboration_mode', 'default')
       ).rejects.toThrow('read-only');
       expect(harness.runtime.setConfigOption).not.toHaveBeenCalled();
       expect(harness.runtime.setSessionMode).not.toHaveBeenCalled();
@@ -643,7 +643,7 @@ describe('adversarial review startup permissions', () => {
         },
       });
       await expect(
-        harness.config.setSessionConfigOption(harness.session.id, configId, 'default')
+        harness.config.mutations.setSessionConfigOption(harness.session.id, configId, 'default')
       ).rejects.toThrow('read-only');
       expect(harness.repository.updateSession).not.toHaveBeenCalled();
     }
