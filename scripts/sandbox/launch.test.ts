@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import {
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -10,6 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MAX_PORT_ATTEMPTS, run } from './launch.mjs';
 import { collectGroupProcesses, findProcess, ownIdentity, realSystem } from './process-group.mjs';
@@ -117,6 +119,29 @@ describe('launcher setup and shutdown', () => {
     expect(h.logs.join('\n')).toContain('the server could not be started: spawn node ENOENT');
     expect(h.sandboxDirs()).toEqual([]);
   }, 60_000);
+
+  it.each(['symlink', 'hard link'])(
+    'rejects a %s as a workspace preview lock without reserving its target',
+    (kind) => {
+      const h = harness();
+      const target = join(h.tempDir, 'unrelated.db');
+      const lock = join(h.tempDir, '.context', 'sandbox-port.lock');
+      mkdirSync(join(h.tempDir, '.context'));
+      const db = new DatabaseSync(target);
+      try {
+        db.exec('CREATE TABLE unrelated (id INTEGER)');
+        const link = kind === 'symlink' ? symlinkSync : linkSync;
+        link(target, lock);
+        expect(() => reserveWorkspacePort(h.tempDir, h.root, realSystem).release()).toThrow(
+          /invalid workspace preview lock/i
+        );
+        db.exec('INSERT INTO unrelated VALUES (1)');
+        expect(existsSync(lock)).toBe(true);
+      } finally {
+        db.close();
+      }
+    }
+  );
 
   it('excludes concurrent workspace launches before publication and preserves a replacement', () => {
     const h = harness();

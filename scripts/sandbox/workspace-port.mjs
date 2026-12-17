@@ -39,7 +39,13 @@ function stalePreview(target, root, system) {
 export function reserveWorkspacePort(cwd, root, system) {
   const preview = join(cwd, '.context', 'sandbox-port');
   mkdirSync(dirname(preview), { recursive: true });
-  const lock = new DatabaseSync(`${preview}.lock`);
+  const lockPath = `${preview}.lock`;
+  // SQLite follows links and holds a write reservation for the preview's lifetime.
+  const existing = lstatSync(lockPath, { throwIfNoEntry: false });
+  if (existing && (!existing.isFile() || existing.nlink !== 1)) {
+    throw new Error(`Invalid workspace preview lock: ${lockPath}`);
+  }
+  const lock = new DatabaseSync(lockPath);
   try {
     lock.exec('BEGIN IMMEDIATE');
     const current = lstatSync(preview, { throwIfNoEntry: false });
