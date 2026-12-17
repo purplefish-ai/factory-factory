@@ -2,17 +2,19 @@
 
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ChildWorkspacesPanel } from './child-workspaces-panel';
 
 const query = vi.hoisted(() => ({
-  data: [] as [] | undefined,
+  data: [] as unknown[] | undefined,
   error: null as Error | null,
   isLoading: false,
   isFetching: false,
   refetch: vi.fn(),
 }));
+const triggerReviews = vi.hoisted(() => vi.fn());
 const projects = vi.hoisted(() => [
   { id: 'active', name: 'Active project', isArchived: false },
   { id: 'archived', name: 'Archived project', isArchived: true },
@@ -33,6 +35,22 @@ vi.mock('@/client/data/trpc', () => ({
     workspace: {
       listChildren: { useQuery: () => query },
       createChild: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
+    },
+    userSettings: {
+      get: {
+        useQuery: () => ({
+          data: {
+            reviewerSessionProvider: 'CODEX',
+            reviewerClaudeModel: null,
+            reviewerCodexModel: 'gpt-5.1',
+            postReviewToGitHub: true,
+            maxConcurrentChildReviews: 3,
+          },
+        }),
+      },
+    },
+    adversarialReview: {
+      triggerForChildren: { useMutation: () => ({ mutate: triggerReviews, isPending: false }) },
     },
     useUtils: () => ({ workspace: { listChildren: { invalidate: vi.fn() } } }),
   },
@@ -66,9 +84,11 @@ afterEach(() => {
 
 function renderPanel(workspaceId: string) {
   return (
-    <TooltipProvider>
-      <ChildWorkspacesPanel workspaceId={workspaceId} />
-    </TooltipProvider>
+    <MemoryRouter>
+      <TooltipProvider>
+        <ChildWorkspacesPanel workspaceId={workspaceId} />
+      </TooltipProvider>
+    </MemoryRouter>
   );
 }
 
@@ -121,4 +141,78 @@ it('keeps an unresolved offline child query in Loading instead of a blank panel'
   flushSync(() => root.render(renderPanel('parent')));
   expect(container.textContent).toContain('Loading child workspaces…');
   expect(container.textContent).not.toContain('No child workspaces yet');
+});
+
+function child(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'child-1',
+    name: 'api-refactor',
+    status: 'READY',
+    projectName: 'proj',
+    projectSlug: 'proj',
+    kanbanColumn: 'WORKING',
+    agentStatus: { label: 'Working', isWorking: true, needsUser: false },
+    prs: [
+      { id: 'pr-1', number: 412, url: 'https://github.com/o/r/pull/412', state: 'OPEN' },
+      { id: 'pr-2', number: 418, url: 'https://github.com/o/r/pull/418', state: 'OPEN' },
+      { id: 'pr-3', number: 420, url: 'https://github.com/o/r/pull/420', state: 'MERGED' },
+    ],
+    reviews: {
+      'pr-1': { state: 'running' },
+      'pr-2': { state: 'queued', position: 2 },
+    },
+    ...overrides,
+  };
+}
+
+function mount(workspaceId = 'parent-1') {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  roots.push(root);
+  flushSync(() => root.render(renderPanel(workspaceId)));
+  return container;
+}
+
+it('shows the child agent apart from each PR review, and a review tally', () => {
+  query.data = [child()];
+  const text = mount().textContent ?? '';
+
+  expect(text).toContain('Agent: working');
+  expect(text).toContain('#412 reviewing');
+  expect(text).toContain('#418 queued, 2nd in line');
+  expect(text).toContain('reviews: 1 running, 1 queued');
+});
+
+it('asks before reviewing every open PR, then queues the batch for this parent', () => {
+  query.data = [child(), child({ id: 'child-2', name: 'docs' })];
+  mount();
+
+  const button = document.querySelector('button[aria-label="Review children"]');
+  expect(button).not.toBeNull();
+  flushSync(() => button?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+
+  const dialog = document.querySelector('[role="alertdialog"]')?.textContent ?? '';
+  expect(dialog).toContain('Review 4 open PRs across 2 child workspaces?');
+  expect(dialog).toContain('Codex · gpt-5.1');
+  expect(dialog).toContain('3 at a time');
+  expect(dialog).toContain('are posted to each PR');
+  expect(triggerReviews).not.toHaveBeenCalled();
+
+  const confirm = [...document.querySelectorAll('[role="alertdialog"] button')].find(
+    (candidate) => candidate.textContent === 'Review'
+  );
+  flushSync(() => confirm?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  expect(triggerReviews).toHaveBeenCalledWith(
+    { parentWorkspaceId: 'parent-1' },
+    expect.any(Object)
+  );
+});
+
+it('offers no review action when no child has an open PR', () => {
+  query.data = [
+    child({ prs: [{ id: 'pr-3', number: 420, url: 'u', state: 'MERGED' }], reviews: {} }),
+  ];
+  mount();
+  expect(document.querySelector('button[aria-label="Review children"]')).toBeNull();
 });

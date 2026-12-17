@@ -33,6 +33,7 @@ import {
 import { userSettingsService } from '@/backend/services/settings';
 import { workspaceDataService } from '@/backend/services/workspace';
 import {
+  type AdversarialReviewOutcome,
   ADVERSARIAL_REVIEW_MARKER,
   ADVERSARIAL_REVIEW_WORKFLOW,
   hasAdversarialReviewMarker,
@@ -40,6 +41,7 @@ import {
 import { isOpenPrState, SessionStatus } from '@/shared/core';
 import { prepareReviewCheckout } from './adversarial-review-checkout-context';
 import { buildDiffLineIndex } from './adversarial-review-diff-line-index';
+import { recordReviewOutcome } from './adversarial-review-status';
 
 const logger = createLogger('adversarial-review');
 
@@ -47,21 +49,6 @@ export interface TriggerAdversarialReviewResult {
   status: 'started' | 'already_active';
   sessionId: string;
 }
-
-/** How one review turn ended. Never thrown: a failed review is a value the caller reports. */
-export type AdversarialReviewOutcome =
-  | {
-      kind: 'completed';
-      /** False when `postReviewToGitHub` is off, so findings live only in the app. */
-      posted: boolean;
-      blocking: number;
-      suggestions: number;
-      nits: number;
-      summary: string;
-    }
-  | { kind: 'no_output' }
-  | { kind: 'unparseable'; message: string }
-  | { kind: 'failed'; message: string };
 
 export interface StartedAdversarialReview extends TriggerAdversarialReviewResult {
   /** Resolves when the review turn ends; null when an existing review was already active. */
@@ -194,7 +181,11 @@ async function triggerAdversarialReviewLocked(
     return { kind: 'failed', message: `${toError(error).message}${partial}` };
   });
 
-  return { status: 'started', sessionId: session.id, outcome };
+  return {
+    status: 'started',
+    sessionId: session.id,
+    outcome: remember(outcome, workspaceId, prState.prId),
+  };
 }
 
 async function findActiveAdversarialReviewSession(
@@ -316,6 +307,18 @@ async function runAdversarialReviewTurn(
       });
     });
   }
+}
+
+/** Records the outcome for the parent's status view without changing what callers see. */
+function remember(
+  outcome: Promise<AdversarialReviewOutcome>,
+  workspaceId: string,
+  prId: string
+): Promise<AdversarialReviewOutcome> {
+  return outcome.then((result) => {
+    recordReviewOutcome(workspaceId, prId, result);
+    return result;
+  });
 }
 
 function summarizeFindings(

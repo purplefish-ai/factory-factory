@@ -283,6 +283,7 @@ const exportColumns: Record<string, ModelColumns> = {
     reviewerClaudeModel: exported(),
     reviewerCodexModel: exported(),
     postReviewToGitHub: exported(),
+    maxConcurrentChildReviews: exported(),
     voiceModeEnabled: exported(),
     deepgramApiKeyEncrypted: excluded('Secret, encrypted with a per-install key.'),
     voiceTtsModel: exported(),

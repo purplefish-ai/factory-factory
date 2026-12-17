@@ -30,6 +30,7 @@ function createCaller(requestTrust?: {
   isLocal: boolean;
 }) {
   const services = {
+    childReviews: { queueState: () => new Map(), recentReview: () => null },
     archiveWorkspace: (...args: unknown[]) => mockArchiveWorkspace(...args),
     configService: {
       getCorsConfig: () => ({
@@ -82,6 +83,7 @@ const child = {
   parentWorkspaceId: 'parent-1',
   projectId: 'child-project-1',
   project: { name: 'Child Project' },
+  prs: [] as unknown[],
 };
 
 const parent = {
@@ -191,6 +193,9 @@ describe('workspaceChildrenRouter', () => {
         projectName: 'Child Project',
         projectSlug: 'child-project',
         kanbanColumn: 'DONE',
+        prs: [],
+        agentStatus: { label: 'Idle', isWorking: false, needsUser: false },
+        reviews: {},
         createdAt,
       },
     ]);
@@ -209,6 +214,53 @@ describe('workspaceChildrenRouter', () => {
       projectName: 'Parent Project',
       projectSlug: 'parent-project',
     });
+  });
+
+  it('reports review status per PR and keeps review sessions out of the agent status', async () => {
+    mockFindChildrenWithStatus.mockResolvedValue([
+      {
+        ...child,
+        description: null,
+        status: 'READY',
+        prState: 'OPEN',
+        prUrl: null,
+        project: { name: 'Child Project', slug: 'child-project' },
+        prs: [
+          { id: 'pr-running', number: 1, url: 'u1', state: 'OPEN' },
+          { id: 'pr-queued', number: 2, url: 'u2', state: 'OPEN' },
+        ],
+        agentSessions: [
+          {
+            id: 'review-1',
+            name: null,
+            workflow: 'adversarial_review',
+            model: null,
+            status: 'RUNNING',
+            workspacePrId: 'pr-running',
+          },
+        ],
+        createdAt: new Date('2026-07-17T12:00:00.000Z'),
+      },
+    ]);
+    mockGetRuntimeSnapshot.mockReturnValue({
+      phase: 'running',
+      processState: 'alive',
+      activity: 'WORKING',
+      updatedAt: '2026-07-17T12:00:00.000Z',
+    });
+    const { caller, services } = createCaller();
+    services.childReviews.queueState = () =>
+      new Map([['child-1:pr-queued', { state: 'queued' as const, position: 2 }]]);
+
+    const [result] = await caller.listChildren({ parentWorkspaceId: 'parent-1' });
+
+    expect(result?.reviews).toEqual({
+      'pr-running': { state: 'running' },
+      'pr-queued': { state: 'queued', position: 2 },
+    });
+    // The board still counts the running review; the agent status does not.
+    expect(result?.kanbanColumn).toBe('WORKING');
+    expect(result?.agentStatus).toEqual({ label: 'Idle', isWorking: false, needsUser: false });
   });
 
   it('derives a child column from live session state, not a snapshot entry', async () => {
@@ -240,6 +292,44 @@ describe('workspaceChildrenRouter', () => {
     const children = await caller.listChildren({ parentWorkspaceId: 'parent-1' });
 
     expect(children[0]?.kanbanColumn).toBe('WORKING');
+    expect(children[0]?.agentStatus).toEqual({
+      label: 'Working',
+      isWorking: true,
+      needsUser: false,
+    });
+  });
+
+  it('reports a child agent waiting on a request as needing the user', async () => {
+    mockFindChildrenWithStatus.mockResolvedValue([
+      {
+        ...child,
+        description: null,
+        status: 'READY',
+        prState: 'NONE',
+        prUrl: null,
+        project: { name: 'Child Project', slug: 'child-project' },
+        agentSessions: [
+          { id: 'sess-1', name: null, workflow: 'followup', model: null, status: 'RUNNING' },
+        ],
+        createdAt: new Date('2026-07-17T12:00:00.000Z'),
+      },
+    ]);
+    mockGetRuntimeSnapshot.mockReturnValue({
+      phase: 'idle',
+      processState: 'alive',
+      activity: 'IDLE',
+      updatedAt: '2026-07-17T12:00:00.000Z',
+    });
+    mockGetAllPendingRequests.mockReturnValue(new Map([['sess-1', { toolName: 'Bash' }]]));
+    const { caller } = createCaller();
+
+    const [result] = await caller.listChildren({ parentWorkspaceId: 'parent-1' });
+
+    expect(result?.agentStatus).toEqual({
+      label: 'Waiting for you',
+      isWorking: false,
+      needsUser: true,
+    });
   });
 
   it.each([
@@ -340,6 +430,12 @@ describe('workspaceChildrenRouter', () => {
         prState: row.prState,
         prUrl: 'https://github.com/org/repo/pull/1',
         kanbanColumn: column,
+        agentStatus: {
+          label: expect.any(String),
+          isWorking: expect.any(Boolean),
+          needsUser: expect.any(Boolean),
+        },
+        reviews: {},
         projectId: 'child-project-1',
         projectName: 'Child Project',
         projectSlug: 'child-project',

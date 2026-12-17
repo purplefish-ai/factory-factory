@@ -567,6 +567,7 @@ const adversarialReviewQuery = loadedStoryQuery({
   reviewerClaudeModel: null,
   reviewerCodexModel: 'gpt-test',
   postReviewToGitHub: true,
+  maxConcurrentChildReviews: 3,
 });
 
 export const AdversarialReview: Story = {
@@ -621,6 +622,7 @@ export const AdversarialReviewSavedModelOutsideCatalog: Story = {
         reviewerClaudeModel: 'claude-retired',
         reviewerCodexModel: null,
         postReviewToGitHub: false,
+        maxConcurrentChildReviews: 3,
       })}
       codexModels={undefined}
       isSaving={(field) => field === 'reviewerSessionProvider'}

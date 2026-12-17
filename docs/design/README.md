@@ -7,8 +7,9 @@ work unless the current task selects them.
 - [GitHub webhook intake](github-webhook-intake.md): proposed; polling remains
   the shipped GitHub intake.
 - [Child workspace adversarial review](child-workspace-adversarial-review.md):
-  proposed; checkout context and the first slice (outcomes, batch trigger,
-  queue, parent mail, parent MCP tools) are implemented.
+  largely implemented (batch trigger, queue and Admin setting, parent mail and
+  tools, child status and the Review children button); the typed try form is
+  open.
 - [Parent-triggered child adversarial review: audit](parent-triggered-child-adversarial-review-audit.md):
   what was missing before the first slice of parent-triggered batch review, the
   recommended changes, and what has since been built.

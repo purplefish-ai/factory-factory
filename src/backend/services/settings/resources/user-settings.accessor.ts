@@ -34,6 +34,7 @@ export interface UpdateUserSettingsInput {
   reviewerClaudeModel?: string | null;
   reviewerCodexModel?: string | null;
   postReviewToGitHub?: boolean;
+  maxConcurrentChildReviews?: number;
   voiceModeEnabled?: boolean;
   deepgramApiKeyEncrypted?: string | null;
   voiceTtsModel?: string;

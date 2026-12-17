@@ -30,6 +30,6 @@ export const adversarialReviewRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      return await ctx.appContext.services.triggerReviewsForChildren(input);
+      return await ctx.appContext.services.childReviews.run(input);
     }),
 });

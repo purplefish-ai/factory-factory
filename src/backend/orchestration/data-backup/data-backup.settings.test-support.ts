@@ -32,6 +32,7 @@ export const mockUserSettings: UserSettings = {
   reviewerClaudeModel: 'opus',
   reviewerCodexModel: 'gpt-5-codex-high',
   postReviewToGitHub: false,
+  maxConcurrentChildReviews: 5,
   voiceModeEnabled: true,
   deepgramApiKeyEncrypted: null,
   voiceTtsModel: 'flux-cliff-en',

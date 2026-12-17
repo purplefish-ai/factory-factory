@@ -334,7 +334,7 @@ export type ApplicationServices = BridgeServices & {
   worktreeTrashReclaimer: typeof worktreeTrashReclaimer;
   computePendingRequestType: typeof computePendingRequestType;
   triggerAdversarialReview: typeof triggerAdversarialReview;
-  triggerReviewsForChildren: ReturnType<typeof getChildReviewRunner>['run'];
+  childReviews: ReturnType<typeof getChildReviewRunner>;
   archiveWorkspace: typeof archiveWorkspace;
   cleanupWorkspaceRuntimeResources: typeof cleanupWorkspaceRuntimeResources;
   withArchiveExcluded: typeof withArchiveExcluded;
@@ -491,7 +491,9 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     claudeAccountService,
     computePendingRequestType,
     triggerAdversarialReview,
-    triggerReviewsForChildren: (input) => getChildReviewRunner(services).run(input),
+    get childReviews() {
+      return getChildReviewRunner(services);
+    },
     cryptoService,
     slackConnectionService,
     slackDeliveryService,

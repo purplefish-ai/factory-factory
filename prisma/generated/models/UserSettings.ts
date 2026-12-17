@@ -29,6 +29,7 @@ export type AggregateUserSettings = {
 export type UserSettingsAvgAggregateOutputType = {
   turnLimitMinutes: number | null
   idleSessionSuspendMinutes: number | null
+  maxConcurrentChildReviews: number | null
   voiceTtsSpeed: number | null
   voiceUtteranceEndMs: number | null
   voiceBargeInSustainedMs: number | null
@@ -38,6 +39,7 @@ export type UserSettingsAvgAggregateOutputType = {
 export type UserSettingsSumAggregateOutputType = {
   turnLimitMinutes: number | null
   idleSessionSuspendMinutes: number | null
+  maxConcurrentChildReviews: number | null
   voiceTtsSpeed: number | null
   voiceUtteranceEndMs: number | null
   voiceBargeInSustainedMs: number | null
@@ -70,6 +72,7 @@ export type UserSettingsMinAggregateOutputType = {
   reviewerClaudeModel: string | null
   reviewerCodexModel: string | null
   postReviewToGitHub: boolean | null
+  maxConcurrentChildReviews: number | null
   voiceModeEnabled: boolean | null
   deepgramApiKeyEncrypted: string | null
   voiceTtsModel: string | null
@@ -112,6 +115,7 @@ export type UserSettingsMaxAggregateOutputType = {
   reviewerClaudeModel: string | null
   reviewerCodexModel: string | null
   postReviewToGitHub: boolean | null
+  maxConcurrentChildReviews: number | null
   voiceModeEnabled: boolean | null
   deepgramApiKeyEncrypted: string | null
   voiceTtsModel: string | null
@@ -156,6 +160,7 @@ export type UserSettingsCountAggregateOutputType = {
   reviewerClaudeModel: number
   reviewerCodexModel: number
   postReviewToGitHub: number
+  maxConcurrentChildReviews: number
   voiceModeEnabled: number
   deepgramApiKeyEncrypted: number
   voiceTtsModel: number
@@ -177,6 +182,7 @@ export type UserSettingsCountAggregateOutputType = {
 export type UserSettingsAvgAggregateInputType = {
   turnLimitMinutes?: true
   idleSessionSuspendMinutes?: true
+  maxConcurrentChildReviews?: true
   voiceTtsSpeed?: true
   voiceUtteranceEndMs?: true
   voiceBargeInSustainedMs?: true
@@ -186,6 +192,7 @@ export type UserSettingsAvgAggregateInputType = {
 export type UserSettingsSumAggregateInputType = {
   turnLimitMinutes?: true
   idleSessionSuspendMinutes?: true
+  maxConcurrentChildReviews?: true
   voiceTtsSpeed?: true
   voiceUtteranceEndMs?: true
   voiceBargeInSustainedMs?: true
@@ -218,6 +225,7 @@ export type UserSettingsMinAggregateInputType = {
   reviewerClaudeModel?: true
   reviewerCodexModel?: true
   postReviewToGitHub?: true
+  maxConcurrentChildReviews?: true
   voiceModeEnabled?: true
   deepgramApiKeyEncrypted?: true
   voiceTtsModel?: true
@@ -260,6 +268,7 @@ export type UserSettingsMaxAggregateInputType = {
   reviewerClaudeModel?: true
   reviewerCodexModel?: true
   postReviewToGitHub?: true
+  maxConcurrentChildReviews?: true
   voiceModeEnabled?: true
   deepgramApiKeyEncrypted?: true
   voiceTtsModel?: true
@@ -304,6 +313,7 @@ export type UserSettingsCountAggregateInputType = {
   reviewerClaudeModel?: true
   reviewerCodexModel?: true
   postReviewToGitHub?: true
+  maxConcurrentChildReviews?: true
   voiceModeEnabled?: true
   deepgramApiKeyEncrypted?: true
   voiceTtsModel?: true
@@ -435,6 +445,7 @@ export type UserSettingsGroupByOutputType = {
   reviewerClaudeModel: string | null
   reviewerCodexModel: string | null
   postReviewToGitHub: boolean
+  maxConcurrentChildReviews: number
   voiceModeEnabled: boolean
   deepgramApiKeyEncrypted: string | null
   voiceTtsModel: string
@@ -502,6 +513,7 @@ export type UserSettingsWhereInput = {
   reviewerClaudeModel?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   reviewerCodexModel?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   postReviewToGitHub?: Prisma.BoolFilter<"UserSettings"> | boolean
+  maxConcurrentChildReviews?: Prisma.IntFilter<"UserSettings"> | number
   voiceModeEnabled?: Prisma.BoolFilter<"UserSettings"> | boolean
   deepgramApiKeyEncrypted?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   voiceTtsModel?: Prisma.StringFilter<"UserSettings"> | string
@@ -546,6 +558,7 @@ export type UserSettingsOrderByWithRelationInput = {
   reviewerClaudeModel?: Prisma.SortOrderInput | Prisma.SortOrder
   reviewerCodexModel?: Prisma.SortOrderInput | Prisma.SortOrder
   postReviewToGitHub?: Prisma.SortOrder
+  maxConcurrentChildReviews?: Prisma.SortOrder
   voiceModeEnabled?: Prisma.SortOrder
   deepgramApiKeyEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
   voiceTtsModel?: Prisma.SortOrder
@@ -593,6 +606,7 @@ export type UserSettingsWhereUniqueInput = Prisma.AtLeast<{
   reviewerClaudeModel?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   reviewerCodexModel?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   postReviewToGitHub?: Prisma.BoolFilter<"UserSettings"> | boolean
+  maxConcurrentChildReviews?: Prisma.IntFilter<"UserSettings"> | number
   voiceModeEnabled?: Prisma.BoolFilter<"UserSettings"> | boolean
   deepgramApiKeyEncrypted?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   voiceTtsModel?: Prisma.StringFilter<"UserSettings"> | string
@@ -637,6 +651,7 @@ export type UserSettingsOrderByWithAggregationInput = {
   reviewerClaudeModel?: Prisma.SortOrderInput | Prisma.SortOrder
   reviewerCodexModel?: Prisma.SortOrderInput | Prisma.SortOrder
   postReviewToGitHub?: Prisma.SortOrder
+  maxConcurrentChildReviews?: Prisma.SortOrder
   voiceModeEnabled?: Prisma.SortOrder
   deepgramApiKeyEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
   voiceTtsModel?: Prisma.SortOrder
@@ -689,6 +704,7 @@ export type UserSettingsScalarWhereWithAggregatesInput = {
   reviewerClaudeModel?: Prisma.StringNullableWithAggregatesFilter<"UserSettings"> | string | null
   reviewerCodexModel?: Prisma.StringNullableWithAggregatesFilter<"UserSettings"> | string | null
   postReviewToGitHub?: Prisma.BoolWithAggregatesFilter<"UserSettings"> | boolean
+  maxConcurrentChildReviews?: Prisma.IntWithAggregatesFilter<"UserSettings"> | number
   voiceModeEnabled?: Prisma.BoolWithAggregatesFilter<"UserSettings"> | boolean
   deepgramApiKeyEncrypted?: Prisma.StringNullableWithAggregatesFilter<"UserSettings"> | string | null
   voiceTtsModel?: Prisma.StringWithAggregatesFilter<"UserSettings"> | string
@@ -733,6 +749,7 @@ export type UserSettingsCreateInput = {
   reviewerClaudeModel?: string | null
   reviewerCodexModel?: string | null
   postReviewToGitHub?: boolean
+  maxConcurrentChildReviews?: number
   voiceModeEnabled?: boolean
   deepgramApiKeyEncrypted?: string | null
   voiceTtsModel?: string
@@ -777,6 +794,7 @@ export type UserSettingsUncheckedCreateInput = {
   reviewerClaudeModel?: string | null
   reviewerCodexModel?: string | null
   postReviewToGitHub?: boolean
+  maxConcurrentChildReviews?: number
   voiceModeEnabled?: boolean
   deepgramApiKeyEncrypted?: string | null
   voiceTtsModel?: string
@@ -821,6 +839,7 @@ export type UserSettingsUpdateInput = {
   reviewerClaudeModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewerCodexModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postReviewToGitHub?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  maxConcurrentChildReviews?: Prisma.IntFieldUpdateOperationsInput | number
   voiceModeEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   deepgramApiKeyEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voiceTtsModel?: Prisma.StringFieldUpdateOperationsInput | string
@@ -865,6 +884,7 @@ export type UserSettingsUncheckedUpdateInput = {
   reviewerClaudeModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewerCodexModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postReviewToGitHub?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  maxConcurrentChildReviews?: Prisma.IntFieldUpdateOperationsInput | number
   voiceModeEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   deepgramApiKeyEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voiceTtsModel?: Prisma.StringFieldUpdateOperationsInput | string
@@ -909,6 +929,7 @@ export type UserSettingsCreateManyInput = {
   reviewerClaudeModel?: string | null
   reviewerCodexModel?: string | null
   postReviewToGitHub?: boolean
+  maxConcurrentChildReviews?: number
   voiceModeEnabled?: boolean
   deepgramApiKeyEncrypted?: string | null
   voiceTtsModel?: string
@@ -953,6 +974,7 @@ export type UserSettingsUpdateManyMutationInput = {
   reviewerClaudeModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewerCodexModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postReviewToGitHub?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  maxConcurrentChildReviews?: Prisma.IntFieldUpdateOperationsInput | number
   voiceModeEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   deepgramApiKeyEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voiceTtsModel?: Prisma.StringFieldUpdateOperationsInput | string
@@ -997,6 +1019,7 @@ export type UserSettingsUncheckedUpdateManyInput = {
   reviewerClaudeModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewerCodexModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postReviewToGitHub?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  maxConcurrentChildReviews?: Prisma.IntFieldUpdateOperationsInput | number
   voiceModeEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   deepgramApiKeyEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voiceTtsModel?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1041,6 +1064,7 @@ export type UserSettingsCountOrderByAggregateInput = {
   reviewerClaudeModel?: Prisma.SortOrder
   reviewerCodexModel?: Prisma.SortOrder
   postReviewToGitHub?: Prisma.SortOrder
+  maxConcurrentChildReviews?: Prisma.SortOrder
   voiceModeEnabled?: Prisma.SortOrder
   deepgramApiKeyEncrypted?: Prisma.SortOrder
   voiceTtsModel?: Prisma.SortOrder
@@ -1060,6 +1084,7 @@ export type UserSettingsCountOrderByAggregateInput = {
 export type UserSettingsAvgOrderByAggregateInput = {
   turnLimitMinutes?: Prisma.SortOrder
   idleSessionSuspendMinutes?: Prisma.SortOrder
+  maxConcurrentChildReviews?: Prisma.SortOrder
   voiceTtsSpeed?: Prisma.SortOrder
   voiceUtteranceEndMs?: Prisma.SortOrder
   voiceBargeInSustainedMs?: Prisma.SortOrder
@@ -1092,6 +1117,7 @@ export type UserSettingsMaxOrderByAggregateInput = {
   reviewerClaudeModel?: Prisma.SortOrder
   reviewerCodexModel?: Prisma.SortOrder
   postReviewToGitHub?: Prisma.SortOrder
+  maxConcurrentChildReviews?: Prisma.SortOrder
   voiceModeEnabled?: Prisma.SortOrder
   deepgramApiKeyEncrypted?: Prisma.SortOrder
   voiceTtsModel?: Prisma.SortOrder
@@ -1134,6 +1160,7 @@ export type UserSettingsMinOrderByAggregateInput = {
   reviewerClaudeModel?: Prisma.SortOrder
   reviewerCodexModel?: Prisma.SortOrder
   postReviewToGitHub?: Prisma.SortOrder
+  maxConcurrentChildReviews?: Prisma.SortOrder
   voiceModeEnabled?: Prisma.SortOrder
   deepgramApiKeyEncrypted?: Prisma.SortOrder
   voiceTtsModel?: Prisma.SortOrder
@@ -1153,6 +1180,7 @@ export type UserSettingsMinOrderByAggregateInput = {
 export type UserSettingsSumOrderByAggregateInput = {
   turnLimitMinutes?: Prisma.SortOrder
   idleSessionSuspendMinutes?: Prisma.SortOrder
+  maxConcurrentChildReviews?: Prisma.SortOrder
   voiceTtsSpeed?: Prisma.SortOrder
   voiceUtteranceEndMs?: Prisma.SortOrder
   voiceBargeInSustainedMs?: Prisma.SortOrder
@@ -1205,6 +1233,7 @@ export type UserSettingsSelect<ExtArgs extends runtime.Types.Extensions.Internal
   reviewerClaudeModel?: boolean
   reviewerCodexModel?: boolean
   postReviewToGitHub?: boolean
+  maxConcurrentChildReviews?: boolean
   voiceModeEnabled?: boolean
   deepgramApiKeyEncrypted?: boolean
   voiceTtsModel?: boolean
@@ -1249,6 +1278,7 @@ export type UserSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   reviewerClaudeModel?: boolean
   reviewerCodexModel?: boolean
   postReviewToGitHub?: boolean
+  maxConcurrentChildReviews?: boolean
   voiceModeEnabled?: boolean
   deepgramApiKeyEncrypted?: boolean
   voiceTtsModel?: boolean
@@ -1293,6 +1323,7 @@ export type UserSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   reviewerClaudeModel?: boolean
   reviewerCodexModel?: boolean
   postReviewToGitHub?: boolean
+  maxConcurrentChildReviews?: boolean
   voiceModeEnabled?: boolean
   deepgramApiKeyEncrypted?: boolean
   voiceTtsModel?: boolean
@@ -1337,6 +1368,7 @@ export type UserSettingsSelectScalar = {
   reviewerClaudeModel?: boolean
   reviewerCodexModel?: boolean
   postReviewToGitHub?: boolean
+  maxConcurrentChildReviews?: boolean
   voiceModeEnabled?: boolean
   deepgramApiKeyEncrypted?: boolean
   voiceTtsModel?: boolean
@@ -1353,7 +1385,7 @@ export type UserSettingsSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"turnLimitMinutes" | "idleSessionSuspendMinutes" | "id" | "userId" | "preferredIde" | "customIdeCommand" | "newProjectDirectory" | "playSoundOnComplete" | "notificationSoundPath" | "childWorkspacesEnabled" | "ticketDispatchPrompt" | "workspaceOrder" | "cachedSlashCommands" | "ratchetEnabled" | "ratchetReplyToPrComments" | "ratchetReviewTriggerMode" | "defaultSessionProvider" | "defaultClaudeModel" | "defaultCodexModel" | "defaultClaudeReasoningEffort" | "defaultCodexReasoningEffort" | "defaultWorkspacePermissions" | "automationPermissions" | "reviewerSessionProvider" | "reviewerClaudeModel" | "reviewerCodexModel" | "postReviewToGitHub" | "voiceModeEnabled" | "deepgramApiKeyEncrypted" | "voiceTtsModel" | "voiceTtsSpeed" | "voiceUtteranceEndMs" | "voiceBargeInSustainedMs" | "appearanceColorScheme" | "appearanceBackgroundColor" | "appearanceForegroundColor" | "appearanceFontScale" | "appearanceFontSans" | "appearanceFontMono" | "createdAt" | "updatedAt", ExtArgs["result"]["userSettings"]>
+export type UserSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"turnLimitMinutes" | "idleSessionSuspendMinutes" | "id" | "userId" | "preferredIde" | "customIdeCommand" | "newProjectDirectory" | "playSoundOnComplete" | "notificationSoundPath" | "childWorkspacesEnabled" | "ticketDispatchPrompt" | "workspaceOrder" | "cachedSlashCommands" | "ratchetEnabled" | "ratchetReplyToPrComments" | "ratchetReviewTriggerMode" | "defaultSessionProvider" | "defaultClaudeModel" | "defaultCodexModel" | "defaultClaudeReasoningEffort" | "defaultCodexReasoningEffort" | "defaultWorkspacePermissions" | "automationPermissions" | "reviewerSessionProvider" | "reviewerClaudeModel" | "reviewerCodexModel" | "postReviewToGitHub" | "maxConcurrentChildReviews" | "voiceModeEnabled" | "deepgramApiKeyEncrypted" | "voiceTtsModel" | "voiceTtsSpeed" | "voiceUtteranceEndMs" | "voiceBargeInSustainedMs" | "appearanceColorScheme" | "appearanceBackgroundColor" | "appearanceForegroundColor" | "appearanceFontScale" | "appearanceFontSans" | "appearanceFontMono" | "createdAt" | "updatedAt", ExtArgs["result"]["userSettings"]>
 
 export type $UserSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "UserSettings"
@@ -1386,6 +1418,7 @@ export type $UserSettingsPayload<ExtArgs extends runtime.Types.Extensions.Intern
     reviewerClaudeModel: string | null
     reviewerCodexModel: string | null
     postReviewToGitHub: boolean
+    maxConcurrentChildReviews: number
     voiceModeEnabled: boolean
     deepgramApiKeyEncrypted: string | null
     voiceTtsModel: string
@@ -1850,6 +1883,7 @@ export interface UserSettingsFieldRefs {
   readonly reviewerClaudeModel: Prisma.FieldRef<"UserSettings", 'String'>
   readonly reviewerCodexModel: Prisma.FieldRef<"UserSettings", 'String'>
   readonly postReviewToGitHub: Prisma.FieldRef<"UserSettings", 'Boolean'>
+  readonly maxConcurrentChildReviews: Prisma.FieldRef<"UserSettings", 'Int'>
   readonly voiceModeEnabled: Prisma.FieldRef<"UserSettings", 'Boolean'>
   readonly deepgramApiKeyEncrypted: Prisma.FieldRef<"UserSettings", 'String'>
   readonly voiceTtsModel: Prisma.FieldRef<"UserSettings", 'String'>

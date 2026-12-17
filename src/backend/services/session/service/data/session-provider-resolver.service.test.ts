@@ -87,6 +87,7 @@ describe('sessionProviderResolverService', () => {
       reviewerClaudeModel: null,
       reviewerCodexModel: null,
       postReviewToGitHub: true,
+      maxConcurrentChildReviews: 3,
       voiceModeEnabled: false,
       voiceTtsModel: 'flux-haley-en',
       voiceTtsSpeed: 1,

@@ -56,6 +56,7 @@ export const TEST_USER_SETTINGS = {
   reviewerClaudeModel: null as string | null,
   reviewerCodexModel: null as string | null,
   postReviewToGitHub: true,
+  maxConcurrentChildReviews: 3,
   appearanceColorScheme: 'factory',
   appearanceBackgroundColor: null as string | null,
   appearanceForegroundColor: null as string | null,
