@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  groupWorkspaceSwitcherItems,
-  hasVisiblePullRequest,
-  isWorkspaceClosed,
-  isWorkspaceMerged,
-} from './utils';
+import { groupWorkspaceSwitcherItems, isWorkspaceClosed, isWorkspaceMerged } from './utils';
 
 type TestWorkspace = {
   id: string;
@@ -102,29 +97,5 @@ describe('pr helpers', () => {
         sidebarStatus: { activityState: 'IDLE', ciState: 'CLOSED' },
       })
     ).toBe(true);
-  });
-
-  it('requires url, number, and non-hidden state for visible PR', () => {
-    expect(
-      hasVisiblePullRequest({ prUrl: 'https://example.com/pr/1', prNumber: 1, prState: 'OPEN' })
-    ).toBe(true);
-    expect(
-      hasVisiblePullRequest({
-        prUrl: 'https://example.com/pr/2',
-        prNumber: 2,
-        prState: 'CLOSED',
-      })
-    ).toBe(true);
-    expect(hasVisiblePullRequest({ prUrl: null, prNumber: 1, prState: 'OPEN' })).toBe(false);
-    expect(
-      hasVisiblePullRequest({ prUrl: 'https://example.com/pr/1', prNumber: null, prState: 'OPEN' })
-    ).toBe(false);
-    expect(
-      hasVisiblePullRequest({
-        prUrl: 'https://example.com/pr/1',
-        prNumber: 1,
-        prState: 'NONE',
-      })
-    ).toBe(false);
   });
 });

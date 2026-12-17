@@ -2,7 +2,6 @@ import {
   CONTEXT_CRITICAL_THRESHOLD,
   CONTEXT_WARNING_THRESHOLD,
   type SessionCost,
-  type TokenStats,
 } from '@/lib/chat-protocol';
 
 export function formatSessionCost({ amount, currency }: SessionCost): string {
@@ -23,18 +22,6 @@ export function formatSessionCost({ amount, currency }: SessionCost): string {
 }
 
 /**
- * Calculates context window usage percentage.
- * Returns 0 if context window is not available.
- */
-export function calculateContextUsagePercentage(stats: TokenStats): number {
-  if (!stats.contextWindow || stats.contextUsedTokens == null) {
-    return 0;
-  }
-  const usedTokens = stats.contextUsedTokens;
-  return Math.min((usedTokens / stats.contextWindow) * 100, 100);
-}
-
-/**
  * Gets the text color class based on usage percentage.
  */
 export function getUsageColorClass(
@@ -51,17 +38,4 @@ export function getUsageColorClass(
     return warningClass;
   }
   return 'text-muted-foreground';
-}
-
-/**
- * Gets the progress bar color class based on usage percentage.
- */
-export function getProgressColorClass(percentage: number): string {
-  if (percentage >= CONTEXT_CRITICAL_THRESHOLD * 100) {
-    return '[&>div]:bg-destructive';
-  }
-  if (percentage >= CONTEXT_WARNING_THRESHOLD * 100) {
-    return '[&>div]:bg-warning';
-  }
-  return '[&>div]:bg-success';
 }
