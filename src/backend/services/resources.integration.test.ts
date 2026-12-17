@@ -588,6 +588,9 @@ describe('resource accessors integration', () => {
       expect(defaults.childWorkspacesEnabled).toBe(true);
       expect(defaults.idleSessionSuspendMinutes).toBe(30);
       const updated = await userSettingsService.update(patch);
+      expect((await userSettingsService.getVoiceSettings()).deepgramApiKeyEncrypted).toBe(
+        patch.deepgramApiKeyEncrypted
+      );
       expect(updated).toEqual({
         ...first,
         id: defaults.id,
