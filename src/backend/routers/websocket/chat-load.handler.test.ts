@@ -103,6 +103,7 @@ function setup(
     services: {
       sessionCommandFactories: ports.factories,
       humanPrompts: ports.execution,
+      acpRuntimeManager: { isSessionRunning: () => false },
       sessionDomainService: domain,
       sessionLoadService: load,
       sessionLifecycleService: { ...ports.execution.lifecycle, ...ports.startup },

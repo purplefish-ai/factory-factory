@@ -198,8 +198,9 @@ export function createChatMessageRouterForApplication(
   return createChatMessageRouter({
     factories: services.sessionCommandFactories,
     execution: {
-      submitHuman: services.humanPrompts.submitHuman,
-      cancelHuman: services.humanPrompts.cancelHuman,
+      submitHuman: (input) => services.humanPrompts.submitHuman(input),
+      cancelHuman: (sessionId, messageId) =>
+        services.humanPrompts.cancelHuman(sessionId, messageId),
       domain: services.sessionDomainService,
       lifecycle: services.sessionLifecycleService,
       backgroundDelivery: services.sessionBackgroundDeliveryService,

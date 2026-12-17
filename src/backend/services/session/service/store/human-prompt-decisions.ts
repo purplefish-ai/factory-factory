@@ -167,6 +167,7 @@ export async function decidePrompt(
     return 'id' in input ? resolveAttempt(tx, input) : resumeAuthority(tx, input);
   });
   if (result === 'resolved') {
+    epochs.set(sessionId, input.generation);
     await projectQueue(sessionId, domain);
     void ports.sessionDispatchService.tryDispatchNextMessage(sessionId).catch(() => {
       /* Periodic scan retries the wake. */

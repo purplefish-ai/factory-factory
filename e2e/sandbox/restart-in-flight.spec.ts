@@ -368,10 +368,12 @@ test('work in flight when the server is killed, and what the restarted server ma
         expect.objectContaining({ status: 'IDLE', providerSessionId: null }),
       ]);
     });
-    await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveAttribute(
-      'placeholder',
-      'Type a message to start the agent…'
-    );
+    // Admission precedes readiness. The first instruction remains visible and
+    // cancellable while the interrupted setup keeps dispatch blocked.
+    await expect(
+      conversation.getByText('Recovercurlew waits for setup', { exact: true })
+    ).toBeVisible();
+    await expect(conversation.getByRole('button', { name: 'Cancel queued message' })).toBeVisible();
   });
 
   await step(
