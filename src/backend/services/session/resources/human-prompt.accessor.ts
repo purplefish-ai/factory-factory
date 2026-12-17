@@ -368,7 +368,8 @@ export type Decision = {
 export function unresolvedAttempts(tx: Tx, sessionId: string) {
   return tx.promptAttempt.findMany({
     where: { sessionId, outcome: 'unknown', decision: null, submissions: { some: {} } },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    // Resolve the parent turn before its steering, even across wall-clock changes.
+    orderBy: [{ mode: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
     include: { submissions: { orderBy: [{ position: 'asc' }, { sequence: 'asc' }] } },
   });
 }

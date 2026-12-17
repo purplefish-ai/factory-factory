@@ -297,6 +297,9 @@ it.each(['archive', 'delete'] as const)(
       const workspace = await h.workspace.workspaceDataService.findByIdWithProject(child.id);
       if (operation === 'archive') {
         await archives.archiveWorkspace(workspace!, {}, services);
+        expect(
+          await db.prisma.promptAuthority.findUnique({ where: { sessionId: childSession.id } })
+        ).toMatchObject({ hold: 'archive' });
       } else {
         await archives.cleanupWorkspaceRuntimeResources(child.id, services, 'delete');
         await h.workspace.workspaceDataService.delete(child.id);

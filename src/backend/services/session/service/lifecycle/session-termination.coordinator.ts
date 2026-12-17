@@ -416,7 +416,12 @@ export class SessionTerminationCoordinator {
         acpTraceLogger.closeSession(sessionId);
       }
     }
-    if (stopClientFailed && options?.reason && options.reason !== 'SYSTEM_STOP') {
+    // Archive retains its durable hold even if the runtime is still alive.
+    // Unarchiving cannot resume prompts until runtime ownership is verified.
+    if (
+      stopClientFailed &&
+      (options?.reason === 'USER_STOP' || options?.reason === 'SESSION_CLOSED')
+    ) {
       throw new Error('Session runtime termination is unconfirmed');
     }
   }

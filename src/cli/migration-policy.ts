@@ -3,8 +3,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { UnknownAppliedMigrationsError, type UnknownMigrationPolicy } from '@/backend/migrate';
 import { MigrationBackupError } from '@/backend/migrate-with-backup';
 
-// This release has no durable prompt reader. A development migration override
-// says nothing about whether the previous writer can honor these records.
+// A snapshot may predate a provider effect even when both releases understand
+// durable prompts. Never automatically restore one over a durable database.
 export function assertLegacyPromptRollback(databasePath: string | undefined, backup: string): void {
   assertLegacyPromptDatabase(backup, 'snapshot');
   if (databasePath) {
@@ -37,7 +37,7 @@ function assertLegacyPromptDatabase(path: string, source: 'snapshot' | 'live'): 
           .get('20261217180000_durable_human_prompts'))
     ) {
       throw new Error(
-        'Automatic rollback refused. This release cannot recover durable prompts. Keep both databases and recover with a compatible Factory Factory release.'
+        'Automatic rollback refused. The snapshot may predate a durable prompt delivery. Keep both databases and recover with a compatible Factory Factory release.'
       );
     }
   } finally {

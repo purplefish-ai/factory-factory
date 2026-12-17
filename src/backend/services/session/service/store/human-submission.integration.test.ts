@@ -101,7 +101,8 @@ it('holds the waiting tail until all human uncertainty is resolved', async () =>
           digest: 'hash',
           runtimeId: 'old',
           binding: {},
-          createdAt: new Date(id === 'turn' ? 1 : 2),
+          // The two calls can share a timestamp. The parent turn still comes first.
+          createdAt: new Date(1),
         },
       });
       await tx.humanSubmission.updateMany({

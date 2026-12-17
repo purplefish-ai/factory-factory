@@ -707,7 +707,7 @@ describe('production serve update integration', () => {
     }
     exit(replacement.child, 1);
     const refusal = expect.stringContaining(
-      'Automatic rollback refused. This release cannot recover durable prompts.'
+      'Automatic rollback refused. The snapshot may predate a durable prompt delivery.'
     );
     await expect(Promise.race([session, backend(2)])).rejects.toMatchObject({
       cause: { message: refusal },
