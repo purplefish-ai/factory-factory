@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { agentRunResultSchema } from '@/shared/agent-runtime';
-import { initialAttemptSchema } from '@/shared/event-agent-delivery';
+import { initialAttemptFields, initialAttemptSchema } from '@/shared/event-agent-delivery';
 import type { Prisma } from '@prisma-gen/client';
 import { launchConflict } from './agent-launch.accessor';
 import { mergeRunResults } from './agent-run-result';
@@ -51,14 +51,7 @@ export const agentRunResultsAccessor = {
       launchConflict();
     }
     if (run.status === 'RUNNING') {
-      initialAttemptSchema.parse({
-        runId: run.id,
-        workerGeneration: run.workerGeneration,
-        attemptGeneration: run.attemptGeneration,
-        sessionId: run.reservedSessionId,
-        messageId: run.initialDelivery?.messageId,
-        sendAttemptId: run.initialDelivery?.sendAttemptId,
-      });
+      initialAttemptSchema.parse(initialAttemptFields(run));
       if (run.initialDelivery?.attemptGeneration !== run.attemptGeneration) {
         launchConflict();
       }

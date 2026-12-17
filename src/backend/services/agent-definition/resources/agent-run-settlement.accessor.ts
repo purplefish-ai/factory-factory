@@ -2,6 +2,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { configService } from '@/backend/services/config.service';
 import { agentRunResultSchema } from '@/shared/agent-runtime';
 import {
+  initialAttemptFields,
+  sameInitialOwner,
   initialAttemptSchema,
   initialDeliveryEvidenceSchema,
   type InitialAttempt,
@@ -161,15 +163,8 @@ export function hasStoppedRunWork(evidence: InitialDeliveryEvidence, proof: Even
   );
 }
 export function assertAttempt(run: Run, expected: InitialAttempt) {
-  const current = initialAttemptSchema.parse({
-    runId: run.id,
-    sessionId: run.reservedSessionId,
-    workerGeneration: run.workerGeneration,
-    attemptGeneration: run.attemptGeneration,
-    messageId: run.initialDelivery.messageId,
-    sendAttemptId: run.initialDelivery.sendAttemptId,
-  });
-  if (!isDeepStrictEqual(expected, current)) {
+  const current = initialAttemptSchema.parse(initialAttemptFields(run));
+  if (!sameInitialOwner(expected, current)) {
     launchConflict();
   }
 }

@@ -1,6 +1,9 @@
-import { isDeepStrictEqual } from 'node:util';
 import type { agentManagementHistoryAccessor } from '@/backend/services/agent-definition/resources/agent-management-history.accessor';
-import { initialDeliveryEvidenceSchema } from '@/shared/event-agent-delivery';
+import {
+  initialAttemptFields,
+  sameInitialSend,
+  initialDeliveryEvidenceSchema,
+} from '@/shared/event-agent-delivery';
 import { eventLaunchPreparationSchema } from '@/shared/event-agent-preparation';
 import {
   agentRecoveryTargetSchema,
@@ -40,23 +43,11 @@ export function recoveryTargetProjection(
         reservedSessionId: row.reservedSessionId,
         initialMessageId: row.initialMessageId,
       },
-      attempt: {
-        runId: row.id,
-        sessionId: row.reservedSessionId,
-        messageId: delivery.messageId,
-        sendAttemptId: delivery.sendAttemptId,
-        workerGeneration: row.workerGeneration,
-        attemptGeneration: row.attemptGeneration,
-      },
+      attempt: initialAttemptFields(row),
     });
     if (delivery.evidence !== null) {
       const evidence = initialDeliveryEvidenceSchema.parse(delivery.evidence);
-      if (
-        !isDeepStrictEqual(
-          { ...evidence.attempt, workerGeneration: row.workerGeneration },
-          context.attempt
-        )
-      ) {
+      if (!sameInitialSend(evidence.attempt, context.attempt)) {
         return unavailable('INVALID_STORED_DATA');
       }
     }

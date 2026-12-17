@@ -2,6 +2,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { prisma } from '@/backend/db';
 import { ApplicationError } from '@/backend/lib/application-error';
 import {
+  initialAttemptFields,
+  sameInitialSend,
+  sameInitialOwner,
   initialAttemptSchema,
   initialDeliveryEvidenceSchema,
   initialDeliveryFenceSchema,
@@ -29,12 +32,8 @@ async function current(tx: Prisma.TransactionClient, attempt: InitialAttempt) {
   const delivery = run?.initialDelivery;
   if (
     !(run && delivery) ||
-    run.workerGeneration !== attempt.workerGeneration ||
-    run.attemptGeneration !== attempt.attemptGeneration ||
-    run.reservedSessionId !== attempt.sessionId ||
     delivery.attemptGeneration !== attempt.attemptGeneration ||
-    delivery.messageId !== attempt.messageId ||
-    delivery.sendAttemptId !== attempt.sendAttemptId
+    !sameInitialOwner(attempt, initialAttemptFields(run))
   ) {
     conflict();
   }
@@ -42,9 +41,7 @@ async function current(tx: Prisma.TransactionClient, attempt: InitialAttempt) {
     delivery.evidence === null
       ? { version: 1, attempt }
       : initialDeliveryEvidenceSchema.parse(delivery.evidence);
-  if (
-    !isDeepStrictEqual({ ...evidence.attempt, workerGeneration: attempt.workerGeneration }, attempt)
-  ) {
+  if (!sameInitialSend(evidence.attempt, attempt)) {
     conflict();
   }
   return { run, delivery, evidence };
@@ -68,14 +65,7 @@ export const agentPromptAccessor: InitialDeliveryOwnerPort = {
       conflict();
     }
     return initialDeliveryFenceSchema.parse({
-      attempt: {
-        runId,
-        sessionId,
-        workerGeneration: run.workerGeneration,
-        attemptGeneration: run.attemptGeneration,
-        messageId: delivery.messageId,
-        sendAttemptId: delivery.sendAttemptId,
-      },
+      attempt: initialAttemptFields(run),
       state: delivery.state,
       execution: run.effectiveExecution,
       evidence: delivery.evidence,
