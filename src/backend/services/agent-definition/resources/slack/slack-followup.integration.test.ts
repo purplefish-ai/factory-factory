@@ -1,13 +1,9 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { SlackFollowupInbox } from '@/backend/services/agent-definition';
 import { validatedIntent } from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let runtime: typeof import('../../index');
 let inbox: SlackFollowupInbox;
 let definitionId: string;
@@ -25,7 +21,6 @@ const address = {
 };
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   runtime = await vi.importActual<typeof import('../../index')>('../../index');
   const [{ sessionDataService }, { workspaceDataService }] = await Promise.all([
     vi.importActual<typeof import('@/backend/services/session')>('@/backend/services/session'),
@@ -51,8 +46,6 @@ beforeAll(async () => {
     );
   });
 }, 30_000);
-
-afterAll(async () => destroyIntegrationDatabase(db));
 
 beforeEach(async () => {
   await db.prisma.agentDefinition.deleteMany();

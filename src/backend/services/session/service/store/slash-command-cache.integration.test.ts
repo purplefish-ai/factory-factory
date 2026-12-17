@@ -1,30 +1,15 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { userSettingsService } from '@/backend/services/settings';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { PrismaClient } from '@prisma-gen/client';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { slashCommandCacheService } from './slash-command-cache.service';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
+const db = useIntegrationDatabase();
 
 // The settings read leaves the cache out, so the cache keeps its own read.
 it('stores and reads provider commands outside the settings read', async () => {

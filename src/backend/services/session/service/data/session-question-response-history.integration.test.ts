@@ -1,34 +1,26 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { sessionQuestionResponseAccessor } from '@/backend/services/session/resources/session-question-response.accessor';
 import { createPermissionResponseHandler } from '@/backend/services/session/service/chat/chat-message-handlers/handlers/permission-response.handler';
 import { createSessionLoadService } from '@/backend/services/session/service/composition/session-services';
 import { SessionPermissionService } from '@/backend/services/session/service/events/session.permission.service';
 import { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
-import type { PrismaClient } from '@prisma-gen/client';
 import {
   createSessionTranscriptHydrator,
   hydrateQuestionResponseHistory,
   persistQuestionResponse,
 } from './session-question-response-history';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: {
       id: 'project',
@@ -54,10 +46,6 @@ beforeAll(async () => {
       },
     },
   });
-});
-
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 it('merges a previously saved async answer with its delivered Codex reply', async () => {

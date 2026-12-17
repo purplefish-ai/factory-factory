@@ -1,21 +1,15 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let search: typeof import('@/backend/services/search/service/metadata-search.service').metadataSearchService;
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ metadataSearchService: search } = await vi.importActual<
     typeof import('@/backend/services/search/service/metadata-search.service')
   >('@/backend/services/search/service/metadata-search.service'));
 }, 30_000);
 afterEach(async () => clearIntegrationDatabase(db.prisma));
-afterAll(async () => destroyIntegrationDatabase(db));
 
 async function seed() {
   const project = await db.prisma.project.create({

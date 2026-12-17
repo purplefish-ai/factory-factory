@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   launchWorkspace,
   type PeriodicTaskLaunchSource,
@@ -8,27 +8,18 @@ import { createLogger } from '@/backend/services/logger.service';
 import { PeriodicTaskService, type PeriodicTaskTimerEvent } from '@/backend/services/periodic-task';
 import { sessionDataService } from '@/backend/services/session';
 import { WorkspaceCreationService } from '@/backend/services/workspace';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
-import type { PrismaClient } from '@prisma-gen/client';
 import { dispatchBackgroundAction } from './background-action-dispatch.orchestrator';
 
-const state = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!state.prisma) {
-      throw new Error('Missing test database');
-    }
-    return state.prisma;
+    return db.prisma;
   },
 }));
 
 const logger = createLogger('periodic-task-flow-test');
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let service: PeriodicTaskService;
 const events: PeriodicTaskTimerEvent[] = [];
 
@@ -73,8 +64,6 @@ async function runCycle() {
 }
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  state.prisma = db.prisma;
   await db.prisma.project.create({
     data: {
       id: 'project',
@@ -95,10 +84,6 @@ afterEach(async () => {
   await service.stop();
   await db.prisma.workspace.deleteMany();
   await db.prisma.periodicTask.deleteMany();
-});
-
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 describe('due periodic tasks through shared dispatch', () => {

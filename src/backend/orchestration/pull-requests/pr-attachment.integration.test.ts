@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GitHubConnectivityError } from '@/backend/lib/github-cli-error';
 import {
   createEventCollectorOrchestrator,
@@ -17,30 +17,21 @@ import {
   workspacePRMonitoringService,
   workspacePrSnapshotService,
 } from '@/backend/services/workspace';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import type { PRObservation } from '@/shared/pr-monitoring';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
-import type { PrismaClient } from '@prisma-gen/client';
 import type { PRObservationPorts } from './pr-observation-ports';
 import { observePRWithOutcome } from './pr-observation.orchestrator';
 
-const testDatabase = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!testDatabase.prisma) {
-      throw new Error('Integration database not initialized');
-    }
-    return testDatabase.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 const fetchObservation = vi.fn<PRObservationPorts['fetchObservation']>();
 const previousPrUrl = 'https://github.com/org/repo/pull/1';
 const nextPrUrl = 'https://github.com/org/repo/pull/2';
@@ -59,8 +50,6 @@ const ports: PRObservationPorts = {
 };
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  testDatabase.prisma = db.prisma;
   prSnapshotService.configure({
     observe: (target, options) => observePRWithOutcome(ports, target, options),
     workspace: {
@@ -89,9 +78,6 @@ beforeAll(async () => {
 }, 30_000);
 beforeEach(() => {
   fetchObservation.mockReset();
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 it('picks up newly running CI with PR monitoring off after the real observation expires', async () => {

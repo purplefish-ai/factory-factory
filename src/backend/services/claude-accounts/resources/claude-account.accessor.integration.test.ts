@@ -1,31 +1,17 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { PrismaClient } from '@prisma-gen/client';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { claudeAccountAccessor } from './claude-account.accessor';
 
-const state = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!state.prisma) {
-      throw new Error('Missing integration database');
-    }
-    return state.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 const identityKey = 'a'.repeat(64);
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  state.prisma = db.prisma;
-}, 30_000);
 beforeEach(async () => clearIntegrationDatabase(db.prisma));
-afterAll(async () => destroyIntegrationDatabase(db));
 
 it('reconnects a restored profile without changing its session binding or enabled state', async () => {
   await db.prisma.claudeAccount.create({

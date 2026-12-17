@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest';
 /**
  * Guard for the child-workspace depth-1 invariant, which lives in SQLite
  * triggers rather than in the Prisma schema.
@@ -16,20 +17,13 @@
  * trigger's own message, so these assertions can only pass if the triggers
  * themselves are present.
  */
-
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import type { PrismaClient } from '@prisma-gen/client';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let prisma: PrismaClient;
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   prisma = db.prisma;
 
   await prisma.project.create({
@@ -53,10 +47,6 @@ beforeAll(async () => {
     },
   });
 }, 30_000);
-
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 function insertWorkspace(id: string, parentWorkspaceId: string) {
   return prisma.$executeRawUnsafe(

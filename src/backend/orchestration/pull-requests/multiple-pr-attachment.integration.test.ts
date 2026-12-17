@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { prDetectionInterceptor } from '@/backend/interceptors/pr-detection.interceptor';
 import { GitHubConnectivityError } from '@/backend/lib/github-cli-error';
 import { PR_SNAPSHOT_UPDATED, PR_URL_ATTACHED, prSnapshotService } from '@/backend/services/github';
@@ -7,28 +7,19 @@ import {
   workspacePRMonitoringService,
   workspacePrSnapshotService,
 } from '@/backend/services/workspace';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import type { PRObservation } from '@/shared/pr-monitoring';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
 import { deferred } from '@/test-utils/deferred';
-import type { PrismaClient } from '@prisma-gen/client';
 import type { PRObservationPorts } from './pr-observation-ports';
 import { observePRWithOutcome } from './pr-observation.orchestrator';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing test database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 const fetchObservation = vi.fn<PRObservationPorts['fetchObservation']>();
 const ports: PRObservationPorts = {
   cacheScope: {},
@@ -41,8 +32,6 @@ const ports: PRObservationPorts = {
   },
 };
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: {
       id: 'multi-project',
@@ -82,9 +71,6 @@ beforeAll(async () => {
     },
   });
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 it('adds another PR without replacing its sibling or changing the workspace branch', async () => {
   fetchObservation.mockResolvedValue({

@@ -1,13 +1,9 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { createAgentAuthoring } from '@/backend/orchestration/agents/agent-authoring.orchestrator';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { agentRouter } from './agent.trpc';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let caller: ReturnType<typeof agentRouter.createCaller>;
 let workspaceId: string;
 let slackId: string;
@@ -19,7 +15,6 @@ const channels = new Map([
   ['C-review', 'fillet-packet-review'],
 ]);
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   const { AgentProposalService, SlackConnectionService } = await vi.importActual<
     typeof import('@/backend/services/agent-definition')
   >('@/backend/services/agent-definition');
@@ -87,9 +82,6 @@ beforeAll(async () => {
     },
   } as never);
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 it('discovers safe, project-scoped Slack and GitHub resources', async () => {
   const sources = await caller.sources({ workspaceId, connectionId: slackId });

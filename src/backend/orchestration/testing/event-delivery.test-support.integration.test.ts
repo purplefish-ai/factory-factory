@@ -1,18 +1,8 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { preloadEventFixtureModules } from './event-delivery.test-support';
 
-let db: IntegrationDatabase;
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
+const db = useIntegrationDatabase();
 
 it('restores the database a suite had bound before preloading', async () => {
   const databasePath = process.env.DATABASE_PATH;

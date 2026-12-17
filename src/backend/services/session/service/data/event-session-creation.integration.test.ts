@@ -1,13 +1,9 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import type { EventAgentExecution } from '@/shared/event-agent-launch';
 import { Prisma } from '@prisma-gen/client';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let service: ReturnType<typeof import('./session-data.service').createSessionDataService>;
 let accountAvailable = true;
 let accountEnabled = true;
@@ -30,7 +26,6 @@ const codex: EventAgentExecution = {
 };
 const input = () => ({ id: 'session', workspaceId: 'workspace', runId: 'run', execution });
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   const { createSessionDataService } =
     await vi.importActual<typeof import('./session-data.service')>('./session-data.service');
   service = createSessionDataService({
@@ -111,9 +106,6 @@ beforeEach(async () => {
       input: { version: 1 },
     },
   });
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 it.each([execution, codex])(
   'creates once with exact $provider settings under concurrent attempts',
