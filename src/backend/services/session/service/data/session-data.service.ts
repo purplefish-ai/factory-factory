@@ -369,6 +369,7 @@ class SessionDataImplementation {
   }
 
   async createAgentSessionWithinWorkspaceLimit(data: {
+    initialMessage?: string;
     workspaceId: string;
     name?: string;
     workspacePrId?: string;

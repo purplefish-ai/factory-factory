@@ -76,12 +76,8 @@ async function createAdmittedAgentSession(
   if (input.codexAccountId !== undefined || input.claudeAccountId !== undefined) {
     assertTrustedLocalContext(ctx);
   }
-  const {
-    configService,
-    sessionDataService,
-    sessionDomainService,
-    sessionProviderResolverService,
-  } = ctx.appContext.services;
+  const { configService, sessionDataService, sessionProviderResolverService } =
+    ctx.appContext.services;
   const maxSessions = configService.getMaxSessionsPerWorkspace();
 
   const provider = await sessionProviderResolverService.resolveSessionProvider({
@@ -108,6 +104,7 @@ async function createAdmittedAgentSession(
     workspaceId: input.workspaceId,
     name: input.name,
     workflow: input.workflow,
+    ...(input.initialMessage?.trim() ? { initialMessage: input.initialMessage } : {}),
     model: input.model,
     ...(input.reasoningEffort !== undefined ? { reasoningEffort: input.reasoningEffort } : {}),
     ...(input.planModeEnabled !== undefined ? { planModeEnabled: input.planModeEnabled } : {}),
@@ -123,11 +120,7 @@ async function createAdmittedAgentSession(
     });
   }
 
-  const session = creation.session;
-  if (input.initialMessage) {
-    sessionDomainService.storeInitialMessage(session.id, input.initialMessage);
-  }
-  return session;
+  return creation.session;
 }
 
 export const sessionRouter = router({
@@ -359,10 +352,18 @@ export const sessionRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const { sessionDataService, sessionLifecycleService } = ctx.appContext.services;
-      const session = await createAgentSessionFromInput(ctx, input);
-      await startFreshAgentSession(ctx, session.id, () =>
-        sessionLifecycleService.startSession(session.id, { initialPrompt: input.initialPrompt })
-      );
+      if (input.initialMessage?.trim() && input.initialPrompt?.trim()) {
+        throw new ApplicationError('INVALID_INPUT', 'Specify only one initial message');
+      }
+      const initialMessage = input.initialMessage?.trim() || input.initialPrompt?.trim();
+      const session = await createAgentSessionFromInput(ctx, { ...input, initialMessage });
+      const start = () => sessionLifecycleService.startSession(session.id, { initialPrompt: '' });
+      if (initialMessage) {
+        // Admission already committed. Keep the session available for reconciliation on startup failure.
+        await start().catch(() => undefined);
+      } else {
+        await startFreshAgentSession(ctx, session.id, start);
+      }
 
       return (await sessionDataService.findAgentSessionById(session.id)) ?? session;
     }),

@@ -201,7 +201,7 @@ it('reopens a completed question from SQLite at its provider tool position', asy
     },
     hydrateLifecycleEvents: async () => undefined,
     getRuntimeSnapshot: (id) => passive.getRuntimeSnapshot(id),
-    tryDispatchNextMessage: async () => undefined,
+    projectQueue: async () => undefined,
   });
   const prepared = await load.prepareLoad({ sessionId: 'session' });
   if (prepared.status !== 'ready') {

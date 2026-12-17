@@ -177,3 +177,5 @@ export type {
 } from './types';
 
 export { claudeAccountService } from './service/accounts/claude-account-composition';
+
+export { admitInitial } from './resources/human-prompt.accessor';

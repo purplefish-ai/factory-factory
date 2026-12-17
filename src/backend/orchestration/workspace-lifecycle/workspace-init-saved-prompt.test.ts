@@ -2,7 +2,8 @@
 import './workspace-init.test-harness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { githubCLIService } from '@/backend/services/github';
-import { sessionDataService, sessionDomainService } from '@/backend/services/session';
+import { sessionDataService } from '@/backend/services/session';
+import { workspaceStateMachine } from '@/backend/services/workspace';
 import { SessionStatus } from '@/shared/core';
 import { buildIssueStartPrompt } from '@/shared/issue-start-prompt';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
@@ -10,9 +11,7 @@ import {
   clearWorkspaceInitOrchestratorStateForTests,
   initializeWorkspaceWorktree,
 } from './workspace-init.orchestrator';
-import { setupHappyPath, WORKSPACE_ID } from './workspace-init.test-harness';
-
-const enqueueInitialMessage = vi.mocked(sessionDomainService.enqueueInitialMessage);
+import { admission, setupHappyPath, WORKSPACE_ID } from './workspace-init.test-harness';
 
 async function initializeWithSavedPrompt(initialPrompt: string) {
   setupHappyPath({
@@ -26,7 +25,6 @@ async function initializeWithSavedPrompt(initialPrompt: string) {
   vi.mocked(sessionDataService.findAgentSessionsByWorkspaceId).mockResolvedValue([
     unsafeCoerce({ id: 'session-1', status: SessionStatus.IDLE, model: 'claude-sonnet' }),
   ]);
-  enqueueInitialMessage.mockReturnValue({ position: 0 });
 
   await initializeWorkspaceWorktree(WORKSPACE_ID);
 }
@@ -41,7 +39,7 @@ describe('saved initial prompts', () => {
     await initializeWithSavedPrompt('Fix the unclosed </div> in Header.tsx');
 
     expect(githubCLIService.getIssue).not.toHaveBeenCalled();
-    expect(enqueueInitialMessage).toHaveBeenCalledWith(
+    expect(admission).toHaveBeenCalledWith(
       'session-1',
       expect.objectContaining({ text: 'Fix the unclosed </div> in Header.tsx' })
     );
@@ -53,7 +51,17 @@ describe('saved initial prompts', () => {
 
     await initializeWithSavedPrompt(editedPrompt);
 
-    const delivered = enqueueInitialMessage.mock.calls[0]?.[1]?.text ?? '';
+    const delivered = admission.mock.calls[0]?.[1]?.text ?? '';
     expect(delivered).toBe(editedPrompt);
   });
+});
+
+it('prevents readiness when initial admission fails', async () => {
+  vi.clearAllMocks();
+  admission.mockImplementationOnce(() => {
+    throw new Error('failed admission');
+  });
+  await initializeWithSavedPrompt('must be durable');
+  const ready = vi.mocked(workspaceStateMachine.markReady).mock.calls.length > 0;
+  expect(ready).toBe(false);
 });

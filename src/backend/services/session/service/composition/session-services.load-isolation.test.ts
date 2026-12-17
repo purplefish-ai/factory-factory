@@ -29,7 +29,7 @@ function createLoad(domain: SessionDomainService) {
     },
     hydrateLifecycleEvents: () => Promise.resolve(),
     getRuntimeSnapshot: (id) => domain.getRuntimeSnapshot(id),
-    tryDispatchNextMessage: () => Promise.resolve(),
+    projectQueue: () => Promise.resolve(),
   });
 }
 const loaded = (text: string) => ({
