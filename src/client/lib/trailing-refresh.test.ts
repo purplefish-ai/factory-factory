@@ -1,16 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createTrailingRefresh } from './trailing-refresh';
 
-function deferred() {
-  let resolve!: () => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<void>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 async function settle(): Promise<void> {
   for (let i = 0; i < 5; i++) {
     await Promise.resolve();
@@ -19,7 +9,7 @@ async function settle(): Promise<void> {
 
 describe('createTrailingRefresh', () => {
   it('runs one follow-up for triggers that arrive during a refresh', async () => {
-    const runs = [deferred(), deferred()];
+    const runs = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
     const refresh = vi.fn(() => runs[refresh.mock.calls.length - 1]?.promise);
     const { trigger } = createTrailingRefresh(refresh);
 
@@ -40,7 +30,7 @@ describe('createTrailingRefresh', () => {
   });
 
   it('runs again after a failed refresh when a trigger arrived meanwhile', async () => {
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const refresh = vi
       .fn<() => Promise<void>>()
       .mockReturnValueOnce(first.promise)
@@ -73,7 +63,7 @@ describe('createTrailingRefresh', () => {
   });
 
   it('drops a queued follow-up and ignores triggers after dispose', async () => {
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const refresh = vi.fn(() => first.promise);
     const { trigger, dispose } = createTrailingRefresh(refresh);
 

@@ -16,16 +16,6 @@ const event: PeriodicTaskTimerEvent = {
   prompt: 'Check the repository',
 };
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
-
 function sessionPorts(): ExistingSessionDispatchPorts {
   return {
     enqueue: vi.fn(() => ({ queued: true })),
@@ -70,7 +60,7 @@ describe('dispatchBackgroundAction', () => {
   });
 
   it('returns queue admission before a rejected wake logs only its recipient workspaces', async () => {
-    const wake = deferred<void>();
+    const wake = Promise.withResolvers<void>();
     const ports = sessionPorts();
     ports.wakeSession = (sessionId) => (sessionId === 'main' ? wake.promise : Promise.resolve());
     await expect(
@@ -122,7 +112,7 @@ describe('dispatchBackgroundAction', () => {
   });
 
   it('awaits PERIODIC_TASK launch and returns the launched workspace ID', async () => {
-    const launch = deferred<{ workspace: { id: string } }>();
+    const launch = Promise.withResolvers<{ workspace: { id: string } }>();
     const launchWorkspace = vi.fn(() => launch.promise);
     let settled = false;
     const dispatched = dispatchBackgroundAction(

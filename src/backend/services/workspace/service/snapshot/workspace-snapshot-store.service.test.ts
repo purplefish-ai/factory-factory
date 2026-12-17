@@ -4,14 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serviceNames } from '@/backend/services/registry';
 
 // Mock logger (standard pattern)
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    info: vi.fn(),
-    debug: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { WorkspaceSnapshotEntrySchema } from '@/shared/workspace-snapshot';

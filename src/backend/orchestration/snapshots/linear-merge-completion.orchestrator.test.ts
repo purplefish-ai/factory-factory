@@ -9,16 +9,6 @@ const merged = {
   prState: 'MERGED' as const,
 };
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
-
 // Drain only promise continuations: all external work is controlled by barriers below.
 async function settle() {
   for (let i = 0; i < 12; i++) {
@@ -125,7 +115,7 @@ describe('Linear merge completion protocol', () => {
 
   it('does not let a replaced identity failure delete completed tracking', async () => {
     const { owner, markIssueCompleted } = harness();
-    const first = deferred<boolean>();
+    const first = Promise.withResolvers<boolean>();
     markIssueCompleted.mockReturnValueOnce(first.promise);
     owner.observeAcceptedProjection('ws', merged);
     await settle();
@@ -154,8 +144,8 @@ describe.each(['remove', 'stop'] as const)('Linear tracking cleanup: %s', (clean
     'fences late %s finalization against a new running attempt',
     async (result) => {
       const h = harness();
-      const first = deferred<boolean>();
-      const second = deferred<boolean>();
+      const first = Promise.withResolvers<boolean>();
+      const second = Promise.withResolvers<boolean>();
       h.markIssueCompleted.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
       h.owner.observeAcceptedProjection('ws', merged);
       await settle();
@@ -182,7 +172,7 @@ describe.each(['remove', 'stop'] as const)('Linear tracking cleanup: %s', (clean
 
   it('does not repopulate cleared tracking after a late success', async () => {
     const h = harness();
-    const first = deferred<boolean>();
+    const first = Promise.withResolvers<boolean>();
     h.markIssueCompleted.mockReturnValueOnce(first.promise);
     h.owner.observeAcceptedProjection('ws', merged);
     await settle();
@@ -196,7 +186,7 @@ describe.each(['remove', 'stop'] as const)('Linear tracking cleanup: %s', (clean
 
   it('allows admitted work awaiting Linear context to continue', async () => {
     const h = harness();
-    const context = deferred<{ apiKey: string; linearIssueId: string } | null>();
+    const context = Promise.withResolvers<{ apiKey: string; linearIssueId: string } | null>();
     h.getLinearContext.mockReturnValueOnce(context.promise);
     h.owner.observeAcceptedProjection('ws', merged);
     await settle();

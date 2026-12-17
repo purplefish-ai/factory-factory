@@ -103,16 +103,6 @@ function completeTool(acpEventProcessor: AcpEventProcessor, id: string) {
   });
 }
 
-function createDeferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 it('keeps preview details while becoming idle after a prompt and wakes queued prompts', async () => {
   const { service, runtimeManager, sessionDomainService, promptTurnCompletionService } =
     createPromptService();
@@ -332,14 +322,14 @@ describe('SessionService prompt coordination', () => {
 
   it('makes PR discovery eligible after each successful turn while the ACP process stays alive', async () => {
     const { service, runtimeManager, workspaceBridge } = createPromptService();
-    const prompt = createDeferred<{ stopReason: string }>();
+    const prompt = Promise.withResolvers<{ stopReason: string }>();
     runtimeManager.sendPrompt.mockReturnValueOnce(prompt.promise);
     const pending = service.sendSessionMessage('session-1', 'open a PR');
     await Promise.resolve();
     expect(workspaceBridge.resetPRDiscoveryBackoff).not.toHaveBeenCalled();
 
     // A pending database write must not delay completion or the next queued turn.
-    const reset = createDeferred<boolean>();
+    const reset = Promise.withResolvers<boolean>();
     workspaceBridge.resetPRDiscoveryBackoff.mockReturnValueOnce(reset.promise);
     prompt.resolve({ stopReason: 'end_turn' });
     await expect(pending).resolves.toBeUndefined();
@@ -508,7 +498,7 @@ describe('SessionService prompt coordination', () => {
 
   it('allows a Codex turn to finish after more than four hours', async () => {
     vi.useFakeTimers();
-    const response = createDeferred<{ stopReason: 'end_turn' }>();
+    const response = Promise.withResolvers<{ stopReason: 'end_turn' }>();
     const { service, runtimeManager, lifecycleEventService, sessionDomainService } =
       createPromptService();
     const handle = createTestProcessHandle({

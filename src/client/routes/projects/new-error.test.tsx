@@ -123,16 +123,6 @@ vi.mock('@/client/features/data-import/data-import-button', () => ({
     createElement('button', null, children),
 }));
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 const cleanups: Array<() => void> = [];
 function Layout() {
   const { pathname } = useLocation();
@@ -229,7 +219,7 @@ describe('NewProjectPage project query recovery', () => {
     'recovers to the appropriate form after retry: $result',
     async ({ result }) => {
       listProjects.mockRejectedValueOnce(new Error('Backend unavailable'));
-      const retry = deferred<typeof projects>();
+      const retry = Promise.withResolvers<typeof projects>();
       listProjects.mockImplementationOnce(() => retry.promise);
       const { container, button, click } = renderPage();
       await waitFor(() => expect(button('Retry')).toBeDefined());
@@ -269,7 +259,7 @@ describe('NewProjectPage project query recovery', () => {
   });
 
   it('waits on a genuinely pending query without flashing onboarding', async () => {
-    const pending = deferred<typeof projects>();
+    const pending = Promise.withResolvers<typeof projects>();
     listProjects.mockReturnValue(pending.promise);
     const { container } = renderPage();
     expect(container.textContent).toContain('Loading projects');
@@ -314,7 +304,7 @@ describe('NewProjectPage project query recovery', () => {
   it.each(['resolve', 'reject'] as const)(
     'does not navigate back after leaving a pending retry (%s)',
     async (settle) => {
-      const retry = deferred<typeof projects>();
+      const retry = Promise.withResolvers<typeof projects>();
       listProjects
         .mockRejectedValueOnce(new Error('Unavailable'))
         .mockReturnValueOnce(retry.promise);

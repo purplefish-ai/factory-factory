@@ -55,14 +55,7 @@ vi.mock('@/backend/services/workspace/service/worktree/git-ops.service', () => (
   },
 }));
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    info: vi.fn(),
-    debug: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 function makeWorkspaceRow(id: string, worktreePath: string | null) {
   return {

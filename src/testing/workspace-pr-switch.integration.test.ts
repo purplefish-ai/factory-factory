@@ -70,14 +70,6 @@ function projection(
 const mergedProjection = projection('MERGED', 'SUCCESS', 41, 'https://github.com/org/repo/pull/41');
 const openProjection = projection('OPEN', 'PENDING', 42, 'https://github.com/org/repo/pull/42');
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 function createFixture(previous: { prNumber?: number; prUrl?: string; prState?: PRState } = {}) {
   const store = new WorkspaceSnapshotStore();
   store.configure({
@@ -166,7 +158,7 @@ describe('successful PR switch snapshot publication', () => {
     async ({ prNumber, prUrl }) => {
       const fixture = createFixture();
       collector = fixture.collector;
-      const pending = deferred<Projection>();
+      const pending = Promise.withResolvers<Projection>();
       fixture.read.mockReturnValue(pending.promise);
       collector.start();
       const published: string[] = [];
@@ -188,8 +180,8 @@ describe('successful PR switch snapshot publication', () => {
   it('discards an old in-flight MERGED projection before a fresh read completes', async () => {
     const fixture = createFixture();
     collector = fixture.collector;
-    const oldRead = deferred<Projection>();
-    const newRead = deferred<Projection>();
+    const oldRead = Promise.withResolvers<Projection>();
+    const newRead = Promise.withResolvers<Projection>();
     fixture.read.mockReturnValueOnce(oldRead.promise).mockReturnValueOnce(newRead.promise);
     collector.start();
     fixture.ratchet.emit(RATCHET_DISPATCH_CHANGED, { workspaceId: 'ws' });

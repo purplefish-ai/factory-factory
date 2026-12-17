@@ -44,17 +44,7 @@ vi.mock('./workspace-children.orchestrator', () => ({
   fireLifecycleNotification: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((promiseResolve) => {
-    resolve = promiseResolve;
-  });
-  return { promise, resolve };
-}
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 describe('concurrent workspace archives', () => {
   let row: WorkspaceWithProject;
@@ -140,8 +130,8 @@ describe('concurrent workspace archives', () => {
   });
 
   it('joins pending cleanup for both fresh and stale duplicate requests', async () => {
-    const enteredCleanup = deferred();
-    const finishCleanup = deferred();
+    const enteredCleanup = Promise.withResolvers<void>();
+    const finishCleanup = Promise.withResolvers<void>();
     vi.mocked(worktreeLifecycleService.snapshotWorkspaceWorktree).mockImplementation(async () => {
       enteredCleanup.resolve();
       await finishCleanup.promise;
@@ -177,8 +167,8 @@ describe('concurrent workspace archives', () => {
   });
 
   it('skips the Git snapshot when runtime cleanup outlasts ownership', async () => {
-    const paused = deferred();
-    const resume = deferred();
+    const paused = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
     vi.mocked(services.sessionLifecycleService.stopWorkspaceSessions).mockImplementationOnce(
       async () => {
         paused.resolve();
@@ -212,8 +202,8 @@ describe('concurrent workspace archives', () => {
   it.each(['snapshot', 'removal'] as const)(
     'fences an archive paused during %s after another process takes over',
     async (phase) => {
-      const paused = deferred();
-      const resume = deferred();
+      const paused = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
       const operation =
         phase === 'snapshot'
           ? worktreeLifecycleService.snapshotWorkspaceWorktree
@@ -244,8 +234,8 @@ describe('concurrent workspace archives', () => {
   );
 
   it('shares a real cleanup failure and allows a later retry after rollback', async () => {
-    const enteredCleanup = deferred();
-    const finishCleanup = deferred();
+    const enteredCleanup = Promise.withResolvers<void>();
+    const finishCleanup = Promise.withResolvers<void>();
     const error = new Error('Worktree cleanup failed');
     vi.mocked(worktreeLifecycleService.snapshotWorkspaceWorktree).mockImplementationOnce(
       async () => {
@@ -287,8 +277,8 @@ describe('concurrent workspace archives', () => {
   });
 
   it('serializes explicit lock removal after an in-flight archive hits an index lock', async () => {
-    const enteredCleanup = deferred();
-    const finishCleanup = deferred();
+    const enteredCleanup = Promise.withResolvers<void>();
+    const finishCleanup = Promise.withResolvers<void>();
     const error = new ApplicationError('CONFLICT', 'Git index is locked', {
       kind: 'GIT_INDEX_LOCKED',
     });
@@ -481,7 +471,7 @@ describe('concurrent workspace archives', () => {
 
   it('never takes over a stale row a delete is handling', async () => {
     row = { ...row, status: 'ARCHIVING', updatedAt: new Date(0) };
-    const release = deferred();
+    const release = Promise.withResolvers<void>();
     const excluded = withArchiveExcluded(row.id, () => release.promise);
     await expect(archiveWorkspace(row, {}, services)).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(workspaceArchiveLeaseService.claim).not.toHaveBeenCalled();
@@ -592,8 +582,8 @@ describe('concurrent workspace archives', () => {
     ['fails', new Error('Worktree cleanup failed')],
   ])('runs an excluded operation only once the in-flight archive %s', async (_outcome, failure) => {
     await expect(withArchiveExcluded(row.id, async () => 'idle')).resolves.toBe('idle');
-    const enteredCleanup = deferred();
-    const finishCleanup = deferred();
+    const enteredCleanup = Promise.withResolvers<void>();
+    const finishCleanup = Promise.withResolvers<void>();
     vi.mocked(worktreeLifecycleService.snapshotWorkspaceWorktree).mockImplementationOnce(
       async () => {
         enteredCleanup.resolve();
@@ -616,7 +606,7 @@ describe('concurrent workspace archives', () => {
   });
 
   it('refuses an archive that starts while an excluded operation runs', async () => {
-    const release = deferred();
+    const release = Promise.withResolvers<void>();
     const excluded = withArchiveExcluded(row.id, () => release.promise);
     await expect(archiveWorkspace(row, {}, services)).rejects.toMatchObject({
       code: 'CONFLICT',
@@ -631,8 +621,8 @@ describe('concurrent workspace archives', () => {
   });
 
   it('never runs an excluded operation alongside a joined lock-recovery retry', async () => {
-    const enteredCleanup = deferred();
-    const finishCleanup = deferred();
+    const enteredCleanup = Promise.withResolvers<void>();
+    const finishCleanup = Promise.withResolvers<void>();
     let cleaning = 0;
     vi.mocked(worktreeLifecycleService.snapshotWorkspaceWorktree)
       .mockImplementationOnce(async () => {

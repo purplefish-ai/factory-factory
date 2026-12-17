@@ -80,13 +80,6 @@ vi.mock('./run-script-proxy.service', () => ({
 }));
 import { RunScriptService } from './run-script.service';
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 function child(pid: number) {
   const process = new ChildProcess();
   Object.defineProperty(process, 'pid', { value: pid });
@@ -124,8 +117,8 @@ beforeEach(() => {
 
 describe('run-script attempt ownership', () => {
   it('does not spawn after a stop completes during port allocation', async () => {
-    const allocation = deferred<number>();
-    const entered = deferred<void>();
+    const allocation = Promise.withResolvers<number>();
+    const entered = Promise.withResolvers<void>();
     fakes.port.mockImplementation(() => {
       entered.resolve();
       return allocation.promise;
@@ -142,8 +135,8 @@ describe('run-script attempt ownership', () => {
   });
 
   it('keeps a replacement running when an older port allocation completes', async () => {
-    const allocation = deferred<number>();
-    const entered = deferred<void>();
+    const allocation = Promise.withResolvers<number>();
+    const entered = Promise.withResolvers<void>();
     fakes.port.mockImplementationOnce(() => {
       entered.resolve();
       return allocation.promise;
@@ -162,9 +155,9 @@ describe('run-script attempt ownership', () => {
   });
 
   it('does not start postRun while the user cleanup command is still running', async () => {
-    const tunnel = deferred<string | null>();
-    const tunnelEntered = deferred<void>();
-    const cleanupEntered = deferred<void>();
+    const tunnel = Promise.withResolvers<string | null>();
+    const tunnelEntered = Promise.withResolvers<void>();
+    const cleanupEntered = Promise.withResolvers<void>();
     const run = child(1001);
     const cleanup = child(1002);
     fakes.workspace.runScriptPostRunCommand = 'pnpm watch:assets';
@@ -193,7 +186,7 @@ describe('run-script attempt ownership', () => {
   });
 
   it('settles an exit during user cleanup without failing the concurrent stop', async () => {
-    const cleanupEntered = deferred<void>();
+    const cleanupEntered = Promise.withResolvers<void>();
     const run = child(1001);
     const cleanup = child(1002);
     fakes.workspace.runScriptCleanupCommand = 'pnpm cleanup';
@@ -211,7 +204,7 @@ describe('run-script attempt ownership', () => {
     expect(fakes.workspace.runScriptStatus).toBe('IDLE');
   });
   it('does not reconcile a replacement when the old stop finishes user cleanup', async () => {
-    const cleanupEntered = deferred<void>();
+    const cleanupEntered = Promise.withResolvers<void>();
     const run = child(1001);
     const cleanup = child(1002);
     const replacement = child(2002);
@@ -238,9 +231,9 @@ describe('run-script attempt ownership', () => {
   });
 
   it('releases the old execution tunnel after replacement during exit persistence', async () => {
-    const committed = deferred<void>();
-    const finishWrite = deferred<void>();
-    const released = deferred<void>();
+    const committed = Promise.withResolvers<void>();
+    const finishWrite = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
     const run = child(1001);
     const replacement = child(2002);
     fakes.spawn.mockReturnValueOnce(run).mockReturnValueOnce(replacement);
@@ -264,9 +257,9 @@ describe('run-script attempt ownership', () => {
     expect(fakes.workspace.runScriptPid).toBe(2002);
   });
   it('keeps a replacement current after the old execution finishes its exit', async () => {
-    const committed = deferred<void>();
-    const finishWrite = deferred<void>();
-    const released = deferred<void>();
+    const committed = Promise.withResolvers<void>();
+    const finishWrite = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
     const run = child(1001);
     const replacement = child(2002);
     fakes.spawn.mockReturnValueOnce(run).mockReturnValueOnce(replacement);
@@ -291,8 +284,8 @@ describe('run-script attempt ownership', () => {
     await vi.waitFor(() => expect(fakes.workspace.runScriptStatus).toBe('COMPLETED'));
   });
   it('keeps admission identity when stop and replacement finish before start returns', async () => {
-    const committed = deferred<void>();
-    const finishWrite = deferred<void>();
+    const committed = Promise.withResolvers<void>();
+    const finishWrite = Promise.withResolvers<void>();
     fakes.afterStartWrite.mockImplementationOnce(() => {
       committed.resolve();
       return finishWrite.promise;
@@ -310,8 +303,8 @@ describe('run-script attempt ownership', () => {
     expect(fakes.workspace.runScriptPid).toBe(2002);
   });
   it('reconciles a cancelled admission that commits after cleanup returns', async () => {
-    const entered = deferred<void>();
-    const proceed = deferred<void>();
+    const entered = Promise.withResolvers<void>();
+    const proceed = Promise.withResolvers<void>();
     fakes.beforeStartWrite.mockImplementationOnce(() => {
       entered.resolve();
       return proceed.promise;
@@ -328,8 +321,8 @@ describe('run-script attempt ownership', () => {
   it.each(['workspace', 'configuration'] as const)(
     'revokes a start stopped during the %s read',
     async (phase) => {
-      const entered = deferred<void>();
-      const proceed = deferred<void>();
+      const entered = Promise.withResolvers<void>();
+      const proceed = Promise.withResolvers<void>();
       const read = phase === 'workspace' ? fakes.readWorkspace : fakes.readCommands;
       read.mockImplementationOnce(async () => {
         entered.resolve();
@@ -351,8 +344,8 @@ describe('run-script attempt ownership', () => {
   it.each(['workspace', 'configuration'] as const)(
     'revokes a start cleaned up during the %s read',
     async (phase) => {
-      const entered = deferred<void>();
-      const proceed = deferred<void>();
+      const entered = Promise.withResolvers<void>();
+      const proceed = Promise.withResolvers<void>();
       const read = phase === 'workspace' ? fakes.readWorkspace : fakes.readCommands;
       read.mockImplementationOnce(async () => {
         entered.resolve();
@@ -372,7 +365,7 @@ describe('run-script attempt ownership', () => {
   );
 
   it('refuses replacement admission while cleanup is awaiting its stop batch', async () => {
-    const cleanupEntered = deferred<void>();
+    const cleanupEntered = Promise.withResolvers<void>();
     const run = child(1001);
     const cleanup = child(1002);
     const replacement = child(2002);

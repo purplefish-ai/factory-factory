@@ -24,14 +24,6 @@ import {
   setupHappyPath,
 } from './workspace-init.test-harness';
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise;
-  });
-  return { promise, resolve };
-}
-
 async function expectAgentNotStarted() {
   // Drain resolved startup reads while the script/readiness barrier remains held.
   await new Promise<void>((resolve) => setImmediate(resolve));
@@ -118,8 +110,8 @@ describe('workspace initialization startup order', () => {
       unsafeCoerce({ id: 'session-1', status: SessionStatus.IDLE, model: 'claude-sonnet' }),
     ]);
     const workspace = makeWorkspaceWithProject({ githubIssueNumber: 42 });
-    const promptWorkspaceRead = deferred<typeof workspace>();
-    const setupFinished = deferred<{ success: boolean }>();
+    const promptWorkspaceRead = Promise.withResolvers<typeof workspace>();
+    const setupFinished = Promise.withResolvers<{ success: boolean }>();
     vi.mocked(workspaceDataService.findByIdWithProject)
       .mockResolvedValueOnce(workspace)
       .mockReturnValueOnce(promptWorkspaceRead.promise);
@@ -156,9 +148,9 @@ describe('workspace initialization startup order', () => {
       unsafeCoerce({ id: 'session-1', status: SessionStatus.IDLE, model: 'claude-sonnet' }),
     ]);
     const workspace = makeWorkspaceWithProject({ githubIssueNumber: 42 });
-    const promptWorkspaceRead = deferred<typeof workspace>();
+    const promptWorkspaceRead = Promise.withResolvers<typeof workspace>();
     const cleanupFinished =
-      deferred<Awaited<ReturnType<typeof workspaceStateMachine.markFailed>>>();
+      Promise.withResolvers<Awaited<ReturnType<typeof workspaceStateMachine.markFailed>>>();
     vi.mocked(workspaceDataService.findByIdWithProject)
       .mockResolvedValueOnce(workspace)
       .mockReturnValueOnce(promptWorkspaceRead.promise);
@@ -190,8 +182,8 @@ describe('workspace initialization startup order', () => {
     vi.mocked(FactoryConfigService.readConfig).mockResolvedValue(
       unsafeCoerce({ scripts: { setup: './setup.sh', run: null, cleanup: null } })
     );
-    const setupEntered = deferred<void>();
-    const setupFinished = deferred<{ success: boolean }>();
+    const setupEntered = Promise.withResolvers<void>();
+    const setupFinished = Promise.withResolvers<{ success: boolean }>();
     vi.mocked(startupScriptService.runStartupScript).mockImplementation(() => {
       setupEntered.resolve();
       return setupFinished.promise as ReturnType<typeof startupScriptService.runStartupScript>;
@@ -228,12 +220,13 @@ describe('workspace initialization startup order', () => {
       unsafeCoerce({ scripts: { setup: './setup.sh', run: null, cleanup: null } })
     );
     vi.mocked(startupScriptService.hasStartupScript).mockReturnValue(true);
-    const setupEntered = deferred<void>();
-    const setupFinished = deferred<{ success: boolean }>();
-    const startupEntered = deferred<void>();
-    const startupFinished = deferred<{ success: boolean }>();
-    const readyEntered = deferred<void>();
-    const readyFinished = deferred<Awaited<ReturnType<typeof workspaceStateMachine.markReady>>>();
+    const setupEntered = Promise.withResolvers<void>();
+    const setupFinished = Promise.withResolvers<{ success: boolean }>();
+    const startupEntered = Promise.withResolvers<void>();
+    const startupFinished = Promise.withResolvers<{ success: boolean }>();
+    const readyEntered = Promise.withResolvers<void>();
+    const readyFinished =
+      Promise.withResolvers<Awaited<ReturnType<typeof workspaceStateMachine.markReady>>>();
     vi.mocked(startupScriptService.runStartupScript)
       .mockImplementationOnce(() => {
         setupEntered.resolve();
@@ -271,8 +264,9 @@ describe('workspace initialization startup order', () => {
   });
 
   it('waits for readiness before starting an agent when no scripts are configured', async () => {
-    const readyEntered = deferred<void>();
-    const readyFinished = deferred<Awaited<ReturnType<typeof workspaceStateMachine.markReady>>>();
+    const readyEntered = Promise.withResolvers<void>();
+    const readyFinished =
+      Promise.withResolvers<Awaited<ReturnType<typeof workspaceStateMachine.markReady>>>();
     vi.mocked(workspaceStateMachine.markReady).mockImplementation(() => {
       readyEntered.resolve();
       return readyFinished.promise;
@@ -296,9 +290,11 @@ describe('workspace initialization startup order', () => {
     vi.mocked(startupScriptService.runStartupScript).mockResolvedValue(
       unsafeCoerce({ success: false, errorMessage: 'setup failed' })
     );
-    const warningEntered = deferred<void>();
+    const warningEntered = Promise.withResolvers<void>();
     const warningFinished =
-      deferred<Awaited<ReturnType<typeof workspaceStateMachine.markReadyWithWarning>>>();
+      Promise.withResolvers<
+        Awaited<ReturnType<typeof workspaceStateMachine.markReadyWithWarning>>
+      >();
     vi.mocked(workspaceStateMachine.markReadyWithWarning).mockImplementation(() => {
       warningEntered.resolve();
       return warningFinished.promise;

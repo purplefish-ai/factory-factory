@@ -13,16 +13,6 @@ import { ChatConnectionRegistry } from './chat-connection-registry';
 import { executeSessionLoad } from './chat-load-adapter';
 import * as replayFraming from './session-replay-framing';
 
-function createDeferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
-
 const runtime = {
   phase: 'idle',
   processState: 'stopped',
@@ -234,7 +224,7 @@ describe('executeSessionLoad', () => {
 
   it('keeps concurrent replay correlations independent while an earlier configuration load is pending', async () => {
     const test = setup();
-    const firstConfig = createDeferred<void>();
+    const firstConfig = Promise.withResolvers<void>();
     test.deps.loadService.completeLoad = ({ sessionId, loadRequestId }) => {
       test.deps.eventBus.publishToSession(sessionId, {
         type: 'session_delta',
