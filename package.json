@@ -190,6 +190,7 @@
     "knip": "^6.55.0",
     "lint-staged": "^17.7.0",
     "mermaid": "^12.4.1",
+    "micromark-util-decode-string": "2.0.1",
     "opentype.js": "^2.0.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",

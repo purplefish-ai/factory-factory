@@ -260,6 +260,26 @@ describe('assistant file citations', () => {
     expect(container.textContent).toBe(target);
   });
 
+  it('preserves Markdown escapes and entities next to valid and rejected paths', async () => {
+    const web = ':codex-file-citation{path="https://example.com/a.pdf" purpose="x &amp; y"}';
+    await render({ ...options, content: `A &amp; B ${web} and ${token} \\* done` });
+    expect([...container.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
+      'Performance-Review.xlsx',
+    ]);
+    expect(container.textContent).toBe(
+      'A & B https://example.com/a.pdf and Performance-Review.xlsx (Budget!A1:D8) * done'
+    );
+  });
+
+  it('does not expose automatic links in citations split by formatting', async () => {
+    await render({
+      ...options,
+      content: ':codex-file-citation{path="https://example.com/a.pdf" purpose="**sample**"}',
+    });
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.textContent).toContain('https://example.com/a.pdf');
+  });
+
   it('rechecks destinations and uses the latest callback', async () => {
     const next = vi.fn();
     await render({ ...options, content: token });

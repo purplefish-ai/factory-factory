@@ -277,6 +277,9 @@ importers:
       mermaid:
         specifier: ^12.4.1
         version: 12.4.1
+      micromark-util-decode-string:
+        specifier: 2.0.1
+        version: 2.0.1
       opentype.js:
         specifier: ^2.0.0
         version: 2.0.0

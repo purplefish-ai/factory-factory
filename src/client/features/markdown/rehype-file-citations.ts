@@ -1,4 +1,5 @@
 import type { Element, ElementContent, Root } from 'hast';
+import { decodeString } from 'micromark-util-decode-string';
 import { scanFileCitations } from './codex-file-citations';
 
 function fileHref(path: string) {
@@ -37,7 +38,11 @@ function literalText(node: ElementContent, source: string) {
     node.type === 'element' && node.tagName === 'a' && node.children.length === 1
       ? node.children[0]
       : node;
-  return text?.type === 'text' && source.slice(start, end) === text.value;
+  if (text?.type !== 'text') {
+    return false;
+  }
+  const raw = source.slice(start, end);
+  return raw === text.value || (node.type === 'text' && decodeString(raw) === text.value);
 }
 
 function citationSpan(
@@ -70,6 +75,15 @@ export function rehypeFileCitations(resolve?: (href: string) => string | null) {
       return;
     }
     let next = 0;
+    let linkIndex = 0;
+    // A citation split by emphasis or other formatting stays literal. Even
+    // then an automatic URL inside it must not become a navigation target.
+    function insideCitation(start: number) {
+      while ((citations[linkIndex]?.end ?? Infinity) <= start) {
+        linkIndex++;
+      }
+      return (citations[linkIndex]?.start ?? Infinity) <= start;
+    }
     function visit(parent: Element) {
       if (['a', 'pre', 'code'].includes(parent.tagName)) {
         return;
@@ -81,10 +95,19 @@ export function rehypeFileCitations(resolve?: (href: string) => string | null) {
         if (!node) {
           continue;
         }
+        const start = node.position?.start.offset;
         if (node.type === 'element') {
+          if (
+            node.tagName === 'a' &&
+            start !== undefined &&
+            insideCitation(start) &&
+            literalText(node, source)
+          ) {
+            result.push(...node.children);
+            continue;
+          }
           visit(node);
         }
-        const start = node.position?.start.offset;
         const initialEnd = node.position?.end.offset;
         if (
           node.type !== 'text' ||
@@ -112,7 +135,10 @@ export function rehypeFileCitations(resolve?: (href: string) => string | null) {
           i = span.last;
           end = span.limit;
           if (offset < citation.start) {
-            result.push({ type: 'text', value: source.slice(offset, citation.start) });
+            result.push({
+              type: 'text',
+              value: decodeString(source.slice(offset, citation.start)),
+            });
           }
           const { path, location } = citation;
           const href = fileHref(path);
@@ -135,7 +161,7 @@ export function rehypeFileCitations(resolve?: (href: string) => string | null) {
         if (offset === start) {
           result.push(node);
         } else if (offset < end) {
-          result.push({ type: 'text', value: source.slice(offset, end) });
+          result.push({ type: 'text', value: decodeString(source.slice(offset, end)) });
         }
       }
       parent.children = result;
