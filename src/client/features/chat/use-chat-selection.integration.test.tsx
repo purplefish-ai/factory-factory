@@ -1,11 +1,11 @@
-// @vitest-environment jsdom
-
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_THINKING_BUDGET, MessageState } from '@/lib/chat-protocol';
 import { type ChatBarCapabilities, EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { loadSettings, persistSettings } from './chat-persistence';
+// @vitest-environment jsdom
+import { testHandoff } from './pending-submissions.test-helpers';
 import { type UseChatStateReturn, useChatState } from './use-chat-state';
 
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
@@ -52,7 +52,11 @@ function SelectionHarness({
   send: (message: unknown) => boolean;
   chatRef: { current: UseChatStateReturn | undefined };
 }) {
-  chatRef.current = useChatState({ dbSessionId: sessionId, send });
+  chatRef.current = useChatState({
+    handoffRef: testHandoff(sessionId),
+    dbSessionId: sessionId,
+    send,
+  });
   return null;
 }
 
@@ -109,7 +113,7 @@ afterEach(async () => {
 });
 
 describe('outbound chat messages', () => {
-  it('ignores blank input and tracks each trimmed send separately before session selection', async () => {
+  it('requires a selected session and tracks each trimmed send separately', async () => {
     const harness = await mount(null);
     const text = `你好 👋\n${'x'.repeat(10_000)}`;
     await act(() => harness.chat.setInputDraft(`  ${text}`));
@@ -121,6 +125,10 @@ describe('outbound chat messages', () => {
     expect(harness.chat.pendingMessages.size).toBe(0);
     expect(harness.chat.inputDraft).toBe(`  ${text}`);
 
+    await act(() => harness.chat.sendMessage(text));
+    expect(harness.send).not.toHaveBeenCalled();
+    await harness.render('session-A');
+    await act(() => harness.chat.setInputDraft(`  ${text}`));
     await act(() => {
       harness.chat.sendMessage(harness.chat.inputDraft);
       harness.chat.sendMessage(' next ');
@@ -128,8 +136,14 @@ describe('outbound chat messages', () => {
     const [first, second] = harness.chat.pendingMessages.keys();
     expect(harness.chat.pendingMessages.size).toBe(2);
     expect(harness.send.mock.calls).toEqual([
-      [expect.objectContaining({ type: 'queue_message', id: first, text })],
-      [expect.objectContaining({ type: 'queue_message', id: second, text: 'next' })],
+      [
+        expect.objectContaining({ type: 'queue_message', id: first, text }),
+        { queuePolicy: 'drop' },
+      ],
+      [
+        expect.objectContaining({ type: 'queue_message', id: second, text: 'next' }),
+        { queuePolicy: 'drop' },
+      ],
     ]);
     expect(harness.chat.inputDraft).toBe('');
     expect(harness.chat.queuedMessages).toEqual([]);
@@ -147,10 +161,13 @@ describe('outbound chat messages', () => {
       })
     );
     await act(() => harness.chat.removeQueuedMessage(id));
-    expect(harness.send).toHaveBeenCalledExactlyOnceWith({
-      type: 'remove_queued_message',
-      messageId: id,
-    });
+    expect(harness.send).toHaveBeenCalledExactlyOnceWith(
+      {
+        type: 'remove_queued_message',
+        messageId: id,
+      },
+      { queuePolicy: 'drop' }
+    );
     expect(harness.chat.queuedMessages).toMatchObject([{ id }]);
 
     await act(() =>
@@ -190,7 +207,8 @@ describe('session selection hydration and outbound settings', () => {
       expect.objectContaining({
         type: 'queue_message',
         settings: { ...restoredSettings, selectedModel: 'sonnet' },
-      })
+      }),
+      { queuePolicy: 'drop' }
     );
   });
 
@@ -199,7 +217,8 @@ describe('session selection hydration and outbound settings', () => {
     const harness = await mount();
     await act(() => harness.chat.sendMessage('Hello'));
     expect(harness.send).toHaveBeenLastCalledWith(
-      expect.objectContaining({ type: 'queue_message', settings: undefined })
+      expect.objectContaining({ type: 'queue_message', settings: undefined }),
+      { queuePolicy: 'drop' }
     );
   });
 
@@ -222,7 +241,8 @@ describe('session selection hydration and outbound settings', () => {
           reasoningEffort: 'high',
           planModeEnabled: true,
         }),
-      })
+      }),
+      { queuePolicy: 'drop' }
     );
     expect(loadSettings('session-A')).toEqual(harness.chat.chatSettings);
   });
@@ -248,7 +268,10 @@ describe('session selection hydration and outbound settings', () => {
     await harness.capabilities();
     await act(() => harness.chat.sendMessage('Hello'));
     expect(harness.send).toHaveBeenLastCalledWith(
-      expect.objectContaining({ settings: expect.objectContaining({ selectedModel: 'new-model' }) })
+      expect.objectContaining({
+        settings: expect.objectContaining({ selectedModel: 'new-model' }),
+      }),
+      { queuePolicy: 'drop' }
     );
   });
 
@@ -299,7 +322,8 @@ describe('session selection hydration and outbound settings', () => {
         harness.chat.sendMessage('Use confirmed model immediately');
       });
       expect(harness.send).toHaveBeenLastCalledWith(
-        expect.objectContaining({ settings: expect.objectContaining({ selectedModel: 'sonnet' }) })
+        expect.objectContaining({ settings: expect.objectContaining({ selectedModel: 'sonnet' }) }),
+        { queuePolicy: 'drop' }
       );
       expect(harness.chat.pendingModelRequestId).toBeNull();
       expect(loadSettings('session-A')?.selectedModel).toBe('sonnet');
@@ -320,7 +344,8 @@ describe('session selection hydration and outbound settings', () => {
       expect(harness.chat.chatSettings.selectedModel).toBe('sonnet');
       await act(() => harness.chat.sendMessage('Use confirmed model'));
       expect(harness.send).toHaveBeenLastCalledWith(
-        expect.objectContaining({ settings: expect.objectContaining({ selectedModel: 'sonnet' }) })
+        expect.objectContaining({ settings: expect.objectContaining({ selectedModel: 'sonnet' }) }),
+        { queuePolicy: 'drop' }
       );
     }
   );
@@ -356,7 +381,8 @@ describe('session selection hydration and outbound settings', () => {
     );
     await act(() => harness.chat.sendMessage('Keep latest choice'));
     expect(harness.send).toHaveBeenLastCalledWith(
-      expect.objectContaining({ settings: expect.objectContaining({ selectedModel: 'opus' }) })
+      expect.objectContaining({ settings: expect.objectContaining({ selectedModel: 'opus' }) }),
+      { queuePolicy: 'drop' }
     );
   });
 
@@ -383,7 +409,8 @@ describe('session selection hydration and outbound settings', () => {
     expect(harness.send).toHaveBeenLastCalledWith(
       expect.objectContaining({
         settings: expect.objectContaining({ selectedModel: 'sonnet' }),
-      })
+      }),
+      { queuePolicy: 'drop' }
     );
     // Backend configuration transactions publish in request order. An earlier
     // command cannot publish a stale model after this matching acknowledgement.
@@ -469,7 +496,8 @@ describe('session selection hydration and outbound settings', () => {
       expect.objectContaining({
         type: 'queue_message',
         settings: expect.objectContaining({ selectedModel: 'opus', reasoningEffort: 'medium' }),
-      })
+      }),
+      { queuePolicy: 'drop' }
     );
   });
 

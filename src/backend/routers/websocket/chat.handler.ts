@@ -205,6 +205,9 @@ export function createChatUpgradeHandler(appContext: AppContext) {
       // Session hydration is handled by explicit load_session from the client.
 
       const handleMessage = async (data: RawData): Promise<void> => {
+        if (disconnected || chatConnectionRegistry.get(connectionId)?.ws !== ws) {
+          return;
+        }
         inFlightMessageCount += 1;
         try {
           const message = parseWebSocketMessage(ChatMessageSchema, data, logger, 'chat message', {
@@ -219,7 +222,13 @@ export function createChatUpgradeHandler(appContext: AppContext) {
             chatConnectionRegistry.offerCachedMetadata(ws, message.cachedMetadata);
           }
           if (dbSessionId) {
-            sessionFileLogger.log(dbSessionId, 'IN_FROM_CLIENT', message);
+            sessionFileLogger.log(
+              dbSessionId,
+              'IN_FROM_CLIENT',
+              message.type === 'queue_message' || message.type === 'user_input'
+                ? { type: message.type }
+                : message
+            );
           }
           const replyToRequester = (outcome: SessionCommandOutcome) =>
             applySessionCommandOutcome(

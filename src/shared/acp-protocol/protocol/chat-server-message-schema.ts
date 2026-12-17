@@ -18,6 +18,7 @@ import {
 import {
   ChatSettingsSchema,
   OutboundAttachmentSchema,
+  PROMPT_CAPABILITY,
 } from '@/shared/websocket/chat-message.schema';
 import { ArchivedAgentMessageSchema, ArchivedChatMessageSchema } from './archived-message-schema';
 import { CACHED_METADATA_DELTA_TYPES, CachedMetadataDigestSchema } from './cached-metadata';
@@ -42,6 +43,31 @@ import type { SessionDeltaEvent, WebSocketMessage } from './websocket';
  * as the protocol `WebSocketMessage` type. Object schemas strip undeclared
  * keys.
  */
+
+// Authenticated initial and incremental reads. Older servers must never authorize a send.
+export const PromptStatusSchema = z.object({
+  capability: z.literal(PROMPT_CAPABILITY),
+  storageScope: z.string().min(1),
+  generation: z.string().min(1),
+  revision: z.number().int().nonnegative(),
+  hold: z.string().nullable(),
+  attempts: z.array(
+    z.object({
+      id: z.string().min(1),
+      revision: z.number().int().nonnegative(),
+      messageIds: z.array(z.string()),
+      text: z.string(),
+      canResolve: z.boolean(),
+    })
+  ),
+  submissions: z.array(
+    z.object({
+      messageId: z.string().min(1),
+      revision: z.number().int().nonnegative(),
+      disposition: z.string().min(1),
+    })
+  ),
+});
 
 const SessionRuntimeStateSchema = z.object({
   phase: z.enum(SESSION_RUNTIME_PHASES),

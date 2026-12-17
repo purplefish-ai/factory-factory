@@ -15,7 +15,7 @@ import { toast } from 'sonner';
 import { materializeAttachments, sentChatImages } from '@/client/lib/chat-images';
 import type { WebSocketSend, WebSocketSendOptions } from '@/hooks/use-websocket-transport';
 import type { ChatSettings, MessageAttachment } from '@/lib/chat-protocol';
-import { DEFAULT_THINKING_BUDGET } from '@/lib/chat-protocol';
+import { PROMPT_CAPABILITY, DEFAULT_THINKING_BUDGET } from '@/lib/chat-protocol';
 import type {
   PermissionResponseMessage,
   QueueMessageInput,
@@ -27,6 +27,7 @@ import type {
 } from '@/shared/websocket';
 import { persistSettings } from './chat-persistence';
 import { clampChatSettingsForCapabilities, getConfigOptionSettings } from './chat-settings';
+import type { PromptHandoff } from './pending-submissions';
 import type { ChatAction, ChatState } from './reducer';
 import { reduceSettingsSlice } from './reducer/slices/settings';
 import type { ChatSessionVisit } from './use-chat-persistence';
@@ -56,6 +57,8 @@ export interface UseChatActionsOptions {
   inputAttachmentsRef: React.MutableRefObject<MessageAttachment[]>;
   /** Callback to clear input draft and attachments */
   onClearInput: () => void;
+  draftRevision?: React.RefObject<number>;
+  handoffRef?: React.RefObject<PromptHandoff | undefined>;
 }
 
 export interface SendMessageOptions {
@@ -90,10 +93,6 @@ const UNSENT_ANSWER_ERROR: ChatAction = {
   type: 'WS_ERROR',
   payload: { message: 'Your answer was not sent. Reconnect and answer again.' },
 };
-
-function generateMessageId(): string {
-  return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
 
 function maybeSendThinkingBudgetUpdate(
   send: WebSocketSend,
@@ -203,8 +202,12 @@ function isAllowOptionId(optionId: string, options: AcpPermissionOption[] | unde
  */
 export function useChatActions(options: UseChatActionsOptions): UseChatActionsReturn {
   const { send, dispatch, stateRef, visitRef, inputAttachmentsRef, onClearInput } = options;
-  // Only one send per visit may be waiting for referenced images.
-  const restoringImagesRef = useRef<ChatSessionVisit | null>(null);
+  const { draftRevision, handoffRef } = options;
+  const preparing = useRef<{
+    visit: ChatSessionVisit;
+    revision: number | undefined;
+    text: string;
+  } | null>(null);
 
   // Keep sequential actions (for example selecting a model then immediately sending)
   // on the same settings even before React commits the reducer render.
@@ -246,77 +249,85 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
         return;
       }
 
-      const queue = (outbound: MessageAttachment[]) => {
-        // Generate single ID for tracking
-        const id = generateMessageId();
-        // The server echoes these as references; show them from this copy.
-        sentChatImages.remember(outbound);
-
-        // Mark message as pending backend confirmation (shows "sending..." indicator)
-        // Store text and attachments for recovery if message is rejected
-        dispatch({
-          type: 'MESSAGE_SENDING',
-          payload: {
-            id,
-            text: trimmedText,
-            attachments: outbound.length > 0 ? outbound : undefined,
-            sessionId: visitRef.current.dbSessionId,
-          },
-        });
-
-        // Context commands leave the next message draft intact.
-        if (!options?.preserveInput) {
-          onClearInput();
-        }
-
-        // Send to backend for queueing/dispatch
-        // The transcript shows pending content until the backend confirms the message.
-        const msg: QueueMessageRequest = {
-          type: 'queue_message',
-          id,
-          text: trimmedText,
-          attachments: outbound.length > 0 ? outbound : undefined,
-          voiceMode: options?.voiceMode,
-          settings: getOutboundSettings(stateRef.current),
-        };
-        send(msg);
-      };
-
-      // A resent or recovered image may be a server reference; the server
-      // accepts only inline bytes, which are usually in the HTTP cache.
-      if (attachments.some((attachment) => attachment.ref && !attachment.data)) {
-        const visit = visitRef.current;
-        if (restoringImagesRef.current === visit) {
-          return;
-        }
-        restoringImagesRef.current = visit;
-        materializeAttachments(attachments)
-          .then(
-            (restored) => {
-              // Never deliver into, or clear the composer of, a session selected meanwhile.
-              if (visitRef.current === visit) {
-                queue(restored);
-              }
-            },
-            (error: unknown) => {
-              if (visitRef.current !== visit) {
-                return;
-              }
-              toast.error("Couldn't send the message", {
-                description: error instanceof Error ? error.message : String(error),
-              });
-            }
-          )
-          .finally(() => {
-            if (restoringImagesRef.current === visit) {
-              restoringImagesRef.current = null;
-            }
-          });
+      const visit = visitRef.current;
+      const sessionId = visit.dbSessionId;
+      const handoff = handoffRef?.current;
+      if (!sessionId || handoff?.sessionId !== sessionId) {
+        toast.error('Wait for this chat to reconnect before sending.');
         return;
       }
-      queue(attachments);
+      const revision = draftRevision?.current;
+      const active = preparing.current;
+      if (active?.visit === visit && active.revision === revision && active.text === trimmedText) {
+        return;
+      }
+      const pending = { visit, revision, text: trimmedText };
+      preparing.current = pending;
+      const preserve = options?.preserveInput;
+      const id = crypto.randomUUID();
+      const frame: QueueMessageRequest = {
+        type: 'queue_message',
+        id,
+        text: trimmedText,
+        voiceMode: options?.voiceMode,
+        settings: getOutboundSettings(stateRef.current),
+        generation: handoff.generation,
+        capability: PROMPT_CAPABILITY,
+      };
+      const current = () => visitRef.current === visit && handoffRef?.current === handoff;
+      const submit = async () => {
+        const outbound = attachments.some((attachment) => attachment.ref && !attachment.data)
+          ? await materializeAttachments(attachments)
+          : attachments;
+        if (!current()) {
+          return;
+        }
+        frame.attachments = outbound.length ? outbound : undefined;
+        try {
+          await handoff.save(frame);
+        } catch {
+          toast.error("Couldn't save this message. Check browser storage and try again.");
+          return;
+        }
+        if (!current()) {
+          return;
+        }
+        sentChatImages.remember(outbound);
+        dispatch({
+          type: 'MESSAGE_SENDING',
+          payload: { id, text: trimmedText, attachments: frame.attachments, sessionId },
+        });
+        if (!preserve && draftRevision?.current === revision) {
+          onClearInput();
+        }
+        if (!send(frame, UNQUEUED_SEND)) {
+          await handoff.refresh();
+        }
+      };
+      void submit()
+        .catch((error: unknown) => {
+          if (current()) {
+            toast.error("Couldn't send the message", {
+              description: error instanceof Error ? error.message : 'Check your attachments.',
+            });
+          }
+        })
+        .finally(() => {
+          if (preparing.current === pending) {
+            preparing.current = null;
+          }
+        });
     },
-    [send, dispatch, visitRef, inputAttachmentsRef, stateRef, onClearInput]
+    [
+      send,
+      dispatch,
+      visitRef,
+      inputAttachmentsRef,
+      stateRef,
+      onClearInput,
+      draftRevision,
+      handoffRef,
+    ]
   );
 
   const completePlanApproval = useCallback(() => {
@@ -327,8 +338,11 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
     const { sessionStatus } = stateRef.current;
     // Only allow stop when running (not already stopping or idle)
     if (sessionStatus.phase === 'running') {
-      dispatch({ type: 'STOP_REQUESTED' });
-      send({ type: 'stop' } as StopMessage);
+      if (send({ type: 'stop' } as StopMessage, UNQUEUED_SEND)) {
+        dispatch({ type: 'STOP_REQUESTED' });
+      } else {
+        toast.error('Stop was not sent. Reconnect and try again.');
+      }
     }
   }, [send, dispatch, stateRef]);
 
@@ -418,7 +432,7 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
         type: 'remove_queued_message',
         messageId: id,
       };
-      send(msg);
+      send(msg, UNQUEUED_SEND);
       // State update will come via message_removed WebSocket event
     },
     [send]
@@ -443,7 +457,7 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
   );
 
   const resumeQueuedMessages = useCallback(() => {
-    send({ type: 'resume_queued_messages' } as ResumeQueuedMessagesInput);
+    send({ type: 'resume_queued_messages' } as ResumeQueuedMessagesInput, UNQUEUED_SEND);
   }, [send]);
 
   const setConfigOption = useCallback(

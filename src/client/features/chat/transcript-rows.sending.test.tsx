@@ -1,15 +1,21 @@
-// @vitest-environment jsdom
+import { act } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
 import { MessageState } from '@/lib/chat-protocol';
 import { createUserMessage } from '@/lib/claude.fixture';
+// @vitest-environment jsdom
+import { testHandoff } from './pending-submissions.test-helpers';
 import type { PendingMessageContent } from './reducer';
 import { TranscriptRenderingFixture } from './transcript-rendering.test-harness';
 import { useChatState, type UseChatStateReturn } from './use-chat-state';
 
 function SendingHarness({ chatRef }: { chatRef: { current: UseChatStateReturn | null } }) {
-  const chat = useChatState({ dbSessionId: 'session-A', send: () => true });
+  const chat = useChatState({
+    handoffRef: testHandoff('session-A'),
+    dbSessionId: 'session-A',
+    send: () => true,
+  });
   chatRef.current = chat;
   return (
     <>
@@ -111,7 +117,7 @@ it('deduplicates pending sends against server history and isolates other session
   }
 });
 
-it('keeps a sent image visible from composer clearing through confirmation', () => {
+it('keeps a sent image visible from composer clearing through confirmation', async () => {
   const container = document.createElement('div');
   const root = createRoot(container);
   const ref: { current: UseChatStateReturn | null } = { current: null };
@@ -131,7 +137,7 @@ it('keeps a sent image visible from composer clearing through confirmation', () 
         },
       ]);
     });
-    flushSync(() => ref.current?.sendMessage('Describe my image'));
+    await act(() => ref.current?.sendMessage('Describe my image'));
     expect(container.querySelector('textarea')?.value).toBe('');
     expect(container.textContent).toContain('Describe my image');
     expect(container.textContent).toContain('Sending…');

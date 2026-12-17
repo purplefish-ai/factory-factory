@@ -6,7 +6,7 @@ import type { TranscriptDisplayProps } from './transcript-display.types';
 import { TranscriptRenderingFixture } from './transcript-rendering.test-harness';
 
 function createHarness(
-  overrides: Pick<TranscriptDisplayProps, 'subagentTimelineError' | 'acpPlan'>
+  overrides: Pick<TranscriptDisplayProps, 'subagentTimelineError' | 'acpPlan' | 'promptReview'>
 ) {
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -59,6 +59,42 @@ it('keeps inline tasks visible alongside sub-agent history recovery', () => {
     const status = harness.container.querySelector('[role="status"]');
     const tasks = harness.container.querySelector('[aria-label="Tasks"]');
     expect(status?.nextElementSibling).toBe(tasks);
+  } finally {
+    harness.cleanup();
+  }
+});
+
+it('shows the duplicate warning and sends the displayed attempt revision', () => {
+  const attempt = {
+    id: 'a',
+    revision: 14,
+    messageIds: ['input'],
+    text: 'Run migration',
+    canResolve: true,
+  };
+  const decide = vi.fn();
+  const harness = createHarness({
+    promptReview: {
+      attempts: [attempt],
+      hold: 'Waiting for review',
+      missing: [],
+      busy: false,
+      decide,
+      replace: vi.fn(),
+      discard: vi.fn(),
+    },
+  });
+  try {
+    const text = harness.container.textContent;
+    expect(text).toContain('Delivery unknown');
+    expect(text).toContain('Run migration');
+    expect(text).toContain('Continue without resending');
+    expect(text).toMatch(/duplicate/i);
+    const resend = Array.from(harness.container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Send again'
+    );
+    resend?.click();
+    expect(decide).toHaveBeenCalledExactlyOnceWith(attempt, 'resend');
   } finally {
     harness.cleanup();
   }

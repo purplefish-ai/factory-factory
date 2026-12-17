@@ -782,3 +782,6 @@ export function updateTokenStatsFromResult(stats: TokenStats, msg: AgentMessage)
     serviceTier: msg.usage?.service_tier ?? stats.serviceTier,
   };
 }
+
+export { PromptStatusSchema } from '@/shared/acp-protocol/protocol/chat-server-message-schema';
+export { PROMPT_CAPABILITY } from '@/shared/websocket/chat-message.schema';

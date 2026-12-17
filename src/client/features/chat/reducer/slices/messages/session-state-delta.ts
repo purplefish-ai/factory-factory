@@ -19,6 +19,8 @@ import { withoutMessageIds } from './queue';
  */
 export function reduceSessionStateDeltaSlice(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
+    case 'PENDING_RECONCILED':
+      return { ...state, pendingMessages: withoutMessageIds(state.pendingMessages, action.ids) };
     case 'QUEUE_UPDATED':
       return withMessages(state, applyQueue(state, action.payload.queuedMessages));
     case 'TRANSCRIPT_MESSAGE_COMMITTED':

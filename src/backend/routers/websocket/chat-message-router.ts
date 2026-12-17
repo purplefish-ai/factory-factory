@@ -53,7 +53,6 @@ export function createChatCommandRegistry(
     createStartHandler,
     createStopHandler,
     createSteerQueuedMessageHandler,
-    createUserInputHandler,
   } = services.factories;
   const dispatch = (sessionId: string) => services.dispatch.tryDispatchNextMessage(sessionId);
   const registry: ChatCommandRegistry = {
@@ -63,11 +62,17 @@ export function createChatCommandRegistry(
       domain: services.execution.domain,
       backgroundDelivery: services.execution.backgroundDelivery,
     }),
-    user_input: createUserInputHandler({
-      humanMessageAccepted: services.execution.humanMessageAccepted,
-      acpRuntimeManager: services.runtime,
-      sessionService: services.prompt,
-      backgroundDelivery: services.execution.backgroundDelivery,
+    user_input: () => ({
+      replies: [
+        {
+          type: 'error',
+          error: {
+            kind: 'queue_input_invalid',
+            reason:
+              'Upgrade Factory Factory and reload this page to send a message with delivery tracking.',
+          },
+        },
+      ],
     }),
     queue_message: createQueueMessageHandler({
       humanMessageAccepted: services.execution.humanMessageAccepted,

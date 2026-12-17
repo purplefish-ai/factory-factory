@@ -55,6 +55,8 @@ describe('chat router application composition', () => {
 
     await router.handleMessage('queued-session', '/tmp/worktree', {
       type: 'queue_message',
+      capability: 'durable-human-prompts-v1',
+      generation: 'generation',
       id: 'user-message',
       text: 'hello from the user',
     });
