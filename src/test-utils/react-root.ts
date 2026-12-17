@@ -15,21 +15,30 @@ export function createTestRoot() {
   const root = createRoot(container);
 
   function dispose(afterUnmount?: () => void) {
-    afterUnmount?.();
-    container.remove();
-    vi.unstubAllGlobals();
+    try {
+      afterUnmount?.();
+    } finally {
+      container.remove();
+      vi.unstubAllGlobals();
+    }
   }
 
   return {
     container,
     render: root.render.bind(root),
     async cleanup(afterUnmount?: () => void) {
-      await act(() => root.unmount());
-      dispose(afterUnmount);
+      try {
+        await act(() => root.unmount());
+      } finally {
+        dispose(afterUnmount);
+      }
     },
     cleanupSync(afterUnmount?: () => void) {
-      act(() => root.unmount());
-      dispose(afterUnmount);
+      try {
+        act(() => root.unmount());
+      } finally {
+        dispose(afterUnmount);
+      }
     },
   };
 }
