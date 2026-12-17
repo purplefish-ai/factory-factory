@@ -1,7 +1,8 @@
 # Durable human prompts
 
-Proposed for review on 2026-12-17 against `eb4b3b7f7`. Addresses
-[#3358](https://github.com/purplefish-ai/factory-factory/issues/3358) and
+Approved for implementation planning on 2026-12-17 against `eb4b3b7f7`.
+Addresses [#3358](https://github.com/purplefish-ai/factory-factory/issues/3358)
+and
 [architecture task 3.4](../plans/2026-11-27-architecture-consolidation.md#task-34-accepted-prompts-are-durable-design-gate-g1-needs-a-step-plan).
 
 ## The promise
