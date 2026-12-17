@@ -1,10 +1,35 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { SessionRuntimeState } from '@/shared/session-runtime';
+import type {
+  SessionRuntimeProcessState,
+  SessionRuntimeState,
+  SessionWorkState,
+} from '@/shared/session-runtime';
 import {
   SessionRuntimeCombinationReport,
   type SessionRuntimeWriter,
 } from './session-runtime-combinations';
 import type { SessionStore } from './session-store.types';
+
+type LiveActivity = { working: boolean; work?: SessionWorkState };
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+const STALE_LOADING_RUNTIME_MAX_AGE_MS = 30_000;
+
+function isStaleLoadingRuntime(runtime: SessionRuntimeState): boolean {
+  if (runtime.phase !== 'loading' || runtime.processState === 'alive') {
+    return false;
+  }
+
+  const updatedAtMs = Date.parse(runtime.updatedAt);
+  if (Number.isNaN(updatedAtMs)) {
+    return false;
+  }
+
+  return Date.now() - updatedAtMs > STALE_LOADING_RUNTIME_MAX_AGE_MS;
+}
 
 function selectWork(
   updates: Pick<SessionRuntimeState, 'phase' | 'processState' | 'activity' | 'work'>,
@@ -31,6 +56,124 @@ function sameRuntimeIgnoringTimestamp(a: SessionRuntimeState, b: SessionRuntimeS
 export class SessionRuntimeMachine {
   private readonly initialLaunches = new WeakMap<SessionStore, { idle: SessionRuntimeState }>();
 
+  static starting(processState: 'unknown' | 'alive', updatedAt = nowIso()): SessionRuntimeState {
+    return { phase: 'starting', processState, activity: 'IDLE', updatedAt };
+  }
+
+  static idle(processState: SessionRuntimeProcessState, updatedAt = nowIso()): SessionRuntimeState {
+    return { phase: 'idle', processState, activity: 'IDLE', updatedAt };
+  }
+
+  static promptStarted(work?: SessionWorkState): SessionRuntimeState {
+    return this.liveActivity({
+      working: true,
+      work: work && { ...work, promptInFlight: true },
+    });
+  }
+
+  static failed(
+    processState: SessionRuntimeProcessState,
+    errorMessage?: string,
+    work?: SessionWorkState,
+    updatedAt = nowIso()
+  ): SessionRuntimeState {
+    return {
+      phase: 'error',
+      processState,
+      activity: 'IDLE',
+      ...(errorMessage && { errorMessage }),
+      ...(work && { work }),
+      updatedAt,
+    };
+  }
+
+  /** A provider limit needs recovery once the remaining work finishes. */
+  static liveActivity(
+    { working, work }: LiveActivity,
+    pendingError?: string,
+    updatedAt = nowIso()
+  ): SessionRuntimeState {
+    if (!working && pendingError) {
+      return this.failed('alive', pendingError, work, updatedAt);
+    }
+    return {
+      phase: working ? 'running' : 'idle',
+      processState: 'alive',
+      activity: working ? 'WORKING' : 'IDLE',
+      ...(pendingError && { errorMessage: pendingError }),
+      ...(work && { work }),
+      updatedAt,
+    };
+  }
+
+  /** Readiness finishes configuration. Only a reattached client can carry a prior turn. */
+  static clientReady(live: LiveActivity, existing?: SessionRuntimeState): SessionRuntimeState {
+    return existing?.processState === 'alive' && existing.phase !== 'starting'
+      ? this.activityChanged(existing, live)
+      : this.liveActivity(live);
+  }
+
+  static stopRequested(current: SessionRuntimeState, updatedAt = nowIso()): SessionRuntimeState {
+    return { ...current, phase: 'stopping', activity: 'IDLE', updatedAt };
+  }
+
+  /** A task notification and a live read have the same precedence. Neither
+   * starts a new prompt, completes configuration or cancels an explicit stop. */
+  static activityChanged(
+    current: SessionRuntimeState,
+    live: LiveActivity,
+    updatedAt = nowIso()
+  ): SessionRuntimeState {
+    if (current.phase === 'stopping') {
+      return this.stopRequested({ ...current, work: live.work }, updatedAt);
+    }
+    if (current.phase === 'error' || (current.phase === 'starting' && !live.working)) {
+      return { ...current, activity: 'IDLE', work: live.work, updatedAt };
+    }
+    const pendingError = current.phase === 'running' ? current.errorMessage : undefined;
+    const next = this.liveActivity(live, pendingError, updatedAt);
+    return current.activeHook ? { ...next, activeHook: current.activeHook } : next;
+  }
+
+  /** Reconcile process evidence without writing, publishing or advancing time. */
+  static project(
+    current: SessionRuntimeState,
+    observation: { stopping: boolean; live?: LiveActivity }
+  ): SessionRuntimeState {
+    const { live, stopping } = observation;
+    const { updatedAt } = current;
+    if (stopping) {
+      return this.stopRequested(
+        live ? { ...current, processState: 'alive', work: live.work } : current,
+        updatedAt
+      );
+    }
+    if (live) {
+      return this.activityChanged({ ...current, processState: 'alive' }, live, updatedAt);
+    }
+    if (isStaleLoadingRuntime(current)) {
+      return { ...current, ...this.idle('stopped', updatedAt) };
+    }
+    return current;
+  }
+
+  processExited(store: SessionStore, code: number | null, expectedExit = false): boolean {
+    const unexpected = !expectedExit && code !== 0;
+    const timestamp = this.nowIso();
+    this.markRuntime(
+      store,
+      {
+        phase: unexpected ? 'error' : 'idle',
+        processState: 'stopped',
+        activity: 'IDLE',
+        lastExit: { code, timestamp, unexpected },
+        updatedAt: timestamp,
+      },
+      { replace: true, caller: 'markProcessExit' }
+    );
+    return unexpected;
+  }
+
   /** Bridge provisioning and first dispatch without treating ordinary queues as work. */
   beginInitialLaunch(store: SessionStore): () => void {
     if (
@@ -48,11 +191,10 @@ export class SessionRuntimeMachine {
     };
     const launch = { idle };
     this.initialLaunches.set(store, launch);
-    this.markRuntime(
-      store,
-      { phase: 'starting', processState: 'unknown', activity: 'IDLE' },
-      { caller: 'beginInitialLaunch' }
-    );
+    this.markRuntime(store, SessionRuntimeMachine.starting('unknown', this.nowIso()), {
+      replace: true,
+      caller: 'beginInitialLaunch',
+    });
     return () => {
       if (this.initialLaunches.get(store) !== launch) {
         return;
@@ -106,7 +248,8 @@ export class SessionRuntimeMachine {
       ...(activeHook ? { activeHook } : {}),
       ...(Object.hasOwn(updates, 'lastExit') ? { lastExit: updates.lastExit } : {}),
       ...(Object.hasOwn(updates, 'errorMessage') ? { errorMessage: updates.errorMessage } : {}),
-      updatedAt: updates.updatedAt ?? this.nowIso(),
+      // Snapshots carry their own time. Stamp local transitions at the write.
+      updatedAt: (options?.replace ? updates.updatedAt : undefined) ?? this.nowIso(),
     };
 
     this.projectInitialLaunch(store);
