@@ -42,7 +42,7 @@ import {
 } from '@/backend/services/workspace';
 import { snapshotDriftFields } from '@/shared/workspace-projection-fields';
 import { projectWorkspaceSnapshotMetadata } from '@/shared/workspace-snapshot';
-import { projectPRSnapshotFields } from './ratchet-projection.worker';
+import { projectPRSnapshotFields } from './pr-snapshot-fields';
 
 // ---------------------------------------------------------------------------
 // Constants

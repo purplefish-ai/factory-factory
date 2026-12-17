@@ -95,7 +95,7 @@ export interface SnapshotRemovedEvent {
 }
 
 export interface SnapshotUpsertResult {
-  /** Present when the PR group passed both revision and timestamp checks, even unchanged. */
+  /** Present when the PR group was accepted by revision or timestamp, even if unchanged. */
   prAccepted?: true;
   accepted: boolean;
   changed: boolean;

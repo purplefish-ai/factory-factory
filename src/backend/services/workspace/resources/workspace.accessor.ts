@@ -40,6 +40,7 @@ import { withWorkspaceInitGuard } from './workspace-init-guard';
 import type { CreateWorkspaceInput, UpdateWorkspaceInput } from './workspace-inputs';
 import { workspaceLaunchOriginAccessor } from './workspace-launch-origin.accessor';
 import { flattenPRDiscovery } from './workspace-pr-discovery.accessor';
+import { workspacePRProjectionRows } from './workspace-ratchet.accessor';
 
 /** Run-script process fields projected under their existing flat names. */
 export type RunScriptExecutionState = RunScriptExecutionFields;
@@ -109,7 +110,7 @@ export type WorkspaceWithSessions = WorkspaceWithAgentSessions;
 const projectAndPR = {
   project: true,
   prMonitoring: { select: { enabled: true } },
-  prs: { orderBy: { id: 'asc' }, omit: { observation: true } },
+  prs: workspacePRProjectionRows,
   prDiscovery: true,
 } satisfies Prisma.WorkspaceInclude;
 type WorkspaceWithProjectInclude = typeof projectAndPR;
