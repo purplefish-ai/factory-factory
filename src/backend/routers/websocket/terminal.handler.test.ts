@@ -9,8 +9,14 @@ import { MAX_WEBSOCKET_STREAM_BUFFERED_BYTES } from '@/backend/lib/websocket-sen
 import { terminalSessionService } from '@/backend/services/terminal';
 import { workspaceDataService } from '@/backend/services/workspace';
 import { createTerminalUpgradeHandler, terminalConnections } from './terminal.handler';
+import {
+  allowedOrigin,
+  expectUpgradeRejected,
+  workspaceUpgradeRejections,
+  missingWorkspaceId,
+  createRejectionContext,
+} from './upgrade-rejection.test-helpers';
 
-const allowedOrigin = 'http://localhost:3000';
 const mockClearTerminalPid = vi.fn();
 
 type MockTerminalDescriptor = {
@@ -113,14 +119,10 @@ function createWss(ws: MockWebSocket) {
   } as unknown as WebSocketServer;
 }
 
-function createRequest(
-  origin = allowedOrigin,
-  remoteAddress = '127.0.0.1',
-  headers: Record<string, string> = {}
-) {
+function createRequest() {
   return {
-    headers: { origin, ...headers },
-    socket: { remoteAddress },
+    headers: { origin: allowedOrigin },
+    socket: { remoteAddress: '127.0.0.1' },
   } as unknown as IncomingMessage;
 }
 
@@ -135,110 +137,7 @@ describe('createTerminalUpgradeHandler', () => {
     } as never);
   });
 
-  it('rejects upgrades without workspaceId', () => {
-    const { terminalService } = createTerminalService();
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
-    const handler = createTerminalUpgradeHandler(appContext);
-
-    const request = createRequest();
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wss = { handleUpgrade: vi.fn() } as unknown as WebSocketServer;
-
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/terminal'),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('400 Bad Request'));
-    expect(socket.destroy).toHaveBeenCalledTimes(1);
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-  });
-
-  it('rejects unauthorized origins before checking workspaceId', () => {
-    const { terminalService } = createTerminalService();
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
-    const handler = createTerminalUpgradeHandler(appContext);
-
-    const request = createRequest('https://attacker.example');
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wss = { handleUpgrade: vi.fn() } as unknown as WebSocketServer;
-
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/terminal'),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('Unauthorized origin'));
-    expect(logger.warn).not.toHaveBeenCalledWith('Terminal WebSocket missing workspaceId');
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-  });
-
-  it('rejects untrusted remote addresses before opening a WebSocket', () => {
-    const { terminalService } = createTerminalService();
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin], trustedLocalCidrs: [] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
-    const handler = createTerminalUpgradeHandler(appContext);
-
-    const request = createRequest(allowedOrigin, '203.0.113.10');
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wss = { handleUpgrade: vi.fn() } as unknown as WebSocketServer;
-
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/terminal?workspaceId=workspace-1'),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('403 Forbidden'));
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('Untrusted remote address'));
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-    expect(terminalService.getTerminalsForWorkspace).not.toHaveBeenCalled();
-  });
-
-  it('rejects forwarded local upgrades before replaying terminal buffers', () => {
+  function setupRejectedUpgrade() {
     const { terminalService } = createTerminalService();
     terminalService.getTerminalsForWorkspace.mockReturnValue([
       {
@@ -247,68 +146,35 @@ describe('createTerminalUpgradeHandler', () => {
         outputBuffer: 'secret output',
       },
     ]);
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin], trustedLocalCidrs: [] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
-    const handler = createTerminalUpgradeHandler(appContext);
-
-    const request = createRequest(allowedOrigin, '127.0.0.1', {
-      'x-forwarded-for': '203.0.113.10',
+    const { appContext, logger } = createRejectionContext({
+      terminalSessionService,
+      terminalService,
+      workspaceDataService,
     });
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wss = { handleUpgrade: vi.fn() } as unknown as WebSocketServer;
+    return { handler: createTerminalUpgradeHandler(appContext), logger, terminalService };
+  }
 
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL('http://localhost/terminal?workspaceId=workspace-1'),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    expect(socket.write).toHaveBeenCalledWith(expect.stringContaining('403 Forbidden'));
-    expect(socket.write).toHaveBeenCalledWith(
-      expect.stringContaining('Forwarded WebSocket upgrades are not trusted')
-    );
-    expect(wss.handleUpgrade).not.toHaveBeenCalled();
-    expect(workspaceDataService.findById).not.toHaveBeenCalled();
-    expect(terminalService.getTerminalsForWorkspace).not.toHaveBeenCalled();
+  it('rejects upgrades without workspaceId', () => {
+    const { handler } = setupRejectedUpgrade();
+    expectUpgradeRejected(handler, '/terminal', missingWorkspaceId);
   });
+
+  it.each(workspaceUpgradeRejections)(
+    'rejects $name before looking up the workspace or replaying terminal buffers',
+    (test) => {
+      const { handler, logger, terminalService } = setupRejectedUpgrade();
+      expectUpgradeRejected(handler, `/terminal${test.query}`, test);
+      expect(logger.warn).not.toHaveBeenCalledWith(
+        expect.stringMatching(/terminal WebSocket missing workspaceId/i)
+      );
+      expect(workspaceDataService.findById).not.toHaveBeenCalled();
+      expect(terminalService.getTerminalsForWorkspace).not.toHaveBeenCalled();
+    }
+  );
 
   it('rejects unknown workspaces before replaying terminal buffers', async () => {
     vi.mocked(workspaceDataService.findById).mockResolvedValue(null as never);
-    const { terminalService } = createTerminalService();
-    terminalService.getTerminalsForWorkspace.mockReturnValue([
-      {
-        id: 'terminal-1',
-        createdAt: new Date('2026-02-11T00:00:00.000Z'),
-        outputBuffer: 'secret output',
-      },
-    ]);
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin], trustedLocalCidrs: [] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
-    const handler = createTerminalUpgradeHandler(appContext);
-
+    const { handler, terminalService } = setupRejectedUpgrade();
     const request = createRequest();
     const response = Promise.withResolvers<string>();
     const socket = { write: vi.fn(response.resolve), destroy: vi.fn() } as unknown as Duplex;
