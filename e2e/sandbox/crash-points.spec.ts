@@ -5,13 +5,21 @@ import {
   ensureBackendRunning,
   isCrashPointArmed,
   hydrationsSince,
+  killBackend,
   readServerOutput,
   restartBackend,
   waitForBackendExit,
 } from '../support/backend-process';
 import { expectChatReloaded, expectNoReload, markPage, trackSockets } from '../support/no-reload';
-import { sendMessage } from './conversation';
-import { launchWorkspace, openBoard, readSandbox, reply, rolloutHolding } from './sandbox';
+import { selectedChatTab, sendMessage } from './conversation';
+import {
+  launchWorkspace,
+  openBoard,
+  readSandbox,
+  reply,
+  rolloutHolding,
+  turnStarts,
+} from './sandbox';
 
 // Crash points end the server where server code declares them (src/backend/services/
 // crash-point.ts), as a crash there would. One that no code declares cannot be armed.
@@ -28,12 +36,35 @@ test('arming a crash point that no code declares fails', async () => {
   expect(await backendStatus()).toMatchObject({ state: 'running' });
 });
 
+test('counts two identical inputs across a fake provider restart', async ({ page }) => {
+  const sandbox = readSandbox();
+  await openBoard(page, sandbox);
+  const sockets = trackSockets(page);
+  const prompt = 'Crashfinch repeats this message';
+  const conversation = await launchWorkspace(page, prompt, /crashfinch/);
+  await expect(selectedChatTab(page, /^Idle\b/)).toBeVisible({ timeout: 60_000 });
+  const rollout = rolloutHolding(sandbox, 'Crashfinch');
+  const before = turnStarts(rollout.file);
+  expect(before).toHaveLength(1);
+  const chatsBefore = sockets.opened('/chat');
+  await killBackend('SIGKILL');
+  await restartBackend();
+  await expectChatReloaded(sockets, chatsBefore);
+  expect(turnStarts(rollout.file)).toEqual(before);
+
+  await sendMessage(page, prompt);
+  await expect(reply(conversation, prompt)).toHaveCount(2, { timeout: 60_000 });
+  expect(turnStarts(rollout.file)).toHaveLength(2);
+  expect(new Set(turnStarts(rollout.file)).size).toBe(2);
+});
+
 test('an armed crash point ends the server once, where it is declared', async ({ page }) => {
   const sandbox = readSandbox();
   await openBoard(page, sandbox);
   const prompt = 'Crashlark queues a message';
   const sockets = trackSockets(page);
   const conversation = await launchWorkspace(page, prompt, /crashlark/);
+  const rollout = rolloutHolding(sandbox, 'Crashlark');
   const marker = await markPage(page);
   const chatsBefore = sockets.opened('/chat');
 
@@ -54,8 +85,10 @@ test('an armed crash point ends the server once, where it is declared', async ({
   });
   await expectChatReloaded(sockets, chatsBefore);
   const afterRestart = 'Crashlark responds over the replacement connection';
+  const beforeFollowUp = turnStarts(rollout.file).length;
   await sendMessage(page, afterRestart);
   await expect(reply(conversation, afterRestart)).toBeVisible({ timeout: 60_000 });
+  expect(turnStarts(rollout.file)).toHaveLength(beforeFollowUp + 1);
   await expect(reply(conversation, prompt)).toHaveCount(1, { timeout: 60_000 });
   expect(await backendStatus()).toMatchObject({ state: 'running' });
   await expectNoReload(page, marker);
