@@ -11,7 +11,7 @@ test.afterEach(async () => {
   await ensureBackendRunning();
 });
 
-/** The workspace's card in one section of the sidebar's board ("Working", "Done"). */
+/** The workspace's card in one section of the sidebar's board ("Working", "Needs attention"). */
 const sidebarCard = (page: Page, section: string) =>
   page
     .locator('[data-sidebar="group"]')
@@ -24,7 +24,7 @@ test('the page waits out a crashed server and recovers when it restarts', async 
   const sandbox = readSandbox();
   await openBoard(page, sandbox);
   const conversation = await launchWorkspace(page, 'Bannerwren waits out an outage', /bannerwren/);
-  await expect(sidebarCard(page, 'Done')).toBeVisible({ timeout: 30_000 });
+  await expect(sidebarCard(page, 'Needs attention')).toBeVisible({ timeout: 30_000 });
 
   const sockets = trackSockets(page);
   const marker = await markPage(page);
@@ -47,6 +47,6 @@ test('the page waits out a crashed server and recovers when it restarts', async 
   await expect(sidebarCard(page, 'Working')).toBeVisible({ timeout: 30_000 });
   releaseGate(sandbox, gate);
   await expect(conversation.getByText(`Gate ${gate} released.`)).toBeVisible({ timeout: 60_000 });
-  await expect(sidebarCard(page, 'Done')).toBeVisible({ timeout: 30_000 });
+  await expect(sidebarCard(page, 'Needs attention')).toBeVisible({ timeout: 30_000 });
   await expectNoReload(page, marker);
 });

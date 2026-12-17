@@ -545,10 +545,21 @@ describe('priority inbox handoffs', () => {
     );
   }
 
-  it('keeps a completed answer accessible in Done without a PR or changes', () => {
+  it('surfaces a standalone answer until its turn is marked done', () => {
     expect(project(raw, { ...idle, inferredAction: reply })).toMatchObject({
-      kanbanColumn: 'DONE',
-      statusReason: { code: 'ANSWER_AVAILABLE', needsUser: false },
+      kanbanColumn: 'WAITING',
+      statusReason: {
+        code: 'ANSWER_AVAILABLE',
+        needsUser: true,
+        label: reply.text,
+        tone: 'attention',
+      },
+    });
+    expect(
+      project(raw, { ...idle, inferredAction: { ...reply, text: 'Answer ready' } })
+    ).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'ANSWER_AVAILABLE', label: 'Answer available' },
     });
     expect(project(raw, idle).kanbanColumn).toBe('DONE');
   });

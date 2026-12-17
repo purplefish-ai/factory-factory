@@ -21,7 +21,7 @@ import {
   isWorkspaceArchiveIncomplete,
   isWorkspaceDoneOrMerged,
 } from '@/client/lib/workspace-archive';
-import { workspaceAction } from '@/client/lib/workspace-attention';
+import { isTurnHandoff, workspaceAction } from '@/client/lib/workspace-attention';
 import {
   getConversationSummaryTitle,
   getWorkspacePrLink,
@@ -522,7 +522,7 @@ export const KanbanCard = memo(function KanbanCard({
         <CardStatus
           workspace={workspace}
           status={status}
-          prose={Boolean(question) || status.code === 'TURN_ACTION'}
+          prose={Boolean(question) || isTurnHandoff(status.code)}
         />
         {isWorkspaceArchiveIncomplete(workspace) && (
           <p className="text-xs text-foreground/75">

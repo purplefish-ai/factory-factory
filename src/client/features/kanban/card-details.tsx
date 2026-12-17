@@ -13,6 +13,7 @@ const ACTIONS: Partial<Record<WorkspaceStatusReasonCode, string>> = {
   NEEDS_PERMISSION: 'Review request',
   NEEDS_PLAN_APPROVAL: 'Review plan',
   TURN_ACTION: 'Open chat',
+  ANSWER_AVAILABLE: 'Read answer',
   UNMERGED_CHANGES: 'Review changes',
   SESSION_ERROR: 'Open chat',
   SETUP_FAILED: 'View setup',

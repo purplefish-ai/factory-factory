@@ -35,6 +35,7 @@ describe('kanbanColumnForStatusReason', () => {
       'NEEDS_PERMISSION',
       'NEEDS_PLAN_APPROVAL',
       'NEEDS_ANSWER',
+      'ANSWER_AVAILABLE',
       'SESSION_ERROR',
       'SETUP_FAILED',
       'MERGE_CONFLICT',
@@ -53,7 +54,6 @@ describe('kanbanColumnForStatusReason', () => {
   });
 
   it('puts idle workspaces and terminal pull requests in DONE and archiving workspaces off the board', () => {
-    expect(kanbanColumnForStatusReason('ANSWER_AVAILABLE')).toBe('DONE');
     expect(kanbanColumnForStatusReason('IDLE')).toBe('DONE');
     expect(kanbanColumnForStatusReason('MERGED')).toBe('DONE');
     expect(kanbanColumnForStatusReason('PR_CLOSED')).toBe('DONE');

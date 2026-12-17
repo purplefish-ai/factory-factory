@@ -173,7 +173,11 @@ function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStat
     pr ??
     deriveUnmergedChangesReason(input) ??
     (input.reply
-      ? reason('ANSWER_AVAILABLE', 'Answer available', 'neutral')
+      ? reason(
+          'ANSWER_AVAILABLE',
+          input.reply === PENDING_REPLY_LABEL ? 'Answer available' : input.reply,
+          'attention'
+        )
       : reason('IDLE', 'No action needed', 'neutral'))
   );
 }

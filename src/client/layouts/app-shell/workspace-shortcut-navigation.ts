@@ -1,4 +1,8 @@
-import { compareAttention, visiblePendingRequestType } from '@/client/lib/workspace-attention';
+import {
+  compareAttention,
+  matchesTurnHandoff,
+  visiblePendingRequestType,
+} from '@/client/lib/workspace-attention';
 import { getWorkspaceTarget, type WorkspaceTarget } from '@/client/lib/workspace-navigation';
 import type { ServerWorkspace } from './sidebar-workspace';
 import { groupWorkspacesForSidebar } from './workspace-sidebar-grouping';
@@ -43,9 +47,8 @@ export function getAdjacentAttentionTarget(
       const sessions = workspace.sessionSummaries?.filter((session) =>
         explicit
           ? session.pendingRequestType
-          : workspace.statusReason?.code === 'TURN_ACTION' &&
-            session.inferredAction &&
-            session.inferredAction.kind !== 'reply'
+          : matchesTurnHandoff(workspace.statusReason?.code, session.inferredAction) &&
+            !session.inferredAction?.delegatedMerge
       );
       if (!explicit && workspace.statusReason?.code === 'TURN_ACTION' && !sessions?.length) {
         return [];
