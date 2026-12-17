@@ -94,34 +94,11 @@ class ChatEventForwarderService {
   }
 
   /**
-   * Check if event forwarding is set up for a session.
-   * With ACP, event forwarding is handled by AcpClientHandler, so this always returns false.
-   */
-  isSetup(_dbSessionId: string): boolean {
-    return false;
-  }
-
-  /**
-   * Get pending interactive request for a session.
-   */
-  getPendingRequest(dbSessionId: string): PendingInteractiveRequest | undefined {
-    return sessionDomainService.getPendingInteractiveRequest(dbSessionId) ?? undefined;
-  }
-
-  /**
    * Clear pending interactive request unconditionally.
    * Used when stopping a session - the pending request is no longer valid.
    */
   clearPendingRequest(dbSessionId: string): void {
     sessionDomainService.clearPendingInteractiveRequest(dbSessionId);
-  }
-
-  /**
-   * Clear pending interactive request only if the requestId matches.
-   * Prevents clearing a newer request when responding to a stale one.
-   */
-  clearPendingRequestIfMatches(dbSessionId: string, requestId: string): void {
-    sessionDomainService.clearPendingInteractiveRequestIfMatches(dbSessionId, requestId);
   }
 
   /**

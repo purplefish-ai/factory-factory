@@ -600,14 +600,6 @@ class WorkspacePRAccessor {
   clearDiscoverySchedule(tx: Prisma.TransactionClient, workspaceId: string) {
     return workspacePrDiscoveryAccessor.clearDiscoverySchedule(tx, workspaceId);
   }
-  async attachDiscoveredPRIfClaimMatches(
-    workspaceId: string,
-    url: string,
-    claim: PRDiscoveryClaim,
-    _at: Date
-  ) {
-    return (await this.attachDiscoveredPRsIfClaimMatches(workspaceId, claim, [url])).length > 0;
-  }
   async findPRState(workspaceId: string, prId?: string) {
     const rows = await prisma.workspacePR.findMany({
       where: { workspaceId, detachedAt: null, ...(prId ? { id: prId } : {}) },

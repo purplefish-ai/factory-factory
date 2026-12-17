@@ -27,7 +27,7 @@ type PRDiscoveryCandidate = Awaited<
   ReturnType<typeof workspaceMaintenanceService.findNeedingPRDiscovery>
 >[number];
 
-type PRDiscoveryClaim = Parameters<typeof prSnapshotService.attachDiscoveredPRAndRefresh>[2];
+type PRDiscoveryClaim = Parameters<typeof prSnapshotService.attachDiscoveredPRsAndRefresh>[2];
 
 interface ClaimablePRDiscoveryCandidate {
   workspace: PRDiscoveryCandidate;

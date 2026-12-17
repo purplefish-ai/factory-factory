@@ -369,15 +369,5 @@ class WorkspacePrEventAccessor {
       data: { state: EVENT.CANCELLED },
     });
   }
-  cancelWorkspace(workspaceId: string) {
-    return prisma.workspacePREvent.updateMany({
-      where: {
-        workspaceId,
-        state: EVENT.PENDING,
-        ...unclaimedDeliveryWhere,
-      },
-      data: { state: EVENT.CANCELLED },
-    });
-  }
 }
 export const workspacePrEventAccessor = new WorkspacePrEventAccessor();
