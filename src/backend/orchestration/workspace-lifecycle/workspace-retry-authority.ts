@@ -4,7 +4,12 @@ import { WorkspaceInitFenceError } from '@/backend/lib/workspace-init-fence-erro
 import { workspaceRetryAuthorityService } from '@/backend/services/agent-definition';
 import { eventSessionAuthority, EventSessionFenceError } from '@/backend/services/session';
 import { workspaceDataService } from '@/backend/services/workspace';
-import type { WorkspaceInitGuard, WorkspaceRetryAvailability } from '@/shared/workspace-init-retry';
+import {
+  MAX_WORKSPACE_INIT_RETRIES,
+  workspaceRetryBlocker,
+  type WorkspaceInitGuard,
+  type WorkspaceRetryAvailability,
+} from '@/shared/workspace-init-retry';
 
 type Workspace = {
   id: string;
@@ -119,20 +124,21 @@ async function capture(
 export async function readWorkspaceRetryAvailability(
   workspace: Workspace
 ): Promise<WorkspaceRetryAvailability> {
-  if (!(
-    workspace.status === 'FAILED' ||
-    (workspace.status === 'READY' && (!workspace.worktreePath || workspace.initErrorMessage))
-  )) {
+  const blocker = workspaceRetryBlocker(workspace);
+  if (blocker === 'NOT_RETRYABLE') {
     return blocked('NOT_RETRYABLE', 'Workspace setup does not need retrying.');
   }
-  if (workspace.status === 'FAILED' && workspace.archiveIncomplete) {
+  if (blocker === 'ARCHIVE_INCOMPLETE') {
     return blocked(
       'ARCHIVE_INCOMPLETE',
       'The archive did not finish, so setup cannot be retried. Archive the workspace again to finish.'
     );
   }
-  if (workspace.initRetryCount >= 3) {
-    return blocked('RETRY_LIMIT', 'Maximum setup retry attempts (3) exceeded.');
+  if (workspace.initRetryCount >= MAX_WORKSPACE_INIT_RETRIES) {
+    return blocked(
+      'RETRY_LIMIT',
+      `Maximum setup retry attempts (${MAX_WORKSPACE_INIT_RETRIES}) exceeded.`
+    );
   }
   try {
     const origin = await workspaceDataService.readEventOrigin({

@@ -24,10 +24,9 @@ import {
   eventLaunchIdentifierSchema,
   type EventWorkspaceIdentity,
 } from '@/shared/event-agent-launch';
-import type { WorkspaceInitGuard } from '@/shared/workspace-init-retry';
+import type { WorkspaceInitGuard, WorkspaceRetryTransition } from '@/shared/workspace-init-retry';
 import { selectWorkspacePR } from '@/shared/workspace-pr';
 import { Prisma, type Workspace } from '@prisma-gen/client';
-import { retryableFailedWorkspace } from './workspace-archive-incomplete';
 import { workspaceChildOriginAccessor } from './workspace-child-origin.accessor';
 import { deleteWorkspace } from './workspace-delete.accessor';
 import {
@@ -602,36 +601,10 @@ class WorkspaceAccessor {
     return workspaceRunScriptAccessor.findRunningWorkspaceIds();
   }
 
-  /**
-   * Conditional provisioning retry transition (FAILED -> PROVISIONING).
-   * Returns count=1 when retry is allowed and transition was applied.
-   */
-  startProvisioningRetryIfAllowed(
+  /** Claim one retry only if the same status and budget still permit it. */
+  retryInitIfAllowed(
     id: string,
-    maxRetries: number,
-    guard?: WorkspaceInitGuard
-  ): Promise<{ count: number }> {
-    return withWorkspaceInitGuard(id, guard, (transaction) =>
-      transaction.workspace.updateMany({
-        where: retryableFailedWorkspace(id, maxRetries),
-        data: {
-          status: 'PROVISIONING',
-          initRetryCount: { increment: 1 },
-          initStartedAt: new Date(),
-          initErrorMessage: null,
-          initScriptPid: null,
-        },
-      })
-    );
-  }
-
-  /**
-   * Conditional provisioning retry transition (READY -> PROVISIONING).
-   * Used when a workspace is READY+warning and the user retries the setup script.
-   * Returns count=1 when retry is allowed and transition was applied.
-   */
-  startProvisioningFromReadyIfAllowed(
-    id: string,
+    { from, to }: WorkspaceRetryTransition,
     maxRetries: number,
     guard?: WorkspaceInitGuard
   ): Promise<{ count: number }> {
@@ -639,37 +612,16 @@ class WorkspaceAccessor {
       transaction.workspace.updateMany({
         where: {
           id,
-          status: 'READY',
+          status: from,
           initRetryCount: { lt: maxRetries },
+          // An archive that began removal after the initial read wins the race.
+          ...(from === 'FAILED' && { archiveIncomplete: false }),
         },
         data: {
-          status: 'PROVISIONING',
+          status: to,
           initRetryCount: { increment: 1 },
-          initStartedAt: new Date(),
-          initErrorMessage: null,
-          initScriptPid: null,
-        },
-      })
-    );
-  }
-
-  /**
-   * Conditional reset transition (FAILED -> NEW).
-   * Returns count=1 when retry is allowed and transition was applied.
-   */
-  resetToNewIfAllowed(
-    id: string,
-    maxRetries: number,
-    guard?: WorkspaceInitGuard
-  ): Promise<{ count: number }> {
-    return withWorkspaceInitGuard(id, guard, (transaction) =>
-      transaction.workspace.updateMany({
-        where: retryableFailedWorkspace(id, maxRetries),
-        data: {
-          status: 'NEW',
-          initRetryCount: { increment: 1 },
-          initStartedAt: null,
-          initCompletedAt: null,
+          initStartedAt: to === 'NEW' ? null : new Date(),
+          ...(to === 'NEW' && { initCompletedAt: null }),
           initErrorMessage: null,
           initScriptPid: null,
         },

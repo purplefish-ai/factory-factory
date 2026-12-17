@@ -136,15 +136,7 @@ const workspaceMutationRules = {
     requireStaticPayload: false,
     fields: ['status', 'archiveAttemptId', 'archiveIncomplete', 'initErrorMessage'],
   },
-  startProvisioningRetryIfAllowed: {
-    type: 'static',
-    fields: ['status', 'initRetryCount', 'initStartedAt', 'initErrorMessage', 'initScriptPid'],
-  },
-  startProvisioningFromReadyIfAllowed: {
-    type: 'static',
-    fields: ['status', 'initRetryCount', 'initStartedAt', 'initErrorMessage', 'initScriptPid'],
-  },
-  resetToNewIfAllowed: {
+  retryInitIfAllowed: {
     type: 'static',
     fields: [
       'status',

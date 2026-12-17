@@ -2,6 +2,27 @@ import { z } from 'zod';
 import { initialAttemptSchema, initialDeliveryFenceSchema } from './event-agent-delivery';
 import { eventLaunchPreparationSchema } from './event-agent-preparation';
 
+export const MAX_WORKSPACE_INIT_RETRIES = 3;
+
+export type WorkspaceRetryTransition =
+  | { from: 'FAILED'; to: 'NEW' | 'PROVISIONING' }
+  | { from: 'READY'; to: 'PROVISIONING' };
+
+/** The write also checks the retry budget atomically with the transition. */
+export function workspaceRetryBlocker(workspace: {
+  status: string;
+  worktreePath: string | null;
+  initErrorMessage: string | null;
+  archiveIncomplete: boolean;
+}) {
+  if (workspace.status === 'FAILED') {
+    return workspace.archiveIncomplete ? 'ARCHIVE_INCOMPLETE' : null;
+  }
+  return workspace.status === 'READY' && (!workspace.worktreePath || workspace.initErrorMessage)
+    ? null
+    : 'NOT_RETRYABLE';
+}
+
 export const workspaceRetryAvailabilitySchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('AVAILABLE') }),
   z.object({
