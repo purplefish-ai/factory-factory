@@ -8,6 +8,7 @@ import type { AgentMessage } from '@/lib/chat-protocol';
 import { A2UI_BASIC_CATALOG_ID } from '@/shared/acp-protocol/protocol/widget-surface';
 import { createTestRoot } from '@/test-utils/react-root';
 import { AssistantMessageRenderer, LoadingIndicator } from './assistant-message-renderer';
+import { ThinkingCompletionProvider } from './thinking-completion-context';
 import { resolveWidgetSurface } from './widget-surface-tree';
 
 vi.mock('./widget-surface-tree', { spy: true });
@@ -500,6 +501,44 @@ it('links only answer text when a reply mixes thinking and text blocks', async (
     expect(container.textContent).toContain(raw);
     expect(container.textContent).toMatch(/Before.*Thinking.*Final.*report\.xlsx/s);
     expect(container.querySelector('strong')?.textContent).toContain('answer');
+  } finally {
+    await root.cleanup();
+  }
+});
+
+it('shows progress only for trailing reasoning in an active assistant message', async () => {
+  const root = createTestRoot();
+  const thinking = [
+    { type: 'thinking' as const, thinking: 'First step' },
+    { type: 'thinking' as const, thinking: 'Second step' },
+  ];
+  const render = (answered: boolean) =>
+    act(() =>
+      root.render(
+        <ThinkingCompletionProvider running lastThinkingMessageId="active">
+          <AssistantMessageRenderer
+            messageId="active"
+            message={{
+              type: 'assistant',
+              message: {
+                role: 'assistant',
+                content: answered ? [...thinking, { type: 'text', text: 'Answer' }] : thinking,
+              },
+            }}
+          />
+        </ThinkingCompletionProvider>
+      )
+    );
+  try {
+    await render(false);
+    const spinners = root.container.querySelectorAll('[data-slot="spinner"]');
+    expect(spinners).toHaveLength(1);
+    const lastBlock = root.container.lastElementChild;
+    expect(lastBlock?.textContent).toContain('Second step');
+    expect(lastBlock?.querySelector('[data-slot="spinner"]')).toBe(spinners[0]);
+    await render(true);
+    expect(root.container.querySelector('[data-slot="spinner"]')).toBeNull();
+    expect(root.container.textContent).toContain('Answer');
   } finally {
     await root.cleanup();
   }

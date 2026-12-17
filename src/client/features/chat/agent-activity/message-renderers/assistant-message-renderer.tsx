@@ -209,7 +209,12 @@ export const AssistantMessageRenderer = memo(function AssistantMessageRenderer({
   ) {
     return splitAssistantContent(content).map(({ type, start, lines }) =>
       type === 'thinking' ? (
-        <ThinkingRenderer key={start} text={lines.join('\n')} {...textProps} />
+        <ThinkingRenderer
+          key={start}
+          text={lines.join('\n')}
+          {...textProps}
+          messageId={start === content.length - 1 ? messageId : undefined}
+        />
       ) : (
         <TextRenderer key={start} text={lines.join('\n')} assistantFileCitations {...textProps} />
       )
