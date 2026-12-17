@@ -26,7 +26,7 @@ function SteeringFixture({
       reduce(action);
     },
     stateRef,
-    dbSessionIdRef: useRef('session'),
+    visitRef: useRef({ dbSessionId: 'session' }),
     inputAttachmentsRef: useRef([]),
     onClearInput,
   });
