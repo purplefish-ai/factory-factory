@@ -4,6 +4,7 @@ import { WorkspaceInitFenceError } from '@/backend/lib/workspace-init-fence-erro
 import { workspaceRetryAuthorityService } from '@/backend/services/agent-definition';
 import { eventSessionAuthority, EventSessionFenceError } from '@/backend/services/session';
 import { workspaceDataService } from '@/backend/services/workspace';
+import type { WorkspaceStatus } from '@/shared/core/enums';
 import {
   MAX_WORKSPACE_INIT_RETRIES,
   workspaceRetryBlocker,
@@ -14,7 +15,7 @@ import {
 type Workspace = {
   id: string;
   projectId: string;
-  status: string;
+  status: WorkspaceStatus;
   worktreePath: string | null;
   archiveIncomplete: boolean;
   initErrorMessage: string | null;

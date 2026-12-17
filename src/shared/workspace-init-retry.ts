@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { WorkspaceStatus } from './core/enums';
 import { initialAttemptSchema, initialDeliveryFenceSchema } from './event-agent-delivery';
 import { eventLaunchPreparationSchema } from './event-agent-preparation';
 
@@ -10,7 +11,7 @@ export type WorkspaceRetryTransition =
 
 /** The write also checks the retry budget atomically with the transition. */
 export function workspaceRetryBlocker(workspace: {
-  status: string;
+  status: WorkspaceStatus;
   worktreePath: string | null;
   initErrorMessage: string | null;
   archiveIncomplete: boolean;
