@@ -251,32 +251,32 @@ describe('WorkspaceDetailContainer transcript composition', () => {
   ] as const)('sets viewport activity for selected tab %s', async (tabId, active) => {
     mocks.panel.activeTabId = tabId;
     await render();
-    expect(latest().chat.transcript.scroll.active).toBe(active);
-    expect(latest().chat.transcript.scroll.ready).toBe(true);
+    expect(latest().chat.scroll.active).toBe(active);
+    expect(latest().chat.scroll.ready).toBe(true);
   });
 
   it('keeps chat active when the right panel opens over it', async () => {
     mocks.panel.rightPanelVisible = true;
     await render();
     expect(latest().rightPanelVisible).toBe(true);
-    expect(latest().chat.transcript.scroll.active).toBe(true);
+    expect(latest().chat.scroll.active).toBe(true);
   });
 
   it('suspends and resumes the same mounted transcript as the visible pane changes', async () => {
     await render();
-    expect(latest().chat.transcript.scroll.active).toBe(true);
+    expect(latest().chat.scroll.active).toBe(true);
     for (const tabId of ['file-a', 'diff-a', 'subagent-a']) {
       mocks.panel.activeTabId = tabId;
       await render();
-      expect(latest().chat.transcript.scroll.active).toBe(false);
-      expect(latest().chat.transcript.scroll.identity).toBe('workspace-one/main/session-a');
+      expect(latest().chat.scroll.active).toBe(false);
+      expect(latest().chat.scroll.identity).toBe('workspace-one/main/session-a');
     }
     mocks.panel.activeTabId = 'removed-tab';
     await render();
-    expect(latest().chat.transcript.scroll.active).toBe(true);
+    expect(latest().chat.scroll.active).toBe(true);
     mocks.panel.activeTabId = 'chat';
     await render();
-    expect(latest().chat.transcript.scroll.active).toBe(true);
+    expect(latest().chat.scroll.active).toBe(true);
   });
 
   it('passes the persistence snapshot and committed callback to the transcript', async () => {
@@ -286,34 +286,32 @@ describe('WorkspaceDetailContainer transcript composition', () => {
       sessionId: 'session-a',
     });
     expect(mocks.useChatWebSocket).toHaveBeenCalledWith({ dbSessionId: 'session-a' });
-    expect(latest().chat.transcript.scroll).toMatchObject({
+    expect(latest().chat.scroll).toMatchObject({
       identity: 'workspace-one/main/session-a',
       initialIntent: 'following',
       active: true,
       ready: true,
     });
-    expect(latest().chat.transcript.scroll.initialPosition).toBe(mocks.persistence.initialPosition);
-    expect(latest().chat.transcript.scroll.onPositionChange).toBe(
-      mocks.persistence.onPositionChange
-    );
+    expect(latest().chat.scroll.initialPosition).toBe(mocks.persistence.initialPosition);
+    expect(latest().chat.scroll.onPositionChange).toBe(mocks.persistence.onPositionChange);
   });
 
   it('waits for persistence even when the selected runtime has already hydrated', async () => {
     mocks.persistence.ready = false;
     await render();
-    expect(latest().chat.transcript.scroll.ready).toBe(false);
+    expect(latest().chat.scroll.ready).toBe(false);
     mocks.persistence.ready = true;
     await render();
-    expect(latest().chat.transcript.scroll.ready).toBe(true);
+    expect(latest().chat.scroll.ready).toBe(true);
   });
 
   it('does not activate readiness for null selection even when both identity markers are null', async () => {
     mocks.selectedSessionId = null;
     mocks.transport.runtimeSessionId = null;
     await render();
-    expect(latest().chat.session.sessionId).toBeNull();
-    expect(latest().chat.transcript.scroll.ready).toBe(false);
-    expect(latest().chat.transcript.scroll.identity).toBe('workspace-one/main/none');
+    expect(latest().chat.sessionId).toBeNull();
+    expect(latest().chat.scroll.ready).toBe(false);
+    expect(latest().chat.scroll.identity).toBe('workspace-one/main/none');
   });
 
   // Regression: the chat reducer keeps the previous session's queue until the
@@ -340,21 +338,19 @@ describe('WorkspaceDetailContainer transcript composition', () => {
 
   it('rejects the previous session snapshot on the selection render before transport passive cleanup', async () => {
     await render();
-    expect(latest().chat.transcript.scroll.ready).toBe(true);
+    expect(latest().chat.scroll.ready).toBe(true);
     captures.length = 0;
     mocks.selectedSessionId = 'session-b';
     await render();
     const selectionRender = captures[0];
     expect(selectionRender?.passiveTransportSessionId).toBe('session-a');
-    expect(selectionRender?.props.chat.session.sessionId).toBe('session-b');
-    expect(selectionRender?.props.chat.transcript.scroll.identity).toBe(
-      'workspace-one/main/session-b'
-    );
-    expect(selectionRender?.props.chat.transcript.scroll.ready).toBe(false);
+    expect(selectionRender?.props.chat.sessionId).toBe('session-b');
+    expect(selectionRender?.props.chat.scroll.identity).toBe('workspace-one/main/session-b');
+    expect(selectionRender?.props.chat.scroll.ready).toBe(false);
     expect(mocks.useChatWebSocket).toHaveBeenLastCalledWith({ dbSessionId: 'session-b' });
     mocks.transport.runtimeSessionId = 'session-b';
     await render();
-    expect(latest().chat.transcript.scroll.ready).toBe(true);
+    expect(latest().chat.scroll.ready).toBe(true);
   });
 
   it.each([
@@ -382,27 +378,27 @@ describe('WorkspaceDetailContainer transcript composition', () => {
     mocks.transport.sessionRuntime.phase = 'loading';
     mocks.transport.runtimeSessionId = null;
     await render();
-    expect(latest().chat.transcript.scroll.ready).toBe(false);
+    expect(latest().chat.scroll.ready).toBe(false);
     mocks.transport.connected = connected;
     mocks.transport.sessionStatus.phase = 'ready';
     mocks.transport.sessionRuntime.phase = phase;
     mocks.transport.runtimeSessionId = runtimeSessionId;
     await render();
-    expect(latest().chat.session.status.phase).toBe('ready');
-    expect(latest().chat.session.runtime.phase).toBe(phase);
-    expect(latest().chat.transcript.scroll.ready).toBe(false);
+    expect(latest().chat.sessionStatus.phase).toBe('ready');
+    expect(latest().chat.sessionRuntime.phase).toBe(phase);
+    expect(latest().chat.scroll.ready).toBe(false);
     mocks.transport.runtimeSessionId = 'session-a';
     await render();
-    expect(latest().chat.transcript.scroll.ready).toBe(true);
+    expect(latest().chat.scroll.ready).toBe(true);
   });
 
   it('retains hydrated readiness through a disconnect when the snapshot identity remains valid', async () => {
     await render();
-    expect(latest().chat.transcript.scroll.ready).toBe(true);
+    expect(latest().chat.scroll.ready).toBe(true);
     mocks.transport.connected = false;
     await render();
-    expect(latest().chat.session.connected).toBe(false);
-    expect(latest().chat.transcript.scroll.ready).toBe(true);
+    expect(latest().chat.connected).toBe(false);
+    expect(latest().chat.scroll.ready).toBe(true);
   });
 
   it('updates transcript identity on workspace changes and waits for the new persistence snapshot', async () => {
@@ -414,11 +410,11 @@ describe('WorkspaceDetailContainer transcript composition', () => {
       workspaceId: 'workspace-two',
       sessionId: 'session-a',
     });
-    expect(latest().chat.transcript.scroll.identity).toBe('workspace-two/main/session-a');
-    expect(latest().chat.transcript.scroll.ready).toBe(false);
+    expect(latest().chat.scroll.identity).toBe('workspace-two/main/session-a');
+    expect(latest().chat.scroll.ready).toBe(false);
     mocks.persistence.ready = true;
     await render();
-    expect(latest().chat.transcript.scroll.ready).toBe(true);
+    expect(latest().chat.scroll.ready).toBe(true);
   });
 
   it('clears the requested inactive session before closing it without changing selected-session identity', async () => {
@@ -429,6 +425,6 @@ describe('WorkspaceDetailContainer transcript composition', () => {
     expect(mocks.persistence.clearSession.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.closeSession.mock.invocationCallOrder[0]!
     );
-    expect(latest().chat.session.sessionId).toBe('session-a');
+    expect(latest().chat.sessionId).toBe('session-a');
   });
 });

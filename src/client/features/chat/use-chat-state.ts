@@ -73,8 +73,6 @@ export interface UseChatStateReturn extends Omit<ChatState, 'queuedMessages'> {
   handleDisconnected: () => void;
   // Dispatch function for actions
   dispatch: React.Dispatch<ChatAction>;
-  // Refs for UI
-  inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }
 
 // =============================================================================
@@ -105,8 +103,6 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
 
   const sessionContextRef = useLatestRef(sessionContext);
 
-  // Refs
-  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   // Latest committed values for stable callbacks. Handlers may write the state
   // they are about to commit, so a second call in the same event sees it.
   const dbSessionIdRef = useLatestRef(dbSessionId);
@@ -262,6 +258,5 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
     handleMessage,
     handleDisconnected,
     dispatch,
-    inputRef,
   };
 }

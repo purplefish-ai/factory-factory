@@ -143,12 +143,12 @@ const sessionRuntime: SessionRuntimeState = {
 };
 // Every prop here is a stable reference, as the chat reducer provides them.
 const baseProps = chatContentProps({
-  session: { status: { phase: 'running' }, runtime: sessionRuntime },
-  transcript: {
-    messages: [assistantMessage('m1', 'Hel')],
-    scroll: { ...CHAT_CONTENT_DEFAULTS.transcript.scroll, ready: false },
-  },
-  composer: { capabilities, capabilitiesLoaded: true },
+  sessionStatus: { phase: 'running' },
+  sessionRuntime,
+  messages: [assistantMessage('m1', 'Hel')],
+  scroll: { ...CHAT_CONTENT_DEFAULTS.scroll, ready: false },
+  chatCapabilities: capabilities,
+  chatCapabilitiesLoaded: true,
 });
 
 let root: Root;
@@ -199,7 +199,7 @@ it('does not re-render the composer while a session streams', () => {
   let text = 'Hel';
   for (const chunk of ['lo', ', ', 'wor', 'ld', '!']) {
     text += chunk;
-    render({ transcript: { messages: [assistantMessage('m1', text)], latestThinking: text } });
+    render({ messages: [assistantMessage('m1', text)], latestThinking: text });
   }
 
   expect(renderCounts()).toEqual(initial);
@@ -209,7 +209,7 @@ it('keeps the composer controls memoized when only usage changes', () => {
   render();
   const before = renderCounts();
 
-  render({ composer: { tokenStats: { ...createEmptyTokenStats(), inputTokens: 1200 } } });
+  render({ tokenStats: { ...createEmptyTokenStats(), inputTokens: 1200 } });
 
   expect(renderCounts()).toEqual({
     ...before,
@@ -236,7 +236,7 @@ it('still re-renders the composer when its inputs change', () => {
   expect(probes.voiceToggle.mock.lastCall?.[0]).toMatchObject({ running: true, disabled: false });
   const before = renderCounts();
 
-  render({ session: { status: { phase: 'ready' } } });
+  render({ sessionStatus: { phase: 'ready' } });
 
   expect(probes.voiceToggle.mock.lastCall?.[0]).toMatchObject({ running: false, disabled: false });
   const after = renderCounts();

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from 'react';
+import { act, useRef } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useChatState } from '@/client/features/chat/use-chat-state';
@@ -48,7 +48,8 @@ const navigation: AppNavigationData = {
 
 function MainChat({ sessionId, running }: { sessionId: string; running: boolean }) {
   const chat = useChatState({ dbSessionId: sessionId, send: () => true });
-  const { inputAttachments: attachments, setInputAttachments: setAttachments, inputRef } = chat;
+  const { inputAttachments: attachments, setInputAttachments: setAttachments } = chat;
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   return (
     <WorkspaceChatImageDropZone
       workspaceId="workspace"
