@@ -800,6 +800,8 @@ export const DecisionAfterTurn: Story = {
       '/projects/demo/workspaces/ws-1?session=billing&message=invoice-options'
     );
     await expect(canvas.getByRole('img', { name: 'Unread request' })).toBeVisible();
+    await expect(canvas.queryByText('Your turn')).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Open chat')).not.toBeInTheDocument();
     const done = canvas.getByRole('button', { name: 'Mark done' });
     await expect(done).toBeVisible();
     await expect(done.getBoundingClientRect().right).toBeLessThanOrEqual(
@@ -822,6 +824,49 @@ export const DecisionAfterTurn: Story = {
     await waitFor(() =>
       expect(undoDecision).toHaveBeenCalledWith({ sessionId: 'billing', token: undoToken })
     );
+  },
+};
+
+const billingAnswer = 'Invoices use the billing address saved at checkout.';
+
+export const AnswerAvailable: Story = {
+  parameters: DecisionAfterTurn.parameters,
+  args: {
+    projectSlug: 'demo',
+    workspace: {
+      ...DecisionAfterTurn.args.workspace,
+      name: 'Check the address on international invoices',
+      branchName: 'feature/international-invoice-address',
+      statusReason: {
+        code: 'ANSWER_AVAILABLE',
+        tone: 'attention',
+        needsUser: true,
+        label: billingAnswer,
+      },
+      sessionSummaries: DecisionAfterTurn.args.workspace.sessionSummaries.map((session) => ({
+        ...session,
+        inferredAction: {
+          kind: 'reply',
+          text: billingAnswer,
+          turnId: 'address-turn',
+          sourceMessageId: 'address-answer',
+          timestamp: session.updatedAt,
+        },
+      })),
+    },
+  },
+  render: DecisionAfterTurn.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(billingAnswer)).toBeVisible();
+    await expect(canvas.getByRole('link')).toHaveAttribute(
+      'href',
+      '/projects/demo/workspaces/ws-1?session=billing&message=address-answer'
+    );
+    await expect(canvas.queryByText('Your turn')).not.toBeInTheDocument();
+    const done = canvas.getByRole('button', { name: 'Mark done' });
+    await expect(done).toBeVisible();
+    await expect(done).toHaveTextContent(/^$/);
   },
 };
 
@@ -872,6 +917,11 @@ export const AttentionWithPRAndBranch: Story = {
     await expect(branch).toHaveTextContent(/^navigate-workspaces-keyboard$/);
     const prBox = pr.getBoundingClientRect();
     const branchBox = branch.getBoundingClientRect();
+    const doneBox = done.getBoundingClientRect();
+    await expect(branchBox.right).toBeLessThanOrEqual(doneBox.left);
+    await expect(
+      Math.abs(doneBox.top + doneBox.height / 2 - (branchBox.top + branchBox.height / 2))
+    ).toBeLessThan(2);
     await expect(
       Math.abs(prBox.top + prBox.height / 2 - (branchBox.top + branchBox.height / 2))
     ).toBeLessThan(2);

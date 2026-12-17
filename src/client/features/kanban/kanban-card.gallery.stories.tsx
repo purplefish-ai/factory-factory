@@ -11,6 +11,7 @@ type CardArgs = ComponentProps<typeof KanbanCard>;
  * less its padding), for reviewing the card's design as a whole.
  */
 const GALLERY: Array<[string, Partial<CardArgs>]> = [
+  ['Answer available', cards.AnswerAvailable.args],
   ['Needs a reply', cards.AttentionWithPRAndBranch.args],
   ['Decision after a turn', cards.DecisionAfterTurn.args],
   ['Working', cards.Working.args],

@@ -7,6 +7,7 @@ import { memo, useState } from 'react';
 import { Link } from 'react-router';
 import { AttentionIndicator } from '@/client/components/attention-indicator';
 import { IconButton } from '@/client/components/icon-button';
+import { MarkAttentionDone } from '@/client/components/mark-attention-done';
 import { WorkspaceLinksRow } from '@/client/components/workspace-links-row';
 import { UnreadMailBadge } from '@/client/features/inbox';
 import {
@@ -205,7 +206,7 @@ function CardMetaLine({
     return null;
   }
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/75">
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/75">
       <WorkspaceLinksRow data-testid="issue-pr-row" workspace={workspace}>
         {familyLinks && <CardFamilyLinks workspace={workspace} projectSlug={projectSlug} />}
       </WorkspaceLinksRow>
@@ -532,7 +533,12 @@ export const KanbanCard = memo(function KanbanCard({
         {sessionRuntimeError && <CardError message={sessionRuntimeError} />}
         {setupError && <CardError message={setupError} />}
         {!selectionMode && <CardActions workspace={workspace} projectSlug={projectSlug} />}
-        <CardMetaLine workspace={workspace} projectSlug={projectSlug} showBranch={showBranch} />
+        <div className="flex items-center justify-end gap-2 empty:hidden">
+          <CardMetaLine workspace={workspace} projectSlug={projectSlug} showBranch={showBranch} />
+          {!selectionMode && status.needsUser && (
+            <MarkAttentionDone workspace={workspace} variant="outline" />
+          )}
+        </div>
       </CardContent>
     </Card>
   );
