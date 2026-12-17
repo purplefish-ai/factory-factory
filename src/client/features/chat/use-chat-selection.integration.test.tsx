@@ -52,7 +52,7 @@ function SelectionHarness({
   send: (message: unknown) => boolean;
   chatRef: { current: UseChatStateReturn | undefined };
 }) {
-  chatRef.current = useChatState({ dbSessionId: sessionId, send, connected: true });
+  chatRef.current = useChatState({ dbSessionId: sessionId, send });
   return null;
 }
 

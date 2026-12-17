@@ -27,7 +27,6 @@ import type {
   PendingMessageContent,
   PendingRequest,
   SessionStatus,
-  ToolProgressInfo,
 } from './reducer';
 import type { SendMessageOptions } from './use-chat-actions';
 import { useChatState } from './use-chat-state';
@@ -89,7 +88,6 @@ export interface UseChatWebSocketReturn {
   runtimeSessionId: string | null;
   /** Current transport has accepted its own hydration, distinct from retained browsing state. */
   controlsHydrated: boolean;
-  gitBranch: string | null;
   // Pending interactive request (permission or user question)
   pendingRequest: PendingRequest;
   // Chat settings
@@ -109,8 +107,6 @@ export interface UseChatWebSocketReturn {
   pendingMessages: Map<string, PendingMessageContent>;
   // Context compaction state
   isCompacting: boolean;
-  // Task notifications from SDK
-  taskNotifications: { id: string; message: string; timestamp: string }[];
   // Slash commands from CLI initialize response
   slashCommands: CommandInfo[];
   // Whether slash commands have finished loading for this session
@@ -122,8 +118,6 @@ export interface UseChatWebSocketReturn {
   acpPlans: AcpPlanCollection | null;
   // ACP agent-provided config options for config selector UI
   acpConfigOptions: AcpConfigOption[] | null;
-  // Tool progress map (includes ACP locations for click-to-open)
-  toolProgress: Map<string, ToolProgressInfo>;
   // Actions
   sendMessage: (text: string, options?: SendMessageOptions) => void;
   stopChat: () => void;
@@ -214,7 +208,6 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
   const chat = useChatState({
     dbSessionId,
     send: useCallback<WebSocketSend>((message, options) => sendRef.current(message, options), []),
-    connected: false, // Transport lifecycle is forwarded through handleDisconnected below.
   });
   // The hydration markers are reducer state: SESSION_HYDRATED records one, and a
   // session switch (SESSION_SWITCH_START) clears both, so switching A -> B -> A
@@ -440,7 +433,6 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     sessionStatus: chat.sessionStatus,
     processStatus: chat.processStatus,
     sessionRuntime: chat.sessionRuntime,
-    gitBranch: chat.gitBranch,
     pendingRequest: chat.pendingRequest,
     chatSettings: chat.chatSettings,
     chatCapabilities: chat.chatCapabilities,
@@ -452,14 +444,12 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     latestThinking: chat.latestThinking,
     pendingMessages: chat.pendingMessages,
     isCompacting: chat.isCompacting,
-    taskNotifications: chat.taskNotifications,
     slashCommands: chat.slashCommands,
     slashCommandsLoaded: chat.slashCommandsLoaded,
     tokenStats: chat.tokenStats,
     acpPlan: chat.acpPlan,
     acpPlans: chat.acpPlans,
     acpConfigOptions: chat.acpConfigOptions,
-    toolProgress: chat.toolProgress,
     // Actions from chat
     sendMessage: chat.sendMessage,
     stopChat: chat.stopChat,

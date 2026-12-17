@@ -10,11 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatSettings, MessageAttachment } from '@/lib/chat-protocol';
 import { DEFAULT_CHAT_SETTINGS } from '@/lib/chat-protocol';
 import {
-  clearAllSessionData,
   clearDraft,
   clearInputAttachments,
-  clearSettings,
-  loadAllSessionData,
   loadDraft,
   loadInputAttachments,
   loadSettings,
@@ -261,26 +258,6 @@ describe('settings persistence', () => {
     });
   });
 
-  describe('clearSettings', () => {
-    it('should not clear for null sessionId', () => {
-      clearSettings(null);
-      expect(mockSessionStorage.removeItem).not.toHaveBeenCalled();
-    });
-
-    it('should remove settings from storage', () => {
-      mockStorage.set('chat-settings-session-123', JSON.stringify(DEFAULT_CHAT_SETTINGS));
-      clearSettings('session-123');
-      expect(mockStorage.has('chat-settings-session-123')).toBe(false);
-    });
-
-    it('should silently handle storage errors', () => {
-      mockSessionStorage.removeItem.mockImplementationOnce(() => {
-        throw new Error('Storage error');
-      });
-      expect(() => clearSettings('session-123')).not.toThrow();
-    });
-  });
-
   describe('loadSettingsWithDefaults', () => {
     it('should return defaults for null sessionId', () => {
       const result = loadSettingsWithDefaults(null);
@@ -418,81 +395,6 @@ describe('input attachment persistence', () => {
       const result = clearInputAttachments('session-123');
 
       expect(result).toEqual({ ok: false, operation: 'clear' });
-    });
-  });
-});
-
-// =============================================================================
-// Session Cleanup Tests
-// =============================================================================
-
-describe('session cleanup', () => {
-  describe('clearAllSessionData', () => {
-    it('should not clear anything for null sessionId', () => {
-      clearAllSessionData(null);
-      expect(mockSessionStorage.removeItem).not.toHaveBeenCalled();
-    });
-
-    it('should clear draft and settings for session', () => {
-      mockStorage.set('chat-draft-session-123', 'draft');
-      mockStorage.set('chat-attachments-session-123', JSON.stringify(sampleAttachments));
-      mockStorage.set('chat-settings-session-123', JSON.stringify(DEFAULT_CHAT_SETTINGS));
-
-      clearAllSessionData('session-123');
-
-      expect(mockStorage.has('chat-draft-session-123')).toBe(false);
-      expect(mockStorage.has('chat-attachments-session-123')).toBe(false);
-      expect(mockStorage.has('chat-settings-session-123')).toBe(false);
-    });
-  });
-
-  describe('loadAllSessionData', () => {
-    it('should return defaults for null sessionId', () => {
-      const result = loadAllSessionData(null);
-      expect(result).toEqual({
-        draft: '',
-        inputAttachments: [],
-        settings: DEFAULT_CHAT_SETTINGS,
-      });
-    });
-
-    it('should return defaults when nothing stored', () => {
-      const result = loadAllSessionData('session-123');
-      expect(result).toEqual({
-        draft: '',
-        inputAttachments: [],
-        settings: DEFAULT_CHAT_SETTINGS,
-      });
-    });
-
-    it('should return all stored data', () => {
-      const settings: ChatSettings = {
-        ...DEFAULT_CHAT_SETTINGS,
-        selectedModel: 'sonnet',
-        thinkingEnabled: true,
-        planModeEnabled: false,
-      };
-
-      mockStorage.set('chat-draft-session-123', 'My draft');
-      mockStorage.set('chat-attachments-session-123', JSON.stringify(sampleAttachments));
-      mockStorage.set('chat-settings-session-123', JSON.stringify(settings));
-
-      const result = loadAllSessionData('session-123');
-
-      expect(result.draft).toBe('My draft');
-      expect(result.inputAttachments).toEqual(sampleAttachments);
-      expect(result.settings).toEqual(settings);
-    });
-
-    it('should return partial data when some items invalid', () => {
-      mockStorage.set('chat-draft-session-123', 'My draft');
-      mockStorage.set('chat-settings-session-123', 'invalid json'); // Invalid
-
-      const result = loadAllSessionData('session-123');
-
-      expect(result.draft).toBe('My draft');
-      expect(result.inputAttachments).toEqual([]);
-      expect(result.settings).toEqual(DEFAULT_CHAT_SETTINGS); // Falls back to defaults
     });
   });
 });

@@ -67,7 +67,6 @@ function applyRuntime(state: ChatState, runtime: ChatState['sessionRuntime']): C
 
   return {
     ...next,
-    toolProgress: new Map(),
     isCompacting: false,
   };
 }

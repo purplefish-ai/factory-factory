@@ -34,7 +34,6 @@ export type {
   AcpConfigOptionValue,
   AcpPlanEntry,
   AcpPlanState,
-  AcpToolLocation,
   ChatAction,
   ChatState,
   PendingMessageContent,
@@ -43,8 +42,6 @@ export type {
   RejectedMessageInfo,
   SessionStatus,
   StreamDeltaAction,
-  TaskNotification,
-  ToolProgressInfo,
 } from './types';
 export { createActionFromWebSocketMessage, createInitialChatState };
 

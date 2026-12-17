@@ -71,14 +71,6 @@ function createUserQuestionAction(message: MessageOf<'user_question'>): ChatActi
   };
 }
 
-function createTaskNotificationAction(message: MessageOf<'task_notification'>): ChatAction {
-  const parsed = parseAcpPlanNotification(message.message);
-  if (parsed) {
-    return { type: 'ACP_PLAN_UPDATE', payload: { entries: parsed.entries } };
-  }
-  return { type: 'SDK_TASK_NOTIFICATION', payload: { message: message.message } };
-}
-
 function createSessionEventAction(
   event: Exclude<SessionDeltaEvent, { type: 'acp_plan_operation' | 'acp_plan_snapshot' }>
 ): ChatAction | null {
@@ -148,21 +140,11 @@ function createSessionEventAction(
         },
       };
     case 'tool_progress':
-      // Only timed updates for a named tool are tracked; in-progress ACP updates omit timing.
-      return event.tool_name && event.elapsed_time_seconds !== undefined
-        ? {
-            type: 'SDK_TOOL_PROGRESS',
-            payload: {
-              toolUseId: event.tool_use_id,
-              toolName: event.tool_name,
-              elapsedSeconds: event.elapsed_time_seconds,
-              acpLocations: event.acpLocations,
-              acpKind: event.acpKind,
-            },
-          }
-        : null;
-    case 'task_notification':
-      return createTaskNotificationAction(event);
+      return null;
+    case 'task_notification': {
+      const plan = parseAcpPlanNotification(event.message);
+      return plan ? { type: 'ACP_PLAN_UPDATE', payload: { entries: plan.entries } } : null;
+    }
     case 'compact_boundary':
       return { type: 'COMPACT_BOUNDARY' };
     case 'compacting_start':

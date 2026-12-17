@@ -166,52 +166,9 @@ export function persistSettings(sessionId: string | null, settings: ChatSettings
 }
 
 /**
- * Clear chat settings from sessionStorage for a specific session.
- */
-export function clearSettings(sessionId: string | null): void {
-  if (sessionId) {
-    removeStorageItem(`${SETTINGS_KEY_PREFIX}${sessionId}`, 'session');
-  }
-}
-
-/**
  * Load settings with fallback to defaults.
  */
 export function loadSettingsWithDefaults(sessionId: string | null): ChatSettings {
   const stored = loadSettings(sessionId);
   return stored ?? DEFAULT_CHAT_SETTINGS;
-}
-
-// =============================================================================
-// Session Cleanup
-// =============================================================================
-
-/**
- * Clear all persisted data for a specific session.
- * Call this when switching sessions to avoid stale data.
- */
-export function clearAllSessionData(sessionId: string | null): void {
-  clearDraft(sessionId);
-  clearInputAttachments(sessionId);
-  clearSettings(sessionId);
-}
-
-/**
- * Load all persisted data for a session.
- * Returns an object with all session-related persisted state.
- *
- * Note: Queue is managed on the backend and restored via WebSocket.
- */
-export interface PersistedSessionData {
-  draft: string;
-  inputAttachments: MessageAttachment[];
-  settings: ChatSettings;
-}
-
-export function loadAllSessionData(sessionId: string | null): PersistedSessionData {
-  return {
-    draft: loadDraft(sessionId),
-    inputAttachments: loadInputAttachments(sessionId),
-    settings: loadSettingsWithDefaults(sessionId),
-  };
 }

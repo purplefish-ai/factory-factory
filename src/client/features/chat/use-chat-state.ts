@@ -11,17 +11,7 @@
  * Message queue is managed on the backend - frontend sends queue_message and
  * receives message_state_changed events for state transitions. On connect,
  * session_snapshot or session_replay_batch restores full state.
- *
- * Usage:
- * ```ts
- * const { connected, send } = useWebSocketTransport({ url, onMessage: handleMessage });
- * const chatState = useChatState({
- *   dbSessionId,
- *   send,
- *   connected,
- * });
- * // Pass chatState.handleMessage to transport's onMessage callback
- * ```
+ * The transport forwards frames to handleMessage and disconnects to handleDisconnected.
  */
 
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
@@ -53,8 +43,6 @@ export interface UseChatStateOptions {
   dbSessionId: string | null;
   /** Send function from WebSocket transport. */
   send: WebSocketSend;
-  /** Connection state from WebSocket transport. */
-  connected: boolean;
 }
 
 export interface UseChatStateReturn extends Omit<ChatState, 'queuedMessages'> {
@@ -87,8 +75,6 @@ export interface UseChatStateReturn extends Omit<ChatState, 'queuedMessages'> {
   dispatch: React.Dispatch<ChatAction>;
   // Refs for UI
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
-  // Connection state (passed through from transport)
-  connected: boolean;
 }
 
 // =============================================================================
@@ -96,7 +82,7 @@ export interface UseChatStateReturn extends Omit<ChatState, 'queuedMessages'> {
 // =============================================================================
 
 export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
-  const { dbSessionId, send, connected } = options;
+  const { dbSessionId, send } = options;
 
   // Reducer for chat state. Every dispatch goes through the coalescer, so
   // stream deltas buffered in the current window reach the reducer before any
@@ -142,14 +128,6 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
       persistSettings(dbSessionIdRef.current, stateRef.current.chatSettings);
     }
   }, [dispatch, sessionContext]);
-
-  const wasConnectedRef = useRef(connected);
-  useEffect(() => {
-    if (wasConnectedRef.current && !connected) {
-      handleDisconnected();
-    }
-    wasConnectedRef.current = connected;
-  }, [connected, handleDisconnected]);
 
   // =============================================================================
   // Session Switching Hook
@@ -275,7 +253,6 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
     ...state,
     acpConfigOptions,
     queuedMessages,
-    connected,
     ...actions,
     inputDraft,
     setInputDraft,

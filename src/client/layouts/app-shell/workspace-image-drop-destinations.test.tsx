@@ -47,7 +47,7 @@ const navigation: AppNavigationData = {
 };
 
 function MainChat({ sessionId, running }: { sessionId: string; running: boolean }) {
-  const chat = useChatState({ dbSessionId: sessionId, send: () => true, connected: true });
+  const chat = useChatState({ dbSessionId: sessionId, send: () => true });
   const { inputAttachments: attachments, setInputAttachments: setAttachments, inputRef } = chat;
   return (
     <WorkspaceChatImageDropZone

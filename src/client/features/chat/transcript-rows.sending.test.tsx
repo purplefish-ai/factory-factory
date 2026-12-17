@@ -9,7 +9,7 @@ import { TranscriptRenderingFixture } from './transcript-rendering.test-harness'
 import { useChatState, type UseChatStateReturn } from './use-chat-state';
 
 function SendingHarness({ chatRef }: { chatRef: { current: UseChatStateReturn | null } }) {
-  const chat = useChatState({ dbSessionId: 'session-A', connected: true, send: () => true });
+  const chat = useChatState({ dbSessionId: 'session-A', send: () => true });
   chatRef.current = chat;
   return (
     <>

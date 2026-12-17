@@ -19,7 +19,7 @@ function Harness({
   chatRef: { current: UseChatStateReturn | undefined };
   send: (message: unknown) => boolean;
 }) {
-  chatRef.current = useChatState({ dbSessionId: sessionId, connected: true, send });
+  chatRef.current = useChatState({ dbSessionId: sessionId, send });
   return null;
 }
 

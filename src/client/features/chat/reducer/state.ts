@@ -8,7 +8,6 @@ export function createBaseResetState(): Pick<
   | 'messages'
   | 'transcriptHistory'
   | 'transcriptPageBoundaries'
-  | 'gitBranch'
   | 'pendingRequest'
   | 'toolUseIdToIndex'
   | 'agentMessageOrderToIndex'
@@ -20,9 +19,6 @@ export function createBaseResetState(): Pick<
   | 'pendingSteer'
   | 'lastRejectedMessage'
   | 'isCompacting'
-  | 'toolProgress'
-  | 'hasCompactBoundary'
-  | 'taskNotifications'
   | 'tokenStats'
   | 'countedResultOrders'
   | 'acpPlan'
@@ -33,7 +29,6 @@ export function createBaseResetState(): Pick<
     messages: [],
     transcriptHistory: { status: 'idle' },
     transcriptPageBoundaries: new Set(),
-    gitBranch: null,
     pendingRequest: { type: 'none' },
     toolUseIdToIndex: new Map(),
     agentMessageOrderToIndex: new Map(),
@@ -45,9 +40,6 @@ export function createBaseResetState(): Pick<
     pendingSteer: null,
     lastRejectedMessage: null,
     isCompacting: false,
-    toolProgress: new Map(),
-    hasCompactBoundary: false,
-    taskNotifications: [],
     tokenStats: createEmptyTokenStats(),
     countedResultOrders: new Set(),
     acpPlan: null,
