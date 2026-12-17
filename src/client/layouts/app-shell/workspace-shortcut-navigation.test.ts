@@ -216,17 +216,13 @@ it('opens and dismisses the answer in Needs attention without consuming a siblin
       sourceMessageId: 'other-report',
     },
   };
-  expect(
-    getAdjacentAttentionTarget(
-      [{ ...row, sessionSummaries: [confirmation, answer, sibling] }],
-      'a',
-      'answer'
-    )
-  ).toEqual({
+  const rows = [{ ...row, sessionSummaries: [confirmation, answer, sibling] }];
+  expect(getAdjacentAttentionTarget(rows, 'a', 'answer')).toEqual({
     workspaceId: 'a',
     sessionId: 'other',
     messageId: 'other-report',
   });
+  expect(getAdjacentAttentionTarget(rows, 'a', 'other')).toEqual(getWorkspaceTarget(row));
   const stale: ServerWorkspace = {
     ...row,
     kanbanColumn: 'WAITING',
