@@ -14,7 +14,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { PROVIDER_OPTIONS, withSavedOption } from './provider-model-options';
 
-const CONCURRENT_REVIEW_OPTIONS = [1, 2, 3, 4, 5, 6, 8, 10].map((count) => ({
+const CONCURRENT_REVIEW_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((count) => ({
   value: String(count),
   label: String(count),
 }));

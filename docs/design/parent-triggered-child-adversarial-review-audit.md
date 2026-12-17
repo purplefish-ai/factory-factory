@@ -37,10 +37,12 @@ Built in the second slice (branch `adeeshaek/child-review-admin-limit-and-ui`):
 
 - Admin setting `maxConcurrentChildReviews` (1 to 10, default 3) in the
   Adversarial review section. The queue reads it at each request, so a change
-  applies to the next batch and a raise starts waiting reviews at once.
-- `workspace.listChildren` returns, per child, an `agentStatus` computed without
-  review sessions and a `reviews` map per PR: `queued` with its place in line,
-  `running`, or a recent outcome kept in memory for 24 hours. The board column
+  applies when the next batch is queued, and that raise starts waiting reviews
+  at once. A failed read keeps the last limit applied.
+- `workspace.listChildren` returns, per child, an `agentStatus` from its
+  non-review sessions only (working, waiting for you, or idle) and a `reviews`
+  map per PR: `queued` with its place in line, `running`, or a recent outcome
+  kept in memory for up to 24 hours (capped at 500 entries). The board column
   and sidebar are unchanged and still count a running review.
 - The **Review children** button on the Child workspaces panel (shown only when
   a child has an open PR) asks first, naming the PR count, the reviewer, the

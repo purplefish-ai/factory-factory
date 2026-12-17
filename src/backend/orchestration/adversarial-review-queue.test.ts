@@ -96,7 +96,8 @@ describe('ReviewQueue', () => {
     queue.enqueue(b.job);
     expect(b.started).not.toHaveBeenCalled();
     queue.setLimit(2);
-    await vi.waitFor(() => expect(b.started).toHaveBeenCalled());
+    // Starting is synchronous: a raised limit needs no wait.
+    expect(b.started).toHaveBeenCalled();
   });
 
   it('never runs two jobs of one group together, without blocking other groups', async () => {

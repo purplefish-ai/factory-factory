@@ -194,7 +194,7 @@ describe('workspaceChildrenRouter', () => {
         projectSlug: 'child-project',
         kanbanColumn: 'DONE',
         prs: [],
-        agentStatus: { label: expect.any(String), isWorking: false, needsUser: false },
+        agentStatus: { label: 'Idle', isWorking: false, needsUser: false },
         reviews: {},
         createdAt,
       },
@@ -260,7 +260,7 @@ describe('workspaceChildrenRouter', () => {
     });
     // The board still counts the running review; the agent status does not.
     expect(result?.kanbanColumn).toBe('WORKING');
-    expect(result?.agentStatus.isWorking).toBe(false);
+    expect(result?.agentStatus).toEqual({ label: 'Idle', isWorking: false, needsUser: false });
   });
 
   it('derives a child column from live session state, not a snapshot entry', async () => {
@@ -292,6 +292,44 @@ describe('workspaceChildrenRouter', () => {
     const children = await caller.listChildren({ parentWorkspaceId: 'parent-1' });
 
     expect(children[0]?.kanbanColumn).toBe('WORKING');
+    expect(children[0]?.agentStatus).toEqual({
+      label: 'Working',
+      isWorking: true,
+      needsUser: false,
+    });
+  });
+
+  it('reports a child agent waiting on a request as needing the user', async () => {
+    mockFindChildrenWithStatus.mockResolvedValue([
+      {
+        ...child,
+        description: null,
+        status: 'READY',
+        prState: 'NONE',
+        prUrl: null,
+        project: { name: 'Child Project', slug: 'child-project' },
+        agentSessions: [
+          { id: 'sess-1', name: null, workflow: 'followup', model: null, status: 'RUNNING' },
+        ],
+        createdAt: new Date('2026-07-17T12:00:00.000Z'),
+      },
+    ]);
+    mockGetRuntimeSnapshot.mockReturnValue({
+      phase: 'idle',
+      processState: 'alive',
+      activity: 'IDLE',
+      updatedAt: '2026-07-17T12:00:00.000Z',
+    });
+    mockGetAllPendingRequests.mockReturnValue(new Map([['sess-1', { toolName: 'Bash' }]]));
+    const { caller } = createCaller();
+
+    const [result] = await caller.listChildren({ parentWorkspaceId: 'parent-1' });
+
+    expect(result?.agentStatus).toEqual({
+      label: 'Waiting for you',
+      isWorking: false,
+      needsUser: true,
+    });
   });
 
   it.each([
@@ -392,7 +430,11 @@ describe('workspaceChildrenRouter', () => {
         prState: row.prState,
         prUrl: 'https://github.com/org/repo/pull/1',
         kanbanColumn: column,
-        agentStatus: expect.any(Object),
+        agentStatus: {
+          label: expect.any(String),
+          isWorking: expect.any(Boolean),
+          needsUser: expect.any(Boolean),
+        },
         reviews: {},
         projectId: 'child-project-1',
         projectName: 'Child Project',

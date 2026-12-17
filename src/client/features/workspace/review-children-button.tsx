@@ -29,9 +29,14 @@ export function ReviewChildrenButton({
         CODEX: `Codex · ${settings.reviewerCodexModel ?? 'default'}`,
       }[settings.reviewerSessionProvider]
     : 'the Admin-configured reviewer';
-  const posting =
-    settings && !settings.postReviewToGitHub ? 'stay in the app' : 'are posted to each PR';
-  const atOnce = settings?.maxConcurrentChildReviews ?? 3;
+  const posting = settings
+    ? settings.postReviewToGitHub
+      ? 'are posted to each PR'
+      : 'stay in the app'
+    : 'follow the Admin posting setting';
+  const pace = settings
+    ? `run ${settings.maxConcurrentChildReviews} at a time`
+    : 'run up to the Admin concurrency limit at a time';
   return (
     <>
       <IconButton label="Review children" size="icon-xs" onClick={() => setOpen(true)}>
@@ -41,7 +46,7 @@ export function ReviewChildrenButton({
         open={open}
         onOpenChange={setOpen}
         title="Review child workspaces?"
-        description={`Review ${prs} open ${prs === 1 ? 'PR' : 'PRs'} across ${childCount} child ${childCount === 1 ? 'workspace' : 'workspaces'}? Reviews use ${reviewer}, run ${atOnce} at a time, and ${posting}.`}
+        description={`Review ${prs} open ${prs === 1 ? 'PR' : 'PRs'} across ${childCount} child ${childCount === 1 ? 'workspace' : 'workspaces'}? Reviews use ${reviewer}, ${pace}, and ${posting}.`}
         confirmText="Review"
         pendingText="Queueing…"
         isPending={trigger.isPending}

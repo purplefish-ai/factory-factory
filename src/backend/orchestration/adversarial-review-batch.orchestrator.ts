@@ -96,16 +96,22 @@ export function createChildReviewBatchRunner(
 ) {
   const queue = new ReviewQueue(limit);
 
+  let appliedLimit = limit;
+
+  /** The Admin limit, read at each request. A failed read keeps the last limit applied. */
   async function readLimit(): Promise<number> {
     try {
       const configured = await deps.getConcurrencyLimit?.();
-      return configured && configured >= 1 ? configured : limit;
+      if (configured && configured >= 1) {
+        appliedLimit = configured;
+      }
     } catch (error) {
-      logger.warn('Could not read the child review concurrency limit', {
+      logger.warn('Could not read the child review concurrency limit; keeping the last one', {
+        limit: appliedLimit,
         error: toError(error).message,
       });
-      return limit;
     }
+    return appliedLimit;
   }
 
   async function reportJob(batch: BatchState, entry: BatchState['results'][number]) {
@@ -165,7 +171,10 @@ export function createChildReviewBatchRunner(
       result = { kind: 'skipped', message: toError(error).message };
     }
     if (result.kind === 'skipped') {
-      recordReviewOutcome(child.id, pr.id, { kind: 'failed', message: result.message });
+      recordReviewOutcome(child.id, pr.id, {
+        kind: 'failed',
+        message: `Not started: ${result.message}`,
+      });
     }
     await reportJob(batch, {
       child,

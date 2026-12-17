@@ -81,7 +81,12 @@ describe('counting and summarizing', () => {
 
   it('summarizes a batch for the toast', () => {
     expect(
-      describeBatchResult([{ status: 'queued' }, { status: 'queued' }, { status: 'skipped' }])
-    ).toBe('Queued 2 · already running 0 · skipped 1');
+      describeBatchResult([
+        { status: 'queued' },
+        { status: 'queued' },
+        { status: 'already_active' },
+        { status: 'skipped' },
+      ])
+    ).toBe('Queued 2 · already queued or running 1 · skipped 1');
   });
 });

@@ -84,5 +84,5 @@ export function prLabel(pr: { number: number | null; url: string }): string {
 /** The result of a batch request, for the toast. */
 export function describeBatchResult(rows: readonly { status: string }[]): string {
   const count = (status: string) => rows.filter((row) => row.status === status).length;
-  return `Queued ${count('queued')} · already running ${count('already_active')} · skipped ${count('skipped')}`;
+  return `Queued ${count('queued')} · already queued or running ${count('already_active')} · skipped ${count('skipped')}`;
 }

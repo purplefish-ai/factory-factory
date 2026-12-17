@@ -151,7 +151,7 @@ function child(overrides: Record<string, unknown> = {}) {
     projectName: 'proj',
     projectSlug: 'proj',
     kanbanColumn: 'WORKING',
-    agentStatus: { label: 'Waiting for you', isWorking: true, needsUser: false },
+    agentStatus: { label: 'Working', isWorking: true, needsUser: false },
     prs: [
       { id: 'pr-1', number: 412, url: 'https://github.com/o/r/pull/412', state: 'OPEN' },
       { id: 'pr-2', number: 418, url: 'https://github.com/o/r/pull/418', state: 'OPEN' },
@@ -178,7 +178,7 @@ it('shows the child agent apart from each PR review, and a review tally', () => 
   query.data = [child()];
   const text = mount().textContent ?? '';
 
-  expect(text).toContain('Agent working');
+  expect(text).toContain('Agent: working');
   expect(text).toContain('#412 reviewing');
   expect(text).toContain('#418 queued, 2nd in line');
   expect(text).toContain('reviews: 1 running, 1 queued');

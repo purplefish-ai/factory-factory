@@ -31,6 +31,7 @@ interface ReviewSession {
   workflow?: string | null;
   status: SessionStatus;
   workspacePrId?: string | null;
+  createdAt?: Date | string | number;
 }
 
 function describeFailure(
@@ -55,20 +56,30 @@ export function buildChildReviewStatuses(
   queue: QueueState,
   getRecent: (workspaceId: string, prId: string) => RecentReview | null
 ): Record<string, ChildReviewStatus> {
-  const running = new Set(
-    child.agentSessions
-      .filter(
-        (session) =>
-          session.workflow === ADVERSARIAL_REVIEW_WORKFLOW &&
-          session.status === SessionStatus.RUNNING &&
-          session.workspacePrId
-      )
-      .map((session) => session.workspacePrId)
-  );
+  // PR id -> when its live-looking review session was created.
+  const runningSince = new Map<string, number | null>();
+  for (const session of child.agentSessions) {
+    if (
+      session.workflow === ADVERSARIAL_REVIEW_WORKFLOW &&
+      session.status === SessionStatus.RUNNING &&
+      session.workspacePrId
+    ) {
+      runningSince.set(
+        session.workspacePrId,
+        session.createdAt === undefined ? null : new Date(session.createdAt).getTime()
+      );
+    }
+  }
   const statuses: Record<string, ChildReviewStatus> = {};
   for (const pr of child.prs) {
     const queued = queue.get(`${child.id}:${pr.id}`);
-    if (running.has(pr.id) || queued?.state === 'running') {
+    const entry = getRecent(child.id, pr.id);
+    const since = runningSince.get(pr.id);
+    // A session still marked RUNNING after its outcome was recorded is stale
+    // (stopping it failed), not a live reviewer: the outcome is the news.
+    const sessionIsLive =
+      since !== undefined && !(entry && since !== null && entry.finishedAt >= since);
+    if (sessionIsLive || queued?.state === 'running') {
       statuses[pr.id] = { state: 'running' };
       continue;
     }
@@ -76,7 +87,6 @@ export function buildChildReviewStatuses(
       statuses[pr.id] = { state: 'queued', position: queued.position };
       continue;
     }
-    const entry = getRecent(child.id, pr.id);
     if (!entry) {
       continue;
     }
@@ -106,4 +116,16 @@ export function buildChildReviewStatuses(
           };
   }
   return statuses;
+}
+
+/** The child agent's state, from facts about its non-review sessions alone. */
+export function describeChildAgent(facts: { isWorking: boolean; needsUser: boolean }): {
+  label: string;
+  isWorking: boolean;
+  needsUser: boolean;
+} {
+  return {
+    label: facts.needsUser ? 'Waiting for you' : facts.isWorking ? 'Working' : 'Idle',
+    ...facts,
+  };
 }

@@ -395,12 +395,12 @@ function createImportData(
         defaultClaudeModel: 'sonnet',
         defaultCodexModel: 'gpt-5-codex',
         defaultWorkspacePermissions: 'STRICT',
-        // Non-default so the import test below actually exercises restoring
-        // a persisted preference, not just the schema's own default.
+        // Non-default, so import restores a persisted value, not the schema default.
         reviewerSessionProvider: SessionProvider.CLAUDE,
         reviewerClaudeModel: 'opus',
         reviewerCodexModel: 'gpt-5-codex-high',
         postReviewToGitHub: false,
+        maxConcurrentChildReviews: 5,
         voiceModeEnabled: true,
         voiceTtsModel: 'flux-cliff-en',
         voiceTtsSpeed: 1.3,
@@ -525,6 +525,7 @@ describe('DataBackupService', () => {
           reviewerClaudeModel: 'opus',
           reviewerCodexModel: 'gpt-5-codex-high',
           postReviewToGitHub: false,
+          maxConcurrentChildReviews: 5,
           voiceModeEnabled: true,
           voiceTtsModel: 'flux-cliff-en',
           voiceTtsSpeed: 1.3,
@@ -830,6 +831,7 @@ describe('DataBackupService', () => {
           reviewerClaudeModel: 'opus',
           reviewerCodexModel: 'gpt-5-codex-high',
           postReviewToGitHub: false,
+          maxConcurrentChildReviews: 5,
           voiceModeEnabled: true,
           voiceTtsModel: 'flux-cliff-en',
           voiceTtsSpeed: 1.3,

@@ -1,6 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { buildChildReviewStatuses } from '@/backend/lib/child-review-status';
+import { buildChildReviewStatuses, describeChildAgent } from '@/backend/lib/child-review-status';
 import {
   buildWorkspaceSessionSummaries,
   hasWorkingSessionSummary,
@@ -62,38 +62,33 @@ export const workspaceChildrenRouter = router({
       const queueState = services.childReviews.queueState();
 
       return children.map((child) => {
-        const derive = (agentSessions: typeof child.agentSessions) => {
-          const sessionSummaries = buildWorkspaceSessionSummaries(
-            agentSessions,
-            (id) => sessionLifecycleService.getRuntimeSnapshot(id),
-            pendingRequests
-          );
-          // Derived on read through the same function workspace.get uses. The
-          // query already loads each child with its sessions, so this does not
-          // wait on the snapshot store having an entry.
-          return assembleWorkspaceDerivedState(
-            toWorkspaceDerivedStateInput(
-              {
-                ...child,
-                hasMergeConflict: child.prHasMergeConflict,
-                gitStats: workspaceSnapshotStore.getByWorkspaceId(child.id)?.gitStats ?? null,
-              },
-              {
-                sessionSummaries,
-                sessionIsWorking: hasWorkingSessionSummary(sessionSummaries),
-                pendingRequestType: computePendingRequestType(sessionSummaries),
-                flowState: deriveWorkspaceFlowStateFromWorkspace(child),
-              }
-            ),
-            { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
-          );
-        };
-        const derivedState = derive(child.agentSessions);
-        // What the child's own agent is doing: a running review is the
-        // reviewer's work, not the child's, so it is left out here. The board
-        // column above still counts it, as everywhere else.
-        const agentState = derive(
-          child.agentSessions.filter((session) => session.workflow !== ADVERSARIAL_REVIEW_WORKFLOW)
+        const sessionSummaries = buildWorkspaceSessionSummaries(
+          child.agentSessions,
+          (id) => sessionLifecycleService.getRuntimeSnapshot(id),
+          pendingRequests
+        );
+        // Derived on read through the same function workspace.get uses. The
+        // query already loads each child with its sessions, so this does not
+        // wait on the snapshot store having an entry.
+        const derivedState = assembleWorkspaceDerivedState(
+          toWorkspaceDerivedStateInput(
+            {
+              ...child,
+              hasMergeConflict: child.prHasMergeConflict,
+              gitStats: workspaceSnapshotStore.getByWorkspaceId(child.id)?.gitStats ?? null,
+            },
+            {
+              sessionSummaries,
+              sessionIsWorking: hasWorkingSessionSummary(sessionSummaries),
+              pendingRequestType: computePendingRequestType(sessionSummaries),
+              flowState: deriveWorkspaceFlowStateFromWorkspace(child),
+            }
+          ),
+          { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
+        );
+
+        const agentSummaries = sessionSummaries.filter(
+          (session) => session.workflow !== ADVERSARIAL_REVIEW_WORKFLOW
         );
 
         return {
@@ -106,11 +101,13 @@ export const workspaceChildrenRouter = router({
           prState: child.prState,
           prUrl: child.prUrl,
           kanbanColumn: derivedState.kanbanColumn,
-          agentStatus: {
-            label: agentState.statusReason.label,
-            isWorking: agentState.isWorking,
-            needsUser: agentState.statusReason.needsUser,
-          },
+          // What the child's own agent is doing, from its sessions only: a
+          // running review is the reviewer's work, and PR or CI state belongs
+          // to the workspace. The board column above still counts reviews.
+          agentStatus: describeChildAgent({
+            isWorking: hasWorkingSessionSummary(agentSummaries),
+            needsUser: computePendingRequestType(agentSummaries) !== null,
+          }),
           reviews: buildChildReviewStatuses(child, queueState, services.childReviews.recentReview),
           projectId: child.projectId,
           projectName: child.project.name,

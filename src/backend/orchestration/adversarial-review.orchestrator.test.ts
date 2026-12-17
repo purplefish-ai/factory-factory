@@ -74,6 +74,7 @@ import {
 import { userSettingsService } from '@/backend/services/settings';
 import { gitOpsService, workspaceDataService } from '@/backend/services/workspace';
 import { ADVERSARIAL_REVIEW_MARKER } from '@/shared/adversarial-review';
+import { clearRecentReviewsForTest, getRecentReview } from './adversarial-review-status';
 import {
   startAdversarialReview,
   summarizeExistingActivity,
@@ -418,6 +419,10 @@ describe('summarizeExistingActivity', () => {
 });
 
 describe('startAdversarialReview outcome', () => {
+  beforeEach(() => {
+    clearRecentReviewsForTest();
+  });
+
   const FINDINGS = {
     summary: 'Two problems',
     comments: [
@@ -480,6 +485,18 @@ describe('startAdversarialReview outcome', () => {
       summary: 'Two problems',
     });
     expect(submitCodeReview).toHaveBeenCalled();
+  });
+
+  it('records each outcome for the parent status view', async () => {
+    const started = await startWithTranscript(null);
+    const outcome = await started.outcome;
+    expect(getRecentReview(WORKSPACE_ID, 'pr-1')?.outcome).toEqual(outcome);
+
+    vi.mocked(getPRHeadCommitSha).mockRejectedValue(new Error('gh down'));
+    const failed = await startAdversarialReview(WORKSPACE_ID);
+    const failure = await failed.outcome;
+    expect(failure).toEqual({ kind: 'failed', message: 'gh down' });
+    expect(getRecentReview(WORKSPACE_ID, 'pr-1')?.outcome).toEqual(failure);
   });
 
   it('says findings stay in the app when posting is off', async () => {

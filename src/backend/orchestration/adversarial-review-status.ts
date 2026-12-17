@@ -1,7 +1,8 @@
 import type { AdversarialReviewOutcome, RecentReview } from '@/shared/adversarial-review';
 
-/** How long a finished review stays visible to the parent. */
+/** How long a finished review can stay visible, unless the entry cap below evicts it first. */
 export const RECENT_REVIEW_TTL_MS = 24 * 60 * 60 * 1000;
+/** Oldest entries are evicted beyond this, so a busy period can shorten the 24 hours. */
 const MAX_RECENT_REVIEWS = 500;
 
 const recent = new Map<string, RecentReview>();

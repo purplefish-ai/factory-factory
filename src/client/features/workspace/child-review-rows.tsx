@@ -1,4 +1,5 @@
 import { StatusIcon } from '@/client/components/status-indicators';
+import { getStatusToneStyle } from '@/client/lib/status-tones';
 import { cn } from '@/lib/utils';
 import { type ChildWorkspaceRow, describeReview, prLabel } from './child-review-status';
 
@@ -11,7 +12,7 @@ export function ChildReviewRows({ child }: { child: ChildWorkspaceRow }) {
   return (
     <div className="space-y-0.5">
       <p className="text-2xs text-muted-foreground truncate">
-        {child.agentStatus.isWorking ? 'Agent working' : child.agentStatus.label}
+        Agent: {child.agentStatus.label.toLowerCase()}
       </p>
       {reviewed.map((pr) => {
         const state = child.reviews[pr.id];
@@ -24,7 +25,7 @@ export function ChildReviewRows({ child }: { child: ChildWorkspaceRow }) {
             key={pr.id}
             className={cn(
               'flex items-center gap-1.5 text-2xs',
-              line.tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'
+              line.tone === 'danger' ? getStatusToneStyle('danger').text : 'text-muted-foreground'
             )}
           >
             <StatusIcon tone={line.tone} />

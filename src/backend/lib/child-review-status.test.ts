@@ -7,7 +7,7 @@ const NOW = Date.UTC(2026, 11, 17, 12, 0, 0);
 function child(sessions: Array<Record<string, unknown>> = []) {
   return {
     id: 'c1',
-    prs: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }],
+    prs: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }, { id: 'p4' }],
     agentSessions: sessions as never,
   };
 }
@@ -67,6 +67,10 @@ describe('buildChildReviewStatuses', () => {
       },
       p2: { outcome: { kind: 'no_output' }, finishedAt: NOW },
       p3: { outcome: { kind: 'unparseable', message: 'bad json' }, finishedAt: NOW },
+      p4: {
+        outcome: { kind: 'failed', message: 'gh down (part of the review may be on the PR)' },
+        finishedAt: NOW,
+      },
     } as const;
     const statuses = buildChildReviewStatuses(
       child(),
@@ -86,6 +90,10 @@ describe('buildChildReviewStatuses', () => {
       result: 'failed',
       message: 'The reviewer produced no output',
     });
+    expect(statuses.p4).toMatchObject({
+      result: 'failed',
+      message: 'gh down (part of the review may be on the PR)',
+    });
     expect(statuses.p3).toMatchObject({
       result: 'failed',
       message: 'The findings could not be read: bad json',
@@ -99,5 +107,23 @@ describe('buildChildReviewStatuses', () => {
       () => ({ outcome: { kind: 'no_output' }, finishedAt: NOW }) as never
     );
     expect(statuses.p1).toEqual({ state: 'running' });
+  });
+
+  it('shows the outcome, not running, when a finished review session was never stopped', () => {
+    const entry = { outcome: { kind: 'no_output' }, finishedAt: NOW } as never;
+    const stale = {
+      workflow: 'adversarial_review',
+      status: SessionStatus.RUNNING,
+      workspacePrId: 'p1',
+      createdAt: new Date(NOW - 60_000),
+    };
+    expect(buildChildReviewStatuses(child([stale]), new Map(), () => entry).p1).toMatchObject({
+      state: 'done',
+    });
+    // A review started after that outcome is live again.
+    const fresh = { ...stale, createdAt: new Date(NOW + 1000) };
+    expect(buildChildReviewStatuses(child([fresh]), new Map(), () => entry).p1).toEqual({
+      state: 'running',
+    });
   });
 });

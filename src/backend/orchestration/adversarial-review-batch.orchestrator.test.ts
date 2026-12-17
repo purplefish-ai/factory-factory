@@ -225,6 +225,51 @@ describe('child review batch', () => {
     expect(mails[0]?.message).toContain('kept in the app only');
   });
 
+  it('keeps the last applied limit when the setting cannot be read', async () => {
+    let failing = false;
+    let active = 0;
+    let peak = 0;
+    const runner = createChildReviewBatchRunner(
+      {
+        findChildren: async () => [
+          child('a', [['pa1', 1, 'OPEN']]),
+          child('b', [['pb1', 2, 'OPEN']]),
+          child('c', [['pc1', 3, 'OPEN']]),
+        ],
+        startReview: async () => {
+          active += 1;
+          peak = Math.max(peak, active);
+          const outcome = new Promise<AdversarialReviewOutcome>((resolve) =>
+            setTimeout(() => {
+              active -= 1;
+              resolve(completed());
+            }, 5)
+          );
+          return { status: 'started', sessionId: 's', outcome };
+        },
+        sendParentMail: async () => undefined,
+        getConcurrencyLimit: async () => {
+          if (failing) {
+            throw new Error('settings unavailable');
+          }
+          return 1;
+        },
+      },
+      3
+    );
+    await runner.run({ parentWorkspaceId: 'p' });
+    await vi.waitFor(() => expect(active).toBe(0), { timeout: 2000 });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    failing = true;
+    peak = 0;
+    await runner.run({ parentWorkspaceId: 'p2' });
+    await vi.waitFor(() => expect(active).toBe(0), { timeout: 2000 });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    // The Admin saved 1; a failed read must not fall back to the default of 3.
+    expect(peak).toBe(1);
+  });
+
   it('uses the Admin-configured limit, read on each request', async () => {
     let configured = 1;
     let active = 0;
@@ -270,7 +315,7 @@ describe('child review batch', () => {
     await vi.waitFor(() => expect(getRecentReview('a', 'pa-fail')).not.toBeNull());
     expect(getRecentReview('a', 'pa-fail')?.outcome).toEqual({
       kind: 'failed',
-      message: 'Workspace session limit reached',
+      message: 'Not started: Workspace session limit reached',
     });
     await vi.waitFor(() => expect(runner.queueState().size).toBe(0));
   });
