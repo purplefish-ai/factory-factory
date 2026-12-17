@@ -22,6 +22,7 @@ import { createSandboxDirectory, readSandboxRecord, writeSandboxRecord } from '.
 import { seed } from './seed.mjs';
 import { signalOwnServerGroup, startServer, stopServer, tail, waitForServer } from './server.mjs';
 import { startWatchdog } from './watchdog.mjs';
+import { reserveWorkspacePort } from './workspace-port.mjs';
 
 const SIGNAL_EXIT_CODES = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
 export const MAX_PORT_ATTEMPTS = 3;
@@ -32,6 +33,7 @@ const message = (error) => (error instanceof Error ? error.message : String(erro
  * @typedef {object} LaunchDependencies
  * @property {string} [root]
  * @property {string} [tempDir]
+ * @property {string} [cwd]
  * @property {NodeJS.ProcessEnv} [parentEnv]
  * @property {import('./process-group.mjs').ProcessSystem} [system]
  * @property {(command: string, args: string[], options: object) => any} [spawnImpl]
@@ -47,15 +49,16 @@ const message = (error) => (error instanceof Error ? error.message : String(erro
  * Runs one sandbox until it stops; resolves with the launcher's exit code.
  * Every effect on the outside world is injectable for tests.
  *
- * @param {{ scenario: string, keep: boolean, ownerPid?: number | null, ttlMinutes?: number, restartable?: boolean }} options
+ * @param {{ scenario: string, keep: boolean, ownerPid?: number | null, ttlMinutes?: number, restartable?: boolean, workspace?: boolean }} options
  * @param {LaunchDependencies} [dependencies]
  * @returns {Promise<number>}
  */
 export async function run(
-  { scenario, keep, ownerPid = null, ttlMinutes = 0, restartable = false },
+  { scenario, keep, ownerPid = null, ttlMinutes = 0, restartable = false, workspace = false },
   {
     root = sandboxRoot(),
     tempDir = tmpdir(),
+    cwd = process.cwd(),
     parentEnv = process.env,
     system = realSystem,
     spawnImpl = spawn,
@@ -68,6 +71,7 @@ export async function run(
   } = {}
 ) {
   const state = { baseDir: null, recorder: null, server: null, stopping: null };
+  let preview;
   let stopWatchdog = () => undefined;
   let resolveStopped;
   const stopped = new Promise((resolve) => {
@@ -146,6 +150,12 @@ export async function run(
         // The recorder must not outlive the launcher's run on this path either.
         await state.recorder?.close();
       }
+      try {
+        preview?.release();
+      } catch (error) {
+        log(message(error));
+        code = 1;
+      }
       resolveStopped(code);
       return code;
     })();
@@ -185,6 +195,9 @@ export async function run(
     assertInsideTempDir(root, tempDir);
     state.baseDir = createSandboxDirectory(root, launcher, scenario);
     assertInsideTempDir(state.baseDir, tempDir);
+    if (workspace) {
+      preview = reserveWorkspacePort(cwd, root, system);
+    }
     const paths = sandboxPaths(state.baseDir);
     const record = readSandboxRecord(paths.sandboxJson);
     const save = () => writeSandboxRecord(paths.sandboxJson, record);
@@ -205,6 +218,7 @@ export async function run(
     }
     const env = buildServerEnv({
       parentEnv,
+      workspace,
       baseDir: state.baseDir,
       scenario,
       egressPort: state.recorder.port,
@@ -274,6 +288,7 @@ export async function run(
           return;
         }
         save();
+        preview?.publish(paths.portFile);
         print(`SANDBOX_READY ${paths.sandboxJson}\n`);
         return;
       }

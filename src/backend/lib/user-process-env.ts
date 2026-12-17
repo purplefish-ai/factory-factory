@@ -9,6 +9,8 @@ export const FACTORY_RUNTIME_ENV_KEYS = [
   // servers in production mode.
   'NODE_ENV',
   'DATABASE_PATH',
+  'FF_DATA_OWNER',
+  'WORKTREE_BASE_DIR',
   'MIGRATIONS_PATH',
   'BACKEND_HOST',
   'BACKEND_PORT',
@@ -45,8 +47,8 @@ export function buildFactoryRuntimeEnv(
 /**
  * Environment for processes that run the user's own commands (terminals and
  * setup/run/postRun/cleanup scripts): the backend's environment without the
- * variables its launcher set for Factory Factory itself. Agent sessions do not
- * use it, so agent shells still see these variables, `DATABASE_PATH` included.
+ * variables its launcher set for Factory Factory itself. Agent sessions use
+ * getChildProcessEnv, which strips the ownership variables but keeps DATABASE_PATH.
  */
 export function buildUserProcessEnv(baseEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = { ...baseEnv };

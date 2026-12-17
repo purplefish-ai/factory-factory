@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { basename } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { expandEnvVars, getDatabasePath } from './env';
+import { consumeDataOwnerHandoff, expandEnvVars, getDatabasePath } from './env';
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -77,5 +77,24 @@ describe('getDatabasePath', () => {
     expect(getDatabasePath()).toBe('/Users/testuser/factory-factory/data.db');
     expect(process.env.BASE_DIR).toBe('/Users/$USER/factory-factory');
     expect(process.env.DATABASE_PATH).toBe('$BASE_DIR/data.db');
+  });
+});
+
+describe('consumeDataOwnerHandoff', () => {
+  afterEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+  });
+
+  it('returns a handoff credential exactly once and removes it from the environment', () => {
+    process.env.FF_DATA_OWNER = 'handoff-token';
+    expect(consumeDataOwnerHandoff()).toBe('handoff-token');
+    expect(process.env).not.toHaveProperty('FF_DATA_OWNER');
+    expect(consumeDataOwnerHandoff()).toBeUndefined();
+  });
+
+  it('treats an empty credential as a standalone launch and consumes it', () => {
+    process.env.FF_DATA_OWNER = '';
+    expect(consumeDataOwnerHandoff()).toBeUndefined();
+    expect(process.env.FF_DATA_OWNER).toBeUndefined();
   });
 });

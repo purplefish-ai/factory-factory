@@ -47,17 +47,31 @@ pnpm build
 pnpm start
 ```
 
+On macOS and Linux, `pnpm dev:sandbox` starts a disposable preview with an
+isolated home directory and fake providers. It cannot use your Claude sign-in
+and deletes its data on exit. The workspace Run script adds `--workspace` to
+publish `.context/sandbox-port`, allow its explicit `DISABLE_CORS_CHECKS=true`
+and keep running until stopped. Killing the workspace launcher also stops its
+detached server. Use `pnpm dev:sandbox --clean` to remove leftover sandboxes.
+
 ### Database
 
 The app stores its database at `~/factory-factory/data.db` by default;
 `DATABASE_PATH` and `BASE_DIR` override that location. Use `pnpm db:studio` to
 inspect it in Prisma Studio.
 
-Worktrees on different branches often share that database, so one branch can
-apply migrations another branch does not have. Production launches refuse such a
-database (`FF_ALLOW_UNKNOWN_MIGRATIONS=1` continues with a warning), and
-`pnpm dev` warns and starts. Use a separate `DATABASE_PATH` when branch schemas
-diverge in ways the other branch's code cannot tolerate.
+Only one server at a time can own either the database or the worktree root. This
+includes `pnpm dev` and standalone backends. Use `pnpm dev:sandbox` to run
+alongside another checkout, or choose an isolated `BASE_DIR` and unset
+`DATABASE_PATH` and `WORKTREE_BASE_DIR`. The small SQLite files ending in
+`.ff-owner` record the launcher and backend. Leave these files in place even
+after a crash. A new launch checks both processes before taking over.
+
+When switching branches, one branch may have applied migrations another branch
+does not have. Production launches refuse such a database
+(`FF_ALLOW_UNKNOWN_MIGRATIONS=1` continues with a warning), and `pnpm dev` warns
+and starts. Use a separate `BASE_DIR` when branch schemas diverge in ways the
+other branch's code cannot tolerate.
 
 Users upgrade in place and migrations are one-way, so
 `src/backend/upgrade-from-last-release.integration.test.ts` migrates a seeded
@@ -97,6 +111,17 @@ path. If the live database is missing, any surviving SQLite sidecar (`-wal`,
 `-shm` or `-journal`) blocks restoration. The write-ahead log can hold committed
 changes. Preserve the snapshot, the original database location and all sidecars
 together for manual recovery.
+
+### Checking an update with disposable data
+
+Use a disposable installation and a fresh `BASE_DIR`. Start the previous
+release, request the candidate update and wait for the new server on the same
+port. Check the installed version and `/health`. A second `ff db:migrate`
+against this directory must be refused while the new backend is up. Repeat with
+a candidate containing a deliberately failing migration in the disposable
+installation. Check that the original version and database are restored and the
+server answers on its old port. Repeat both cases starting from a build of this
+branch to check the supervised handoff during replacement.
 
 ## Verification
 

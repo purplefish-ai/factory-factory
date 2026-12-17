@@ -1,18 +1,24 @@
 import { lstatSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import type { DataOwner } from '@/backend/lib/data-directory-lock';
 import { UnknownAppliedMigrationsError, type UnknownMigrationPolicy } from '@/backend/migrate';
 import { MigrationBackupError } from '@/backend/migrate-with-backup';
 
-// This release has no durable prompt reader. A development migration override
-// says nothing about whether the previous writer can honor these records.
-export function assertLegacyPromptRollback(databasePath: string, backup: string): void {
+// A snapshot may predate a provider effect even when both releases understand
+// durable prompts. Never automatically restore one over a durable database.
+export function assertLegacyPromptRollback(
+  databasePath: string,
+  backup: string,
+  owner: DataOwner
+): void {
   assertLegacyPromptDatabase(backup, 'snapshot');
   // SQLite may need to replay a hot journal from an interrupted migration
   // before it can inspect the live schema. The snapshot is always read-only.
-  assertLegacyPromptDatabase(databasePath, 'live');
+  assertLegacyPromptDatabase(databasePath, owner);
 }
 
-function assertLegacyPromptDatabase(path: string, source: 'snapshot' | 'live'): void {
+function assertLegacyPromptDatabase(path: string, owner: 'snapshot' | DataOwner): void {
+  const source = owner === 'snapshot' ? 'snapshot' : 'live';
   // Recovery runs before probing the replacement's native SQLite binding.
   const file = lstatSync(path, { throwIfNoEntry: false });
   if (file?.isSymbolicLink()) {
@@ -20,6 +26,11 @@ function assertLegacyPromptDatabase(path: string, source: 'snapshot' | 'live'): 
     throw new Error(
       `Automatic rollback refused. The ${name} is a symbolic link. Preserve the files and recover manually using the original database location.`
     );
+  }
+  if (owner !== 'snapshot') {
+    // Revoke the departed backend's handoff token before opening the live
+    // database for journal recovery or replacing a missing database.
+    owner.assertExclusive(path);
   }
   if (!file && source === 'live') {
     // A WAL may contain committed writes absent from the pre-update snapshot.
@@ -51,7 +62,7 @@ function assertLegacyPromptDatabase(path: string, source: 'snapshot' | 'live'): 
           .get('20261217180000_durable_human_prompts'))
     ) {
       throw new Error(
-        'Automatic rollback refused. This release cannot recover durable prompts. Keep both databases and recover with a compatible Factory Factory release.'
+        'Automatic rollback refused. The snapshot may predate a durable prompt delivery. Keep both databases and recover with a compatible Factory Factory release.'
       );
     }
   } finally {

@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getDefaultDatabasePath, resolveDatabasePath } from './database-path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { acquireCliOwner, getDefaultDatabasePath, resolveDatabasePath } from './database-path';
 
 describe('resolveDatabasePath', () => {
   let originalCwd: string;
@@ -16,8 +16,27 @@ describe('resolveDatabasePath', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     process.chdir(originalCwd);
     rmSync(tempDir, { force: true, recursive: true });
+  });
+
+  it.each([
+    [undefined, 'worktrees'],
+    ['   ', 'worktrees'],
+    ['   $BASE_DIR/custom-trees  ', 'custom-trees'],
+  ])('locks the normalized worktree directory for WORKTREE_BASE_DIR=%s', async (root, name) => {
+    vi.stubEnv('BASE_DIR', `  ${tempDir}/base  `);
+    vi.stubEnv('WORKTREE_BASE_DIR', root);
+    const owner = await acquireCliOwner(join(tempDir, 'test.db'));
+    try {
+      expect(owner.worktreeRoot).toBe(join(tempDir, 'base', name));
+      expect(resolveDatabasePath({ env: { BASE_DIR: process.env.BASE_DIR } })).toBe(
+        join(tempDir, 'base', 'data.db')
+      );
+    } finally {
+      await owner.release();
+    }
   });
 
   it('resolves a relative option path against the current working directory', () => {

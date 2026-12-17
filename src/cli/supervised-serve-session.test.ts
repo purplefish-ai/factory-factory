@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { acquireDataOwner, type DataOwner } from '@/backend/lib/data-directory-lock';
 import { updateSupervisorMessageSchema } from '@/shared/application-updates';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import type { PreparedApplicationUpdate } from './application-update-installer';
@@ -63,6 +64,7 @@ interface RunningBackend {
   listening: Promise<void>;
 }
 let directory: string;
+let owner: DataOwner;
 let databasePath: string;
 let packageRoot: string;
 let versionFile: string;
@@ -89,6 +91,7 @@ function databaseValue() {
 
 function start(dev = false) {
   session = runSupervisedServeSession({
+    owner,
     projectRoot: packageRoot,
     databasePath,
     env: { DATABASE_PATH: databasePath, CUSTOM_OPTION: 'preserved' },
@@ -183,6 +186,7 @@ beforeEach(async () => {
   packageRoot = join(directory, 'factory-factory');
   versionFile = join(directory, 'installed-version');
   databasePath = join(directory, 'data.db');
+  owner = await acquireDataOwner(databasePath, join(directory, 'trees'));
   await writeFile(versionFile, '0.5.3');
   // The new package's migrations: none pending unless a test adds them.
   await mkdir(join(packageRoot, 'prisma', 'migrations'), { recursive: true });
@@ -273,6 +277,7 @@ beforeEach(async () => {
 afterEach(async () => {
   controller.abort();
   await session?.catch(() => undefined);
+  await owner.release();
   await rm(directory, { recursive: true, force: true });
   vi.restoreAllMocks();
 });
@@ -320,7 +325,11 @@ describe('production serve update integration', () => {
       [join(packageRoot, 'dist/src/cli/index.js'), 'db:migrate', '--database-path', databasePath],
       // The supervisor's own snapshot is the backup, so the migration need not fail closed twice.
       expect.objectContaining({
-        env: { ...original.options.env, FF_ALLOW_MIGRATION_WITHOUT_BACKUP: '1' },
+        env: {
+          ...original.options.env,
+          FF_DATA_OWNER: expect.any(String),
+          FF_ALLOW_MIGRATION_WITHOUT_BACKUP: '1',
+        },
       }),
       expect.any(Function)
     );
@@ -328,7 +337,10 @@ describe('production serve update integration', () => {
     expect(replacement.options).toMatchObject({
       projectRoot: packageRoot,
       databasePath,
-      env: original.options.env,
+      env: {
+        ...original.options.env,
+        FF_DATA_OWNER: expect.not.stringMatching(original.options.env.FF_DATA_OWNER!),
+      },
       host: '0.0.0.0',
       frontendPort: 4321,
       backendPort: 4322,
@@ -746,7 +758,7 @@ describe('production serve update integration', () => {
     }
     exit(replacement.child, 1);
     const refusal = expect.stringContaining(
-      'Automatic rollback refused. This release cannot recover durable prompts.'
+      'Automatic rollback refused. The snapshot may predate a durable prompt delivery.'
     );
     await expect(Promise.race([session, backend(2)])).rejects.toMatchObject({
       cause: { message: refusal },

@@ -4,6 +4,7 @@ import { chmod, copyFile, link, mkdir, readFile, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { z } from 'zod';
+import type { DataOwner } from '@/backend/lib/data-directory-lock';
 import { snapshotSqliteDatabase } from '@/backend/lib/sqlite-snapshot';
 import { inspectMigrations } from '@/backend/migrate';
 import {
@@ -24,6 +25,7 @@ import {
 import { getUpdateStatePath, persistApplicationUpdateState } from './application-update-recovery';
 import { stopBackendForUpdate } from './application-update-shutdown';
 import { ApplicationUpdateSupervisor } from './application-update-supervisor';
+import { withDataOwner } from './database-path';
 import { assertLegacyPromptRollback } from './migration-policy';
 import { runServeSession } from './serve-session';
 import { styleErr } from './terminal-style';
@@ -220,9 +222,12 @@ async function keepPreUpdateSnapshot(
 }
 
 /** Keeps the CLI alive while its production backend is gracefully replaced. */
-export async function runSupervisedServeSession(options: ServeOptions & { databasePath: string }) {
+export async function runSupervisedServeSession(
+  options: ServeOptions & { databasePath: string; owner: DataOwner }
+) {
+  const childEnv = () => withDataOwner(options.env, options.owner);
   if (options.dev) {
-    return runServeSession(options);
+    return runServeSession({ ...options, env: childEnv() });
   }
   let backend: ChildProcess | undefined;
   let preparationRecoveryPath: string | undefined;
@@ -302,10 +307,11 @@ export async function runSupervisedServeSession(options: ServeOptions & { databa
       }
       backupPath = join(dirname(supervisor.recoveryPath), 'database-backup');
       const snapshot = backupPath;
+      options.owner.assertExclusive(options.databasePath);
       await snapshotSqliteDatabase(options.databasePath, snapshot);
       snapshotExists = true;
       return async () => {
-        assertLegacyPromptRollback(options.databasePath, snapshot);
+        assertLegacyPromptRollback(options.databasePath, snapshot, options.owner);
         await copyFile(snapshot, options.databasePath);
         // A failed migration can leave a journal which must not be replayed over the snapshot.
         await Promise.all(
@@ -328,7 +334,7 @@ export async function runSupervisedServeSession(options: ServeOptions & { databa
           options.databasePath,
         ],
         // The supervisor's own snapshot, taken just before, is this update's backup.
-        { ...options.env, [ALLOW_MIGRATION_WITHOUT_BACKUP_ENV]: '1' }
+        { ...childEnv(), [ALLOW_MIGRATION_WITHOUT_BACKUP_ENV]: '1' }
       );
       if (output) {
         console.warn(styleErr('yellow', `  [update] db:migrate: ${output}`));
@@ -398,6 +404,7 @@ export async function runSupervisedServeSession(options: ServeOptions & { databa
       };
       await runServeSession({
         ...options,
+        env: childEnv(),
         onBackend: (child) => {
           backend = child;
           backend.on('message', onMessage);
