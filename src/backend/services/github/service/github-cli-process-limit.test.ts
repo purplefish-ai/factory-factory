@@ -5,9 +5,7 @@ import { execCommand } from '@/backend/lib/shell';
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 vi.mock('node:util', () => ({ promisify: (fn: unknown) => fn }));
 vi.mock('@/backend/lib/shell', () => ({ execCommand: vi.fn() }));
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import {
   checkGithubAuth,

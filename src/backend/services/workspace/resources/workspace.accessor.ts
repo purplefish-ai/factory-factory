@@ -7,18 +7,15 @@ import {
 } from '@/backend/services/workspace/resources/workspace-pr.accessor';
 import {
   type RunScriptCommandFields,
-  type RunScriptExecutionFields,
-  type RunScriptExecutionUpdate,
   workspaceRunScriptAccessor,
 } from '@/backend/services/workspace/resources/workspace-run-script.accessor';
 import type {
   WorkspaceFixerContext,
   WorkspacePRContext,
-  WorkspaceProviderSelectionSnapshot,
   WorkspaceStatusSnapshot,
   WorkspaceDeletionCapture,
 } from '@/backend/services/workspace/types';
-import type { RunScriptStatus, WorkspaceStatus } from '@/shared/core';
+import type { WorkspaceStatus } from '@/shared/core';
 import {
   eventWorkspaceIdentitySchema,
   eventLaunchIdentifierSchema,
@@ -40,9 +37,6 @@ import type { CreateWorkspaceInput, UpdateWorkspaceInput } from './workspace-inp
 import { workspaceLaunchOriginAccessor } from './workspace-launch-origin.accessor';
 import { flattenPRDiscovery } from './workspace-pr-discovery.accessor';
 import { workspacePRProjectionRows } from './workspace-ratchet.accessor';
-
-/** Run-script process fields projected under their existing flat names. */
-export type RunScriptExecutionState = RunScriptExecutionFields;
 
 /**
  * Threshold for considering a PROVISIONING workspace as stale.
@@ -336,16 +330,6 @@ class WorkspaceAccessor {
     return workspace !== null;
   }
 
-  findProviderSelection(id: string): Promise<WorkspaceProviderSelectionSnapshot | null> {
-    return prisma.workspace.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        defaultSessionProvider: true,
-      },
-    });
-  }
-
   findFixerContext(id: string): Promise<WorkspaceFixerContext | null> {
     return prisma.workspace.findUnique({
       where: { id },
@@ -407,14 +391,6 @@ class WorkspaceAccessor {
     return prisma.workspace.findUniqueOrThrow({
       where: { id },
     });
-  }
-
-  findRunScriptExecutionState(id: string): Promise<RunScriptExecutionState | null> {
-    return workspaceRunScriptAccessor.findExecutionState(id);
-  }
-
-  findRunScriptExecutionStateOrThrow(id: string): Promise<RunScriptExecutionState> {
-    return workspaceRunScriptAccessor.findExecutionStateOrThrow(id);
   }
 
   findByProjectId(projectId: string): Promise<Workspace[]> {
@@ -539,18 +515,6 @@ class WorkspaceAccessor {
   }
 
   /**
-   * Compare-and-swap update for run script status transitions.
-   * Returns count=1 only when current status matches.
-   */
-  casRunScriptStatusUpdate(
-    id: string,
-    currentStatus: RunScriptStatus,
-    data: RunScriptExecutionUpdate
-  ): Promise<{ count: number }> {
-    return workspaceRunScriptAccessor.casExecutionUpdate(id, currentStatus, data);
-  }
-
-  /**
    * Write the cached `factory-factory.json` commands alongside the worktree the
    * config was read from.
    *
@@ -585,20 +549,6 @@ class WorkspaceAccessor {
     return withWorkspaceInitGuard(id, guard, (transaction) =>
       workspaceRunScriptAccessor.writeCommands(id, commands, transaction)
     );
-  }
-
-  /**
-   * Find workspaces with transient run script statuses (STARTING or STOPPING)
-   * and reset them to IDLE. Called at server startup to recover states left
-   * in-flight by a server crash or restart.
-   * Returns the affected workspaces (id + prior status) for logging/event emission.
-   */
-  resetStaleRunScriptStatuses(): Promise<Array<{ id: string; runScriptStatus: RunScriptStatus }>> {
-    return workspaceRunScriptAccessor.resetStaleTransientStatuses();
-  }
-
-  findRunningRunScriptWorkspaceIds(): Promise<string[]> {
-    return workspaceRunScriptAccessor.findRunningWorkspaceIds();
   }
 
   /** Claim one retry only if the same status and budget still permit it. */

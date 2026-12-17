@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import type { WorkspaceStatus } from './core/enums';
-import { initialAttemptSchema, initialDeliveryFenceSchema } from './event-agent-delivery';
+import {
+  initialAttemptFields,
+  sameInitialSend,
+  initialAttemptSchema,
+  initialDeliveryFenceSchema,
+} from './event-agent-delivery';
 import { eventLaunchPreparationSchema } from './event-agent-preparation';
 
 export const MAX_WORKSPACE_INIT_RETRIES = 3;
@@ -94,14 +99,7 @@ export function parseWorkspaceRetryContext(
   ) {
     throw new Error('Event workspace retry identity changed');
   }
-  const attempt = initialAttemptSchema.parse({
-    runId: run.id,
-    sessionId: run.reservedSessionId,
-    workerGeneration: run.workerGeneration,
-    attemptGeneration: run.attemptGeneration,
-    messageId: run.initialDelivery.messageId,
-    sendAttemptId: run.initialDelivery.sendAttemptId,
-  });
+  const attempt = initialAttemptSchema.parse(initialAttemptFields(run));
   const context = workspaceRetryContextSchema.parse({
     projectId: target.projectId,
     workspaceId: target.workspaceId,
@@ -115,14 +113,7 @@ export function parseWorkspaceRetryContext(
     preparation: run.launchPreparation,
   });
   const recorded = context.fence.evidence?.attempt;
-  if (
-    recorded &&
-    (recorded.runId !== attempt.runId ||
-      recorded.sessionId !== attempt.sessionId ||
-      recorded.attemptGeneration !== attempt.attemptGeneration ||
-      recorded.messageId !== attempt.messageId ||
-      recorded.sendAttemptId !== attempt.sendAttemptId)
-  ) {
+  if (recorded && !sameInitialSend(recorded, attempt)) {
     throw new Error('Event delivery evidence identity changed');
   }
   return context;

@@ -17,14 +17,7 @@ vi.mock('@/backend/services/config.service', () => ({
 }));
 
 // Mock logger before importing the service
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    info: vi.fn(),
-    debug: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 // Mock fs module
 vi.mock('node:fs', () => ({

@@ -8,6 +8,9 @@ import {
 } from '@/shared/agent-run-context';
 import { agentRunResultSchema } from '@/shared/agent-runtime';
 import {
+  initialAttemptFields,
+  sameInitialSend,
+  sameInitialOwner,
   initialDeliveryEvidenceSchema,
   type InitialDeliveryEvidence,
 } from '@/shared/event-agent-delivery';
@@ -73,21 +76,13 @@ function unprovenAbandonDependency(run: Run): RetentionReason | null {
   }
   const evidence = initialDeliveryEvidenceSchema.safeParse(delivery.evidence);
   const marker = evidence.success ? evidence.data.unprovenAbandon : undefined;
-  const current = {
-    runId: run.id,
-    sessionId: run.reservedSessionId,
-    messageId: delivery.messageId,
-    sendAttemptId: delivery.sendAttemptId,
-    workerGeneration: run.workerGeneration,
-    attemptGeneration: run.attemptGeneration,
-  };
+  const current = initialAttemptFields(run);
   // Older evidence may carry any earlier worker generation; the marker was written by the
   // decision itself, against the generation that the same write then incremented.
-  const sameSend = (attempt: InitialDeliveryEvidence['attempt']) =>
-    isDeepStrictEqual({ ...attempt, workerGeneration: run.workerGeneration }, current);
-  const decided = (attempt: InitialDeliveryEvidence['attempt']) =>
-    isDeepStrictEqual(attempt, { ...current, workerGeneration: run.workerGeneration - 1 });
-  return evidence.success && marker && sameSend(evidence.data.attempt) && decided(marker.attempt)
+  return evidence.success &&
+    marker &&
+    sameInitialSend(evidence.data.attempt, current) &&
+    sameInitialOwner(marker.attempt, { ...current, workerGeneration: run.workerGeneration - 1 })
     ? null
     : 'INVALID_STORED_DATA';
 }
@@ -118,15 +113,8 @@ function deliveryDependency(run: Run): RetentionReason | null {
     return 'INVALID_STORED_DATA';
   }
   const proof = evidence.data;
-  const attempt = {
-    runId: run.id,
-    sessionId: run.reservedSessionId,
-    workerGeneration: run.workerGeneration,
-    attemptGeneration: run.attemptGeneration,
-    messageId: delivery.messageId,
-    sendAttemptId: delivery.sendAttemptId,
-  };
-  if (!isDeepStrictEqual({ ...proof.attempt, workerGeneration: run.workerGeneration }, attempt)) {
+  const attempt = initialAttemptFields(run);
+  if (!sameInitialSend(proof.attempt, attempt)) {
     return 'INVALID_STORED_DATA';
   }
   return settledProofDependency(proof, delivery.state);
@@ -166,10 +154,7 @@ function validAbandonment(proof: InitialDeliveryEvidence) {
     resolution &&
     proof.work &&
     hasStoppedRunWork(proof, proof.work) &&
-    isDeepStrictEqual(
-      { ...resolution.attempt, workerGeneration: proof.attempt.workerGeneration },
-      proof.attempt
-    ) &&
+    sameInitialSend(resolution.attempt, proof.attempt) &&
     isDeepStrictEqual(resolution.work, proof.work) &&
     isDeepStrictEqual(resolution.stop, proof.stop)
   );

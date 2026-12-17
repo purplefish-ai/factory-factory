@@ -24,6 +24,47 @@ export const initialAttemptSchema = z.strictObject({
   attemptGeneration: z.number().int().positive(),
 });
 export type InitialAttempt = z.infer<typeof initialAttemptSchema>;
+
+/** Project stored fields before validation. Callers handle missing or invalid rows in their own context. */
+export function initialAttemptFields(run: {
+  id: string;
+  reservedSessionId: string | null;
+  workerGeneration: number;
+  attemptGeneration: number;
+  initialDelivery: Pick<InitialAttempt, 'messageId' | 'sendAttemptId'> | null;
+}) {
+  return {
+    runId: run.id,
+    sessionId: run.reservedSessionId,
+    workerGeneration: run.workerGeneration,
+    attemptGeneration: run.attemptGeneration,
+    messageId: run.initialDelivery?.messageId,
+    sendAttemptId: run.initialDelivery?.sendAttemptId,
+  };
+}
+
+/** Evidence stays attached to the same send across a worker takeover. */
+export function sameInitialSend(
+  attempt: InitialAttempt,
+  current: ReturnType<typeof initialAttemptFields>
+) {
+  return (
+    attempt.runId === current.runId &&
+    attempt.sessionId === current.sessionId &&
+    attempt.attemptGeneration === current.attemptGeneration &&
+    attempt.messageId === current.messageId &&
+    attempt.sendAttemptId === current.sendAttemptId
+  );
+}
+
+/** Writes additionally require the worker that owns the current generation. */
+export function sameInitialOwner(
+  attempt: InitialAttempt,
+  current: ReturnType<typeof initialAttemptFields>
+) {
+  return attempt.workerGeneration === current.workerGeneration && sameInitialSend(attempt, current);
+}
+
 export type ExpectedEventRuntime = {
   attempt: InitialAttempt;
   source: ProviderSource;

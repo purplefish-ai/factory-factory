@@ -239,21 +239,14 @@ it('advances bounded inspected candidates past retained prefixes and wraps after
   expect(await db.prisma.agentEvent.count()).toBe(0);
 });
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 it.each(['payloadExpiresAt', 'identityExpiresAt'] as const)(
   'samples %s only after the queued ledger lock',
   async (expiry) => {
     const { event, eventId } = await terminal();
     time(new Date(event[expiry].getTime() - 1));
-    const acquired = deferred();
-    const release = deferred();
-    const queued = deferred();
+    const acquired = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const queued = Promise.withResolvers<void>();
     let held = false;
     afterQuery = async (_model, operation) => {
       if (operation === '$executeRaw' && !held) {
@@ -581,9 +574,9 @@ it('retries the same bounded candidate page after an identity mutation rolls bac
 it('aborts while queued behind a real ledger lock without starting a later mutation', async () => {
   const { event } = await terminal();
   time(event.identityExpiresAt);
-  const acquired = deferred();
-  const release = deferred();
-  const queued = deferred();
+  const acquired = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
   let held = false;
   afterQuery = async (_model, operation) => {
     if (operation === '$executeRaw' && !held) {
@@ -655,9 +648,9 @@ it.each(['evaluation', 'payload', 'identity'] as const)(
     }
     const expiry = kind === 'identity' ? event.identityExpiresAt : event.payloadExpiresAt;
     time(new Date(expiry.getTime() - 1));
-    const acquired = deferred();
-    const release = deferred();
-    const queued = deferred();
+    const acquired = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const queued = Promise.withResolvers<void>();
     let held = false;
     afterQuery = async (_model, operation) => {
       if (operation === '$executeRaw' && !held) {

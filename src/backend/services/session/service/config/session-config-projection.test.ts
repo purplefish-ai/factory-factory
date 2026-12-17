@@ -18,9 +18,7 @@ const catalogModel: ModelCatalog[number] = {
   isDefault: true,
 };
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 vi.mock('@/backend/services/settings', () => ({ userSettingsService: {} }));
 
 function ready(resolved: ResolvedSessionConfigProjection) {
@@ -30,15 +28,7 @@ function ready(resolved: ResolvedSessionConfigProjection) {
   }
   return current;
 }
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
+
 function options(model = 'stored'): SessionConfigOption[] {
   return [
     {
@@ -136,7 +126,7 @@ function setup() {
   };
 }
 function blockCatalog(test: ReturnType<typeof setup>, result: Promise<ModelCatalog>) {
-  const discovering = deferred<void>();
+  const discovering = Promise.withResolvers<void>();
   test.fetchModels.mockImplementationOnce(() => {
     discovering.resolve();
     return result;
@@ -158,7 +148,7 @@ function pauseProjection(
     test.fetchModels.mockResolvedValue([catalogModel]);
   }
   if (stage === 'catalog') {
-    const catalog = deferred<ModelCatalog>();
+    const catalog = Promise.withResolvers<ModelCatalog>();
     const discovering = blockCatalog(test, catalog.promise);
     return {
       async reached() {
@@ -169,8 +159,8 @@ function pauseProjection(
         catalogFails ? catalog.reject(catalogError) : catalog.resolve([catalogModel]),
     };
   }
-  const blocked = deferred<typeof session>();
-  const reading = deferred<void>();
+  const blocked = Promise.withResolvers<typeof session>();
+  const reading = Promise.withResolvers<void>();
   if (stage === 'latest read') {
     test.repository.getSessionById.mockResolvedValueOnce(session);
   }
@@ -526,7 +516,7 @@ describe('load configuration projection', () => {
 
   it('uses the latest stored options and observed model after catalog lookup', async () => {
     const test = setup();
-    const catalog = deferred<[]>();
+    const catalog = Promise.withResolvers<[]>();
     const discovering = blockCatalog(test, catalog.promise);
     const reading = test.config.getSessionConfigProjection('session');
     await discovering;
@@ -618,7 +608,7 @@ describe('load configuration projection', () => {
 
   it('coalesces concurrent successful catalog discovery and keeps cached reads passive', async () => {
     const test = setup();
-    const discovery = deferred<ModelCatalog>();
+    const discovery = Promise.withResolvers<ModelCatalog>();
     const discovering = blockCatalog(test, discovery.promise);
     const reads = [
       test.config.getSessionConfigProjection('session'),
@@ -705,7 +695,7 @@ describe('load configuration projection', () => {
     'preserves latest native display options without consuming launch effort %j',
     async (reasoningEffort) => {
       const test = setup();
-      const catalog = deferred<ModelCatalog>();
+      const catalog = Promise.withResolvers<ModelCatalog>();
       const discovering = blockCatalog(test, catalog.promise);
       const reading = test.config.getSessionConfigProjection('session');
       await discovering;

@@ -68,14 +68,7 @@ vi.mock('@/backend/services/session/service/store/slash-command-cache.service', 
   slashCommandCacheService: { getCachedCommands: mocks.getCachedCommands },
 }));
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import { createLoadSessionTestHandler } from './load-session.test-helpers';
 

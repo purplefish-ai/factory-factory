@@ -13,20 +13,14 @@ let db: IntegrationDatabase;
 let runtime: typeof import('@/backend/services/agent-definition');
 let workspace: typeof import('@/backend/services/workspace');
 let fixture: Awaited<ReturnType<typeof createLedgerFixture>>;
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
+
 let gate:
   | {
       winner: 'saved' | 'proposal';
       locked: boolean;
-      acquired: ReturnType<typeof deferred>;
-      requested: ReturnType<typeof deferred>;
-      release: ReturnType<typeof deferred>;
+      acquired: PromiseWithResolvers<void>;
+      requested: PromiseWithResolvers<void>;
+      release: PromiseWithResolvers<void>;
     }
   | undefined;
 beforeAll(async () => {
@@ -394,9 +388,9 @@ it.each(['saved', 'proposal'] as const)(
     const held = {
       winner,
       locked: false,
-      acquired: deferred(),
-      requested: deferred(),
-      release: deferred(),
+      acquired: Promise.withResolvers<void>(),
+      requested: Promise.withResolvers<void>(),
+      release: Promise.withResolvers<void>(),
     };
     gate = held;
     try {

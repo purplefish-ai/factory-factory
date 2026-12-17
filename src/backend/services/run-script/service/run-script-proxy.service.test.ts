@@ -24,14 +24,7 @@ vi.mock('@/shared/proxy-utils', () => ({
   killProcessWithTimeout: mockKillProcessWithTimeout,
 }));
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    info: vi.fn(),
-    warn: vi.fn(),
-    debug: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import { RunScriptProxyService } from './run-script-proxy.service';
 

@@ -20,14 +20,6 @@ import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
 
 type Projection = Awaited<ReturnType<typeof workspaceDataService.findRatchetProjection>>;
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 let collector: EventCollectorOrchestrator;
 
 afterEach(() => {
@@ -108,8 +100,8 @@ describe('PR attachment streaming', () => {
       );
       expect(isWorkspaceDoneOrMerged(store.getByWorkspaceId('ws-1'))).toBe(true);
 
-      const oldRead = deferred<Projection>();
-      const newRead = deferred<Projection>();
+      const oldRead = Promise.withResolvers<Projection>();
+      const newRead = Promise.withResolvers<Projection>();
       const read = vi.fn().mockReturnValueOnce(oldRead.promise).mockReturnValue(newRead.promise);
       const prEvents = new EventEmitter();
       const checkWorkspaceById = vi.fn().mockResolvedValue(null);

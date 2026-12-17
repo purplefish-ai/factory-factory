@@ -4,16 +4,6 @@ import type { ExecResult } from '@/backend/lib/shell';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import { WorkspaceGitStateService } from './workspace-git-state.service';
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
-
 function result(args: string[]): ExecResult {
   const stdout = args.includes('status')
     ? ' M changed.ts\n'
@@ -76,8 +66,8 @@ async function drainCommands(pending: Array<() => void>) {
 
 describe('WorkspaceGitStateService command scheduling', () => {
   it('overlaps independent lookups and starts dependent diffs while status is pending', async () => {
-    const status = deferred<ExecResult>();
-    const diffs = deferred<void>();
+    const status = Promise.withResolvers<ExecResult>();
+    const diffs = Promise.withResolvers<void>();
     const started: string[][] = [];
     let active = 0;
     let peak = 0;
@@ -198,9 +188,9 @@ describe('WorkspaceGitStateService command scheduling', () => {
   });
 
   it('rejects immediately while bounded sibling reads settle without restoring the cache', async () => {
-    const status = deferred<ExecResult>();
-    const mergeBase = deferred<ExecResult>();
-    const upstream = deferred<ExecResult>();
+    const status = Promise.withResolvers<ExecResult>();
+    const mergeBase = Promise.withResolvers<ExecResult>();
+    const upstream = Promise.withResolvers<ExecResult>();
     const failure = new Error('status spawn failed');
     const calls = createTestEventLog<string[]>();
     const commands = calls.events;

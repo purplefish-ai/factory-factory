@@ -3,11 +3,12 @@ import type { AcpProcessHandle } from '@/backend/services/session/service/acp/ac
 import type { AcpRuntimeManager } from '@/backend/services/session/service/acp/acp-runtime-manager';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import { hasAgentBackgroundWork } from '@/shared/acp-protocol/subagents';
-import type {
-  InitialAttempt,
-  ProviderSource,
-  RuntimeStopEvidence,
-  EventRunResolution,
+import {
+  sameInitialSend,
+  type InitialAttempt,
+  type ProviderSource,
+  type RuntimeStopEvidence,
+  type EventRunResolution,
 } from '@/shared/event-agent-delivery';
 import type { EventWorkProof } from '@/shared/event-agent-work';
 import type { SessionLifecycleGate } from './session-lifecycle-gate';
@@ -107,12 +108,7 @@ export class EventOwnedWork {
   private covered(window: Window, attempt: InitialAttempt, source: ProviderSource, facts: Facts) {
     return (
       this.windows.get(attempt.sessionId) === window &&
-      // Worker takeover changes the lease, not this physical send. Owner writes
-      // separately fence the current worker; every send identity remains exact.
-      isDeepStrictEqual(
-        { ...window.attempt, workerGeneration: attempt.workerGeneration },
-        attempt
-      ) &&
+      sameInitialSend(window.attempt, attempt) &&
       isDeepStrictEqual(window.source, source) &&
       !facts.replaying &&
       facts.coverageGeneration === window.coverageGeneration &&

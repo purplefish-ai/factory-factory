@@ -23,27 +23,9 @@ vi.mock('@/backend/lib/shell', () => ({
   gitCommand: (...args: unknown[]) => mockGitCommand(...args),
 }));
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    info: vi.fn(),
-    debug: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import { gitCloneService, parseGithubUrl } from './git-clone.service';
-
-function createDeferred<T>(): {
-  promise: Promise<T>;
-  resolve: (value: T | PromiseLike<T>) => void;
-} {
-  let resolve!: (value: T | PromiseLike<T>) => void;
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise;
-  });
-  return { promise, resolve };
-}
 
 async function drainAsyncWork(): Promise<void> {
   await new Promise<void>((resolve) => setImmediate(resolve));
@@ -281,7 +263,7 @@ describe('GitCloneService.clone', () => {
   });
 
   function pendingClone() {
-    const completed = createDeferred<{ code: number; stdout: string; stderr: string }>();
+    const completed = Promise.withResolvers<{ code: number; stdout: string; stderr: string }>();
     const invocations = createTestEventLog<void>();
     return {
       ...completed,
@@ -385,8 +367,8 @@ describe('GitCloneService.clone', () => {
   });
 
   it('waits for a clone that starts while the directory scan is pending', async () => {
-    const scanEntered = createDeferred<void>();
-    const scanBoundary = createDeferred<string[]>();
+    const scanEntered = Promise.withResolvers<void>();
+    const scanBoundary = Promise.withResolvers<string[]>();
     const completed = pendingClone();
     mockReaddir.mockResolvedValue([]).mockImplementationOnce(() => {
       scanEntered.resolve();
@@ -435,9 +417,9 @@ describe('GitCloneService.clone', () => {
   });
 
   it('keeps a new clone from changing the destination during clone-path inspection', async () => {
-    const inspectionEntered = createDeferred<void>();
-    const existsBoundary = createDeferred<boolean>();
-    const completed = createDeferred<{ code: number; stdout: string; stderr: string }>();
+    const inspectionEntered = Promise.withResolvers<void>();
+    const existsBoundary = Promise.withResolvers<boolean>();
+    const completed = Promise.withResolvers<{ code: number; stdout: string; stderr: string }>();
     mockReaddir.mockResolvedValue([]);
     mockPathExists.mockResolvedValue(false).mockImplementationOnce(() => {
       inspectionEntered.resolve();

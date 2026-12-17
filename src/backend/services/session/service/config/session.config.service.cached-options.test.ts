@@ -3,9 +3,7 @@ import type { AcpProcessHandle } from '@/backend/services/session/service/acp';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { SessionConfigService } from './session.config.service';
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 vi.mock('@/backend/services/settings', () => ({ userSettingsService: {} }));
 
 describe('inactive session config errors', () => {
