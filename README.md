@@ -89,6 +89,10 @@ Then:
 
 ## Updating
 
+Before replacing a server that keeps queued prompts in memory, follow the
+[queue drain and upgrade procedure](CONTRIBUTING.md#upgrading-a-server-with-in-memory-prompt-queues)
+to avoid losing pending work.
+
 When a newer stable release is available, the app shows a release notice.
 Supported installations include an **Update** button; other installations show a
 **How to update** button that expands installation instructions and the restart
@@ -102,10 +106,12 @@ Restarting stops terminals and run scripts. If another Factory Factory server
 was using the same installation when this server started, close the other
 servers and restart this `ff serve` server to enable automatic updates.
 Eligibility is checked at startup. The browser reconnects and reloads after the
-replacement is ready. Failed preparation keeps the current app running; failed
-migration or startup restores the previous package and database. On Linux the
-update allows node-pty's install script itself, so terminals keep working under
-npm 12.
+replacement is ready. Failed preparation keeps the current app running. If
+migration or startup fails, the updater attempts to restore the previous package
+and database. If that version cannot read the durable prompt schema, rollback
+stops. Preserve both database copies and recover with a compatible release. On
+Linux the update allows node-pty's install script itself, so terminals keep
+working under npm 12.
 
 Claude and Codex are bundled with Factory Factory. When a release includes newer
 runtime packages, their notices appear together and share the application

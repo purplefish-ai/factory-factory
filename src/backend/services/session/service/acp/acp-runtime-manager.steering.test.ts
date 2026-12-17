@@ -172,6 +172,8 @@ describe('ACP runtime steering', () => {
     const extension = createDeferred<unknown>();
     mockExtMethod.mockReturnValue(extension.promise);
     const child = handle.child as unknown as MockChildProcess;
+    const gate = new ApplicationUpdateAdmission();
+    manager.configureAdmission(gate);
     let settled = false;
     vi.useFakeTimers();
     try {
@@ -184,6 +186,7 @@ describe('ACP runtime steering', () => {
       await vi.advanceTimersByTimeAsync(10_000);
       expect(child.kill).toHaveBeenCalledWith('SIGTERM');
       expect(settled).toBe(false);
+      const closedDuringCleanup = gate.tryClose(() => manager.isSessionWorking('session'));
       expect(mockCancel).not.toHaveBeenCalled();
       child.exitCode = 0;
       child.emit('exit', 0, null);
@@ -192,6 +195,8 @@ describe('ACP runtime steering', () => {
         message: expect.stringContaining('Steering acknowledgment timed out'),
       });
       expect(manager.getClient('session')).toBeUndefined();
+      expect(closedDuringCleanup).toBe(false);
+      expect(gate.tryClose(() => manager.isSessionWorking('session'))).toBe(true);
       extension.resolve({ outcome: 'injected' });
       pending.resolve({ stopReason: 'end_turn' });
       await prompt;

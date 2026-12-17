@@ -27,6 +27,15 @@ function writeDatabase(path: string, value: string) {
   }
 }
 
+function executeSql(path: string, sql: string) {
+  const db = new Database(path);
+  try {
+    db.exec(sql);
+  } finally {
+    db.close();
+  }
+}
+
 function readDatabase(path: string) {
   const db = new Database(path, { readonly: true });
   try {
@@ -148,11 +157,10 @@ describe('application update recovery journal', () => {
       await f.previousPackage();
       await f.writeState();
       vi.stubEnv('FF_ALLOW_UNKNOWN_MIGRATIONS', '1');
-      const db = new Database(f[field]);
-      db.exec(
+      executeSql(
+        f[field],
         "CREATE TABLE HumanSubmission (id TEXT); INSERT INTO HumanSubmission VALUES ('pending')"
       );
-      db.close();
       const live = await readFile(f.databasePath);
       const backup = await readFile(f.databaseBackup);
       await expect(
@@ -164,7 +172,7 @@ describe('application update recovery journal', () => {
     }
   );
 
-  it('never copies a snapshot over the unchanged package before activation', async () => {
+  it('never restores a snapshot over the live database before activation', async () => {
     const f = await fixture();
     await f.writeState({ status: { phase: 'restarting', targetVersion: '0.5.5' } });
     writeDatabase(f.databaseBackup, 'stale');
@@ -176,10 +184,11 @@ describe('application update recovery journal', () => {
     const f = await fixture();
     await f.previousPackage();
     await f.writeState();
-    const db = new Database(f.databaseBackup);
-    db.exec(`CREATE TABLE _prisma_migrations (migration_name TEXT, finished_at TEXT);
-      INSERT INTO _prisma_migrations VALUES ('20261217180000_durable_human_prompts', CURRENT_TIMESTAMP);`);
-    db.close();
+    executeSql(
+      f.databaseBackup,
+      `CREATE TABLE _prisma_migrations (migration_name TEXT, finished_at TEXT);
+      INSERT INTO _prisma_migrations VALUES ('20261217180000_durable_human_prompts', CURRENT_TIMESTAMP);`
+    );
     await expect(
       recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
     ).rejects.toThrow(/prompt/i);

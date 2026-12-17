@@ -43,6 +43,12 @@ type AcpWorkAdmission = {
   assertOpen(): void;
 };
 
+type AcpSteeringOptions = {
+  preserveRuntimeOnTimeout?: boolean;
+  onLateInjected?: () => Promise<void>;
+  onLateNotInjected?: () => Promise<void>;
+};
+
 type AcpPromptGuard = {
   check(): Promise<void>;
   assertCurrent?(): void;
@@ -347,11 +353,7 @@ export class AcpRuntimeManager {
   async steerSession(
     sessionId: string,
     prompt: ContentBlock[],
-    options?: {
-      preserveRuntimeOnTimeout?: boolean;
-      onLateInjected?: () => Promise<void>;
-      onLateNotInjected?: () => Promise<void>;
-    }
+    options?: AcpSteeringOptions
   ): Promise<{ outcome: 'injected' | 'promptRequired' }> {
     this.admission.assertOpen();
     const handle = this.supervisor.getInstalledHandle(sessionId);
@@ -366,8 +368,18 @@ export class AcpRuntimeManager {
     ) {
       throw new AcpSteeringNotSentError(`ACP session is not ready for steering: ${sessionId}`);
     }
+    return this.admission.run(() => this.steerAdmittedTurn(sessionId, handle, prompt, options));
+  }
+
+  /** Update readiness must wait for timeout cleanup even after the prompt slot clears. */
+  private async steerAdmittedTurn(
+    sessionId: string,
+    handle: AcpProcessHandle,
+    prompt: ContentBlock[],
+    options?: AcpSteeringOptions
+  ) {
     try {
-      return await this.admission.run(() => steerAcpPrompt(handle, prompt, options));
+      return await steerAcpPrompt(handle, prompt, options);
     } catch (error) {
       if (error instanceof AcpSteeringTimeoutError && options?.preserveRuntimeOnTimeout) {
         error.message =

@@ -670,16 +670,45 @@ describe('production serve update integration', () => {
     expect(logged.length).toBeGreaterThan(noise.length);
   });
 
+  it('restores the snapshot when a failed replacement removed the live database', async () => {
+    await requestUpdate();
+    const replacement = await backend(1);
+    await rm(databasePath);
+    exit(replacement.child, 1);
+    const recovered = await Promise.race([backend(2), session]);
+    expect(recovered).toBeDefined();
+    expect(databaseValue()).toBe('before update');
+    expect(await readFile(versionFile, 'utf8')).toBe('0.5.3');
+    expect(prepared.rollback).toHaveBeenCalledOnce();
+  });
+
   it('retains a replacement that accepted durable work before startup failed', async () => {
     await requestUpdate();
     const replacement = await backend(1);
     const database = new Database(databasePath);
-    database.exec(
-      "CREATE TABLE HumanSubmission(id TEXT); INSERT INTO HumanSubmission VALUES ('pending'); UPDATE test_data SET value = 'accepted'"
-    );
-    database.close();
+    try {
+      database.exec(
+        "CREATE TABLE HumanSubmission(id TEXT); INSERT INTO HumanSubmission VALUES ('pending'); UPDATE test_data SET value = 'accepted'"
+      );
+    } finally {
+      database.close();
+    }
     exit(replacement.child, 1);
-    await expect(Promise.race([session, backend(2)])).rejects.toThrow(/recovery failed/i);
+    const refusal = expect.stringContaining(
+      'Automatic rollback refused. This release cannot recover durable prompts.'
+    );
+    await expect(Promise.race([session, backend(2)])).rejects.toMatchObject({
+      cause: { message: refusal },
+    });
+    expect(mocks.persist).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        status: expect.objectContaining({
+          phase: 'failed',
+          targetVersion: '0.5.4',
+          error: refusal,
+        }),
+      })
+    );
     expect(databaseValue()).toBe('accepted');
     expect(await readFile(versionFile, 'utf8')).toBe('0.5.4');
     expect(prepared.rollback).not.toHaveBeenCalled();
