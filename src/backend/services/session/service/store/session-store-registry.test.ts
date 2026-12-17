@@ -2,6 +2,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX } from '@/shared/workspace-notifications';
 import { SessionStoreRegistry } from './session-store-registry';
 
+it('counts dispatching work after it has left the queue', () => {
+  const registry = new SessionStoreRegistry();
+  const store = registry.getOrCreate('session');
+  expect(registry.hasQueuedWork()).toBe(false);
+  store.dispatching = new Map();
+  const message = {
+    id: 'dispatching',
+    text: 'input',
+    timestamp: '2026-02-24T12:00:00.000Z',
+    settings: {
+      selectedModel: null,
+      reasoningEffort: null,
+      thinkingEnabled: false,
+      planModeEnabled: false,
+    },
+  };
+  store.dispatching.set(message, Symbol());
+  expect(store.queue).toEqual([]);
+  expect(registry.hasQueuedWork()).toBe(true);
+  store.dispatching.delete(message);
+  expect(registry.hasQueuedWork()).toBe(false);
+});
+
 it('counts only human messages when checking for a newer prompt', () => {
   const registry = new SessionStoreRegistry();
   const store = registry.getOrCreate('one');

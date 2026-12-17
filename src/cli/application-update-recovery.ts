@@ -7,6 +7,7 @@ import {
   type ApplicationUpdateStatus,
   releaseVersionSchema,
 } from '@/shared/application-updates';
+import { assertLegacyPromptRollback } from './migration-policy';
 
 const absolutePathSchema = z
   .string()
@@ -147,16 +148,12 @@ async function readPackage(path: string) {
 }
 async function restoreDatabase(state: Journal) {
   const backup = state.databaseBackup;
-  const snapshot = backup ? await entry(backup) : undefined;
-  if (!(backup && snapshot?.isFile()) || snapshot.isSymbolicLink()) {
+  if (!backup) {
     throw new Error(
-      'The recorded database backup snapshot is missing or symbolic. Retain the previous installation and recover manually.'
+      'No database backup snapshot was recorded. Retain the previous installation and recover manually.'
     );
   }
-  const database = await entry(state.databasePath);
-  if (database && (!database.isFile() || database.isSymbolicLink())) {
-    throw new Error('The database recovery path is symbolic or is not a regular file.');
-  }
+  assertLegacyPromptRollback(state.databasePath, backup);
   await copyFile(backup, state.databasePath);
   await Promise.all(
     ['-wal', '-shm', '-journal'].map((suffix) =>
@@ -198,6 +195,11 @@ async function findPreviousPackage(state: Journal, stage: string | undefined) {
 async function inspectActivePackage(state: Journal, previousPath: string | undefined) {
   const current = await requireDirectory(state.packageRoot);
   const currentPackage = current ? await readPackage(state.packageRoot) : undefined;
+  if (previousPath && currentPackage && currentPackage.version !== state.status.targetVersion) {
+    throw new Error(
+      'Update journal target version does not match the active package. Retain both databases and recover manually.'
+    );
+  }
   if (
     !previousPath &&
     state.status.phase === 'restarting' &&
@@ -285,10 +287,9 @@ export async function recoverInterruptedApplicationUpdate(
   const rolledBack = previousPath !== undefined;
   if (previousPath) {
     await rollbackPackage(state, previousPath, currentExists);
-  } else if (state.status.phase === 'restarting' && state.databaseBackup) {
-    // Crash after the snapshot but before the package was moved.
-    await restoreDatabase(state);
   }
+  // Without a previous package the replacement never activated. No migration
+  // could have run, so never overwrite the live database with an older snapshot.
   if (!(currentExists || rolledBack)) {
     throw new Error(
       'The active installation is missing and no previous package can be restored. Retain the update recovery files and reinstall manually.'

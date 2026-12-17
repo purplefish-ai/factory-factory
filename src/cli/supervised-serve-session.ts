@@ -24,6 +24,7 @@ import {
 import { getUpdateStatePath, persistApplicationUpdateState } from './application-update-recovery';
 import { stopBackendForUpdate } from './application-update-shutdown';
 import { ApplicationUpdateSupervisor } from './application-update-supervisor';
+import { assertLegacyPromptRollback } from './migration-policy';
 import { runServeSession } from './serve-session';
 import { styleErr } from './terminal-style';
 
@@ -304,6 +305,7 @@ export async function runSupervisedServeSession(options: ServeOptions & { databa
       await snapshotSqliteDatabase(options.databasePath, snapshot);
       snapshotExists = true;
       return async () => {
+        assertLegacyPromptRollback(options.databasePath, snapshot);
         await copyFile(snapshot, options.databasePath);
         // A failed migration can leave a journal which must not be replayed over the snapshot.
         await Promise.all(

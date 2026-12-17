@@ -1,7 +1,8 @@
 import { mkdtemp, mkdir, readFile, rm, writeFile, access, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import Database from 'better-sqlite3';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import {
   getUpdateStatePath,
@@ -11,10 +12,39 @@ import {
 
 const roots: string[] = [];
 afterEach(async () => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0)) {
     await rm(root, { recursive: true, force: true });
   }
 });
+function writeDatabase(path: string, value: string) {
+  const db = new Database(path);
+  try {
+    db.exec('CREATE TABLE data(value TEXT)');
+    db.prepare('INSERT INTO data VALUES (?)').run(value);
+  } finally {
+    db.close();
+  }
+}
+
+function executeSql(path: string, sql: string) {
+  const db = new Database(path);
+  try {
+    db.exec(sql);
+  } finally {
+    db.close();
+  }
+}
+
+function readDatabase(path: string) {
+  const db = new Database(path, { readonly: true });
+  try {
+    return db.prepare('SELECT value FROM data').pluck().get();
+  } finally {
+    db.close();
+  }
+}
+
 const deadPid = 2_147_483_647;
 async function fixture() {
   const prefix = await mkdtemp(join(tmpdir(), 'ff-update-recovery-'));
@@ -30,7 +60,7 @@ async function fixture() {
     join(packageRoot, 'package.json'),
     JSON.stringify({ name: 'factory-factory', version: '0.5.4' })
   );
-  await writeFile(databasePath, 'migrated database');
+  writeDatabase(databasePath, 'migrated database');
   const state = {
     packageRoot,
     databasePath,
@@ -48,7 +78,7 @@ async function fixture() {
       join(recoveryPath, 'package.json'),
       JSON.stringify({ name: 'factory-factory', version: '0.5.3' })
     );
-    await writeFile(databaseBackup, 'original database');
+    writeDatabase(databaseBackup, 'original database');
   };
   return {
     prefix,
@@ -101,7 +131,7 @@ describe('application update recovery journal', () => {
     }
     await mkdir(join(dirname(f.packageRoot), '.factory-factory-update-lock'));
     expect(await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)).toBe(true);
-    expect(await readFile(f.databasePath, 'utf8')).toBe('original database');
+    expect(readDatabase(f.databasePath)).toBe('original database');
     expect(
       z
         .object({ version: z.string() })
@@ -120,6 +150,62 @@ describe('application update recovery journal', () => {
     ).rejects.toThrow();
   });
 
+  it.each(['databasePath', 'databaseBackup'] as const)(
+    'refuses to overwrite or restore durable work in %s even with development overrides',
+    async (field) => {
+      const f = await fixture();
+      await f.previousPackage();
+      await f.writeState();
+      vi.stubEnv('FF_ALLOW_UNKNOWN_MIGRATIONS', '1');
+      executeSql(
+        f[field],
+        "CREATE TABLE HumanSubmission (id TEXT); INSERT INTO HumanSubmission VALUES ('pending')"
+      );
+      const live = await readFile(f.databasePath);
+      const backup = await readFile(f.databaseBackup);
+      await expect(
+        recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+      ).rejects.toThrow(/prompt/i);
+      expect(await readFile(f.databasePath)).toEqual(live);
+      expect(await readFile(f.databaseBackup)).toEqual(backup);
+      await expect(access(f.recoveryPath)).resolves.toBeUndefined();
+    }
+  );
+
+  it('never restores a snapshot over the live database before activation', async () => {
+    const f = await fixture();
+    await f.writeState({ status: { phase: 'restarting', targetVersion: '0.5.5' } });
+    writeDatabase(f.databaseBackup, 'stale');
+    expect(await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)).toBe(false);
+    expect(readDatabase(f.databasePath)).toBe('migrated database');
+  });
+
+  it('refuses a snapshot marked with the durable migration even without its tables', async () => {
+    const f = await fixture();
+    await f.previousPackage();
+    await f.writeState();
+    executeSql(
+      f.databaseBackup,
+      `CREATE TABLE _prisma_migrations (migration_name TEXT, finished_at TEXT);
+      INSERT INTO _prisma_migrations VALUES ('20261217180000_durable_human_prompts', CURRENT_TIMESTAMP);`
+    );
+    await expect(
+      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+    ).rejects.toThrow(/prompt/i);
+    expect(readDatabase(f.databasePath)).toBe('migrated database');
+  });
+
+  it('does not restore a stale snapshot over a different active version', async () => {
+    const f = await fixture();
+    await f.previousPackage();
+    await f.writeState({ status: { phase: 'restarting', targetVersion: '0.5.5' } });
+    await expect(
+      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+    ).rejects.toThrow(/version/i);
+    expect(readDatabase(f.databasePath)).toBe('migrated database');
+    await expect(access(f.recoveryPath)).resolves.toBeUndefined();
+  });
+
   it('leaves installation and database unchanged when the updater process still lives', async () => {
     const f = await fixture();
     await f.previousPackage();
@@ -127,7 +213,7 @@ describe('application update recovery journal', () => {
     await expect(
       recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
     ).rejects.toThrow(/running|alive/i);
-    expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+    expect(readDatabase(f.databasePath)).toBe('migrated database');
     await expect(access(f.recoveryPath)).resolves.toBeUndefined();
   });
 
@@ -140,7 +226,7 @@ describe('application update recovery journal', () => {
     await expect(
       recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
     ).rejects.toThrow(/running|alive/i);
-    expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+    expect(readDatabase(f.databasePath)).toBe('migrated database');
   });
 
   it.each([
@@ -157,7 +243,26 @@ describe('application update recovery journal', () => {
       await expect(
         recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
       ).rejects.toThrow(expectedMessage);
-      expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+      expect(readDatabase(f.databasePath)).toBe('migrated database');
+      await expect(access(f.recoveryPath)).resolves.toBeUndefined();
+    }
+  );
+
+  it.each(['-wal', '-shm', '-journal'])(
+    'preserves an orphaned SQLite %s during recovery',
+    async (suffix) => {
+      const f = await fixture();
+      await f.previousPackage();
+      await f.writeState();
+      const sidecar = f.databasePath + suffix;
+      await rm(f.databasePath);
+      await writeFile(sidecar, 'replacement evidence');
+      await expect(
+        recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+      ).rejects.toThrow(/SQLite sidecar/);
+      expect(await readFile(sidecar, 'utf8')).toBe('replacement evidence');
+      await expect(access(f.databasePath)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(readDatabase(f.databaseBackup)).toBe('original database');
       await expect(access(f.recoveryPath)).resolves.toBeUndefined();
     }
   );
@@ -170,9 +275,9 @@ describe('application update recovery journal', () => {
     await f.writeState();
     await expect(
       recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
-    ).rejects.toThrow(/symbolic|symlink|snapshot|backup/i);
+    ).rejects.toThrow(/backup snapshot is a symbolic link/i);
     await expect(access(f.recoveryPath)).resolves.toBeUndefined();
-    expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+    expect(readDatabase(f.databasePath)).toBe('migrated database');
   });
 
   it('refuses rollback without the recorded database snapshot', async () => {
@@ -195,7 +300,7 @@ describe('application update recovery journal', () => {
     await mkdir(join(f.stage, 'lib'), { recursive: true });
     await mkdir(join(dirname(f.packageRoot), '.factory-factory-update-lock'));
     await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath);
-    expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+    expect(readDatabase(f.databasePath)).toBe('migrated database');
     await expect(access(f.stage)).rejects.toThrow();
     await expect(access(join(f.packageRoot, 'package.json'))).resolves.toBeUndefined();
   });
@@ -218,7 +323,7 @@ describe('application update recovery journal', () => {
     await expect(
       recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
     ).rejects.toThrow(/previous|prior|recover/i);
-    expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+    expect(readDatabase(f.databasePath)).toBe('migrated database');
     await expect(access(f.databaseBackup)).resolves.toBeUndefined();
   });
 
@@ -228,7 +333,7 @@ describe('application update recovery journal', () => {
     await expect(
       recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
     ).rejects.toThrow(/journal/i);
-    expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+    expect(readDatabase(f.databasePath)).toBe('migrated database');
   });
 
   it('allows another database launch without an update journal despite a live server marker', async () => {
@@ -254,7 +359,7 @@ describe('application update recovery journal', () => {
   it('does nothing on a first launch with no journal', async () => {
     const f = await fixture();
     await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath);
-    expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+    expect(readDatabase(f.databasePath)).toBe('migrated database');
   });
 });
 
@@ -269,5 +374,5 @@ it('removes the installation lock after interrupted preparation before a stage w
   });
   expect(await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)).toBe(false);
   await expect(access(lock)).rejects.toMatchObject({ code: 'ENOENT' });
-  expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+  expect(readDatabase(f.databasePath)).toBe('migrated database');
 });
