@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useChatState } from '@/client/features/chat/use-chat-state';
@@ -11,6 +10,7 @@ import { WorkspaceChatImageDropZone } from '@/client/routes/projects/workspaces/
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { AppSidebar } from './app-sidebar';
 
 vi.mock('@/client/features/project-issues/use-project-issues', () => ({
@@ -80,20 +80,14 @@ function MainChat({ sessionId, running }: { sessionId: string; running: boolean 
   );
 }
 
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   sessionStorage.clear();
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
-afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanup());
 async function render(sessionId = 'session-a', running = false) {
   await act(() =>
     root.render(

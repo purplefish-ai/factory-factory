@@ -4,9 +4,8 @@ import { TRPCClientError } from '@trpc/client';
 import { getQueryKey } from '@trpc/react-query';
 import { observable } from '@trpc/server/observable';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { trpc } from '@/client/data/trpc';
 import {
   agentActivationInputSchema,
@@ -14,6 +13,7 @@ import {
   managedAgentSchema,
 } from '@/shared/agent-management';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { renderEventCreationCancel } from './agent-menu.test-support';
 import { AgentsPage } from './agents-page';
 import {
@@ -28,7 +28,7 @@ import {
 
 type Saved = ReturnType<typeof eventAgentFixture>;
 type Trigger = Saved['configuredTriggers'][number];
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 let queryClient: QueryClient;
 let saved: Saved;
@@ -224,25 +224,18 @@ function slackTrigger(github: Trigger): Trigger {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   saved = eventAgentFixture();
   archived = false;
   requests = [];
   activationFailure = undefined;
   resetFailure = undefined;
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
   });
 });
-afterEach(async () => {
-  await act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanup(() => queryClient.clear()));
 
 it("enables with the loaded revision and shows each trigger as Starting, Listening or Can't run", async () => {
   saved = managedAgentSchema.parse({

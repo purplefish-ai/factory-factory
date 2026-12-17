@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useWorkspaceCreationDraft } from '@/client/features/kanban/use-workspace-creation-draft';
@@ -9,6 +8,7 @@ import { getWorkspaceCreationDraftSnapshot } from '@/client/features/kanban/work
 import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { AppSidebar } from './app-sidebar';
 
 const formChunk = vi.hoisted(() => {
@@ -56,19 +56,13 @@ const navigation: AppNavigationData = {
   currentWorkspaceId: undefined,
 };
 
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
-afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanup());
 
 it('saves an image dropped on the sidebar while the creation form is still loading', async () => {
   await act(() =>

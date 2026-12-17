@@ -4,9 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trpc } from '@/client/data/trpc';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { useWorkspaceUnreadCounts } from './use-workspace-unread-counts';
 import { WorkspaceInboxPanel } from './workspace-inbox-panel';
 import inboxStory from './workspace-inbox-panel.stories';
@@ -34,7 +34,7 @@ function TestUnreadCount() {
 }
 
 describe('WorkspaceInboxPanel', () => {
-  let root: Root;
+  let root: TestRoot;
   let container: HTMLDivElement;
   let client: QueryClient;
   let render: () => void;
@@ -43,7 +43,6 @@ describe('WorkspaceInboxPanel', () => {
   let showUnreadCount: boolean;
 
   beforeEach(() => {
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     requests = [];
     showUnreadCount = false;
     respond = (path) => {
@@ -79,9 +78,8 @@ describe('WorkspaceInboxPanel', () => {
             }),
       ],
     });
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
+    root = createTestRoot();
+    container = root.container;
     render = () =>
       act(() =>
         root.render(
@@ -94,12 +92,7 @@ describe('WorkspaceInboxPanel', () => {
         )
       );
   });
-  afterEach(() => {
-    act(() => root.unmount());
-    client.clear();
-    container.remove();
-    vi.unstubAllGlobals();
-  });
+  afterEach(() => root.cleanupSync(() => client.clear()));
   it('updates the shared badge after an explicit read without acknowledging or reading on list open', async () => {
     showUnreadCount = true;
     let unread = 1;

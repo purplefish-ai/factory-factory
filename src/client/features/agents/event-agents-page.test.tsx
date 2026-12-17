@@ -4,7 +4,6 @@ import { TRPCClientError } from '@trpc/client';
 import { getQueryKey } from '@trpc/react-query';
 import { observable } from '@trpc/server/observable';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import {
   Link,
   MemoryRouter,
@@ -20,6 +19,7 @@ import { trpc } from '@/client/data/trpc';
 import { managedAgentSchema, agentSavedUpdateSchema } from '@/shared/agent-management';
 import { agentDraftValidationSchema } from '@/shared/agent-validation';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import {
   applyAgentPhoneLayout,
   chooseAgentCreation,
@@ -28,7 +28,7 @@ import {
 import { AgentsPage } from './agents-page';
 import { eventAgentFixture, eventSummaryFixture } from './event-agent.test-support';
 
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 let queryClient: QueryClient;
 let saved = eventAgentFixture();
@@ -319,7 +319,6 @@ async function submit() {
   );
 }
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   saved = { ...eventAgentFixture(), id: 'same' };
   requests = [];
   fail = undefined;
@@ -330,19 +329,13 @@ beforeEach(() => {
   archived = false;
   sameRailId = false;
   nativePreview = preview;
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
   });
 });
-afterEach(async () => {
-  await act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanup(() => queryClient.clear()));
 it('opens an event outside page one, keeps equal IDs distinct and separates list and retained continuation', async () => {
   saved.retainedNextCursor = 'retained-next';
   await render();

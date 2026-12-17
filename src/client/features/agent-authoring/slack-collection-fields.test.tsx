@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { fireEvent, within } from 'storybook/test';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { agentProposalSchema } from '@/shared/agent-proposal';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { AgentProposalEditor } from './agent-proposal-card';
 
 const trigger = {
@@ -14,21 +14,15 @@ const trigger = {
   config: { version: 1, channelIds: ['C1'], messageContains: 'help' },
 };
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let screen: ReturnType<typeof within>;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   screen = within(container);
 });
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanupSync());
 
 function render(triggers = [trigger]) {
   const proposal = agentProposalSchema.parse({

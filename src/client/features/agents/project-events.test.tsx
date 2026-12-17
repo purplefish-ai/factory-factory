@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { TRPCError } from '@trpc/server';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import {
   Link,
   MemoryRouter,
@@ -12,7 +11,7 @@ import {
   useParams,
 } from 'react-router';
 import { userEvent, within } from 'storybook/test';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { trpc } from '@/client/data/trpc';
 import { getProjectSwitchPath } from '@/client/lib/project-navigation';
 import { StoryTrpcProvider, type StoryTrpcHandlers } from '@/client/testing/storybook-trpc';
@@ -22,6 +21,7 @@ import {
   type EventSummary,
 } from '@/shared/automation-event-history';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { AgentsPage } from './agents-page';
 import { eventAgentFixture } from './event-agent.test-support';
 import { eventEvaluationFixture, eventRunFixture } from './event-history.story-fixtures';
@@ -36,7 +36,7 @@ const event: EventSummary = {
   sourceUrl: 'https://slack.com/archives/C123/p123',
 };
 const listPath = '/projects/demo/agents?view=events';
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 let screen: ReturnType<typeof within>;
 let queries: ReturnType<typeof trpc.useUtils>['automation'];
@@ -81,17 +81,11 @@ function render(handlers: StoryTrpcHandlers, path = listPath) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
+  root = createTestRoot();
+  container = root.container;
   screen = within(container);
-  root = createRoot(container);
 });
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanupSync());
 
 it('keeps the next page reachable through an empty scan and follows a decision by keyboard', async () => {
   render(

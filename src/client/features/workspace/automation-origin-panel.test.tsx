@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trpc } from '@/client/data/trpc';
 import { createStoryTrpcClient } from '@/client/testing/storybook-trpc';
 import { waitForCheck } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { AutomationOriginPanel } from './automation-origin-panel';
 import { automationOriginFixture } from './automation-origin-panel.story-fixtures';
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let queryClient: QueryClient;
 let originFailure: string | null;
 let requests: Array<{ path: string; input: unknown }>;
@@ -45,21 +45,14 @@ function render() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   originFailure = null;
   requests = [];
 });
 
-afterEach(() => {
-  act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanupSync(() => queryClient.clear()));
 
 describe('AutomationOriginPanel', () => {
   it('shows the automation and the run that started this workspace, linking to the automation', async () => {

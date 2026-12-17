@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { trpc } from '@/client/data/trpc';
 import { createStoryTrpcClient } from '@/client/testing/storybook-trpc';
 import { waitForCheck } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { EventEvaluationHistory } from './event-evaluation-history';
 import { eventEvaluationFixture, eventEvaluationPageFixture } from './event-history.story-fixtures';
 import type { EventEvaluation } from './types';
@@ -21,7 +21,7 @@ const historyInput = z.strictObject({
 });
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let queryClient: QueryClient;
 let requests: z.infer<typeof historyInput>[];
 let pages: Record<string, { items: EventEvaluation[]; nextCursor: string | null }>;
@@ -77,22 +77,15 @@ function button(text: string) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   requests = [];
   failure = null;
   pages = { first: { items: eventEvaluationPageFixture(), nextCursor: null } };
 });
 
-afterEach(() => {
-  act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanupSync(() => queryClient.clear()));
 
 describe('EventEvaluationHistory', () => {
   it('labels run relationships without claiming a run started', async () => {

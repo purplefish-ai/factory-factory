@@ -1,25 +1,19 @@
 // @vitest-environment jsdom
 
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueryStateQuery } from '@/client/components/query-state';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { SettingRow, SettingsSection } from './settings-section';
 
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanupSync());
 
 function renderSection(query: QueryStateQuery<{ enabled: boolean }>) {
   const children = vi.fn((data: { enabled: boolean }) => (

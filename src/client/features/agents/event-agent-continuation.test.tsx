@@ -3,13 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { act, type ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { trpc } from '@/client/data/trpc';
 import { managedTriggerSchema } from '@/shared/agent-management';
 import { agentProjectSourcesSchema } from '@/shared/agent-validation';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { EventAgentInspection } from './event-agent-detail';
 import { EventAgentEditor } from './event-agent-editor';
 import { RetainedContinuation } from './event-agent-selection';
@@ -20,7 +20,7 @@ import {
 } from './event-agent.test-support';
 import type { EventAgent } from './types';
 
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 let queryClient: QueryClient;
 function deferred() {
@@ -54,20 +54,13 @@ async function mount(children: ReactNode) {
   await act(() => root.render(children));
 }
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
 });
-afterEach(async () => {
-  await act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanup(() => queryClient.clear()));
 function sources(connection = 'A', cursor?: string) {
   const channels =
     cursor === 'page-2'
