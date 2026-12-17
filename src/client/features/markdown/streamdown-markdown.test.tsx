@@ -1,18 +1,17 @@
 // @vitest-environment jsdom
 
 import { act, type ComponentProps } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveWorkspaceFileLink } from '@/client/lib/workspace-file-links';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { BaseMarkdownRenderer } from './base-markdown';
 
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 let reducedMotion: boolean;
 let notifyMotionChange: (() => void) | undefined;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   reducedMotion = false;
   notifyMotionChange = undefined;
   vi.stubGlobal('matchMedia', () => ({
@@ -26,16 +25,11 @@ beforeEach(() => {
       notifyMotionChange = undefined;
     },
   }));
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 
-afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanup());
 
 const render = (props: ComponentProps<typeof BaseMarkdownRenderer>) =>
   act(() => root.render(<BaseMarkdownRenderer {...props} />));

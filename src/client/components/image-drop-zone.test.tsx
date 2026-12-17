@@ -2,17 +2,17 @@
 
 import { act } from 'react';
 import { createPortal } from 'react-dom';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessageAttachment } from '@/lib/chat-protocol';
 import { MAX_IMAGE_SIZE } from '@/lib/image-utils';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { ImageDropZone } from './image-drop-zone';
 
 const errors = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast: { error: errors } }));
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let attachments: MessageAttachment[];
 let attachmentsAdded: ReturnType<typeof Promise.withResolvers<void>>;
 let accepted: ReturnType<typeof vi.fn<() => void>>;
@@ -51,20 +51,14 @@ function drag(type: string, files: File[], target: Element = container.querySele
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   attachments = [];
   attachmentsAdded = Promise.withResolvers<void>();
   accepted = vi.fn();
   errors.mockClear();
 });
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanupSync());
 
 describe('ImageDropZone', () => {
   it('indicates an image drop and attaches each image once, including over the textarea', async () => {

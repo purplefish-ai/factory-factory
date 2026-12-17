@@ -3,12 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { trpc } from '@/client/data/trpc';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import {
   chooseAgentCreation,
   chooseFirstAutomation,
@@ -37,25 +37,18 @@ const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast: { error: toastError, success: toastSuccess } }));
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let queryClient: QueryClient;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   toastError.mockClear();
   toastSuccess.mockClear();
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 
-afterEach(async () => {
-  await act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanup(() => queryClient.clear()));
 
 async function render(create: (input: unknown) => { id: string } | Promise<{ id: string }>) {
   const handlers: Record<string, (input: unknown) => unknown> = {

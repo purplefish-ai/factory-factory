@@ -4,13 +4,13 @@ import { TRPCClientError } from '@trpc/client';
 import { getQueryKey } from '@trpc/react-query';
 import { observable } from '@trpc/server/observable';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { trpc } from '@/client/data/trpc';
 import { agentActivationInputSchema, managedAgentSchema } from '@/shared/agent-management';
 import { agentProposalSchema } from '@/shared/agent-proposal';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { renderEventCreationCancel } from './agent-menu.test-support';
 import { AgentsPage } from './agents-page';
 import {
@@ -20,7 +20,7 @@ import {
 } from './event-agent.test-support';
 
 type Saved = ReturnType<typeof eventAgentFixture>;
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 let queryClient: QueryClient;
 let saved: Saved;
@@ -187,7 +187,6 @@ const deletes = () =>
     .map((item) => agentActivationInputSchema.parse(item.input));
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   saved = managedAgentSchema.parse({
     ...eventAgentFixture(),
     isEnabled: true,
@@ -199,19 +198,13 @@ beforeEach(() => {
   archived = false;
   unfinishedRuns = 0;
   requests = [];
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
   });
 });
-afterEach(async () => {
-  await act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  vi.unstubAllGlobals();
-});
+afterEach(() => root.cleanup(() => queryClient.clear()));
 
 it('confirms what is removed and kept, deletes with the loaded revision and returns to the list', async () => {
   await render();
