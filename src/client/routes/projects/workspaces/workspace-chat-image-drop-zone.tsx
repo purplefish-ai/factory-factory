@@ -1,16 +1,15 @@
 import type { ReactNode } from 'react';
 import { ImageDropZone } from '@/client/components/image-drop-zone';
-import type { ChatComposerView, ChatSessionView } from './workspace-chat-view-model';
+import type { UseChatWebSocketReturn } from '@/client/features/chat';
 
-interface WorkspaceChatImageDropZoneProps {
+interface WorkspaceChatImageDropZoneProps extends Pick<
+  UseChatWebSocketReturn,
+  'connected' | 'sessionStatus' | 'chatCapabilities' | 'setInputAttachments'
+> {
   workspaceId: string;
+  inputRef: React.RefObject<HTMLTextAreaElement | null>;
   sessionId: string | null;
-  connected: boolean;
-  sessionStatus: ChatSessionView['status'];
-  chatCapabilities: ChatComposerView['capabilities'];
   inputDraftGeneration?: number;
-  setInputAttachments: ChatComposerView['setAttachments'];
-  inputRef: ChatComposerView['inputRef'];
   children: ReactNode;
 }
 

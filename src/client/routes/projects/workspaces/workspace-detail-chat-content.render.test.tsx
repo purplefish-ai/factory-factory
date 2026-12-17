@@ -144,11 +144,13 @@ const sessionRuntime: SessionRuntimeState = {
 };
 const baseProps = chatContentProps({
   workspace: { initBanner: banner('Setup warning A'), onOpenSubagent: () => undefined },
-  session: { name: 'Main chat', status: { phase: 'running' }, runtime: sessionRuntime },
+  sessionName: 'Main chat',
+  sessionStatus: { phase: 'running' },
+  sessionRuntime,
   // Not ready keeps every transcript row in the DOM; jsdom cannot virtualize.
-  transcript: { scroll: { ...CHAT_CONTENT_DEFAULTS.transcript.scroll, ready: false } },
+  scroll: { ...CHAT_CONTENT_DEFAULTS.scroll, ready: false },
 });
-const readyScroll = { ...baseProps.transcript.scroll, ready: true };
+const readyScroll = { ...baseProps.scroll, ready: true };
 
 let root: Root;
 let container: HTMLDivElement;
@@ -182,7 +184,7 @@ it('does not re-render the transcript while typing in the composer', () => {
   expect(rowRenders).toBeGreaterThan(0);
 
   for (const draft of ['h', 'he', 'hel', 'hell', 'hello']) {
-    render({ composer: { draft } });
+    render({ inputDraft: draft });
   }
 
   expect(spies.input.mock.lastCall?.[0].value).toBe('hello');
@@ -194,16 +196,17 @@ it('appends follow-ups to the current draft without sending or changing the tran
   const send = vi.fn();
   const setDraft = vi.fn();
   const ready: ChatContentOverrides = {
-    session: { controlsHydrated: true },
-    transcript: { scroll: readyScroll },
-    composer: { send, setDraft },
+    controlsHydrated: true,
+    scroll: readyScroll,
+    sendMessage: send,
+    setInputDraft: setDraft,
   };
-  render(ready, { composer: { draft: 'Still editing' } });
+  render(ready, { inputDraft: 'Still editing' });
   const draftFollowup = spies.rows.mock.lastCall?.[0].onDraftFollowup;
   expect(draftFollowup).toBeTypeOf('function');
   const renders = spies.rows.mock.calls.length;
 
-  render(ready, { composer: { draft: 'I wrote this myself.\n' } });
+  render(ready, { inputDraft: 'I wrote this myself.\n' });
   expect(spies.rows).toHaveBeenCalledTimes(renders);
   draftFollowup?.('Investigate the replay failure.');
   draftFollowup?.('Rerun the chat suite.');
@@ -217,17 +220,17 @@ it('appends follow-ups to the current draft without sending or changing the tran
 it('does not let an old widget action write into a different or revisited session', () => {
   const setDraft = vi.fn();
   const ready: ChatContentOverrides = {
-    session: { controlsHydrated: true },
-    transcript: { scroll: readyScroll },
-    composer: { setDraft },
+    controlsHydrated: true,
+    scroll: readyScroll,
+    setInputDraft: setDraft,
   };
   render(ready);
   const previousAction = spies.rows.mock.lastCall?.[0].onDraftFollowup;
   expect(previousAction).toBeTypeOf('function');
 
   render(ready, {
-    session: { sessionId: 'session-2' },
-    transcript: { scroll: { ...readyScroll, identity: 'workspace-1/main/session-2' } },
+    sessionId: 'session-2',
+    scroll: { ...readyScroll, identity: 'workspace-1/main/session-2' },
   });
   previousAction?.('Ignored by the second session.');
   render(ready);
@@ -239,18 +242,18 @@ it('does not let an old widget action write into a different or revisited sessio
 });
 
 it.each([
-  { session: { connected: false } },
-  { session: { controlsHydrated: false } },
-  { session: { status: { phase: 'loading' } } },
-  { transcript: { scroll: { ...readyScroll, active: false } } },
+  { connected: false },
+  { controlsHydrated: false },
+  { sessionStatus: { phase: 'loading' } },
+  { scroll: { ...readyScroll, active: false } },
 ] satisfies ChatContentOverrides[])(
   'removes widget draft actions when chat is unavailable %#',
   (unavailable) => {
     const setDraft = vi.fn();
     const ready: ChatContentOverrides = {
-      session: { controlsHydrated: true },
-      transcript: { scroll: readyScroll },
-      composer: { setDraft },
+      controlsHydrated: true,
+      scroll: readyScroll,
+      setInputDraft: setDraft,
     };
     render(ready);
     const previousAction = spies.rows.mock.lastCall?.[0].onDraftFollowup;
@@ -264,25 +267,25 @@ it.each([
 );
 
 it('still updates the running sub-agent list and header when their inputs change', () => {
-  render({ composer: { draft: 'draft' } });
+  render({ inputDraft: 'draft' });
   const rowRenders = spies.rows.mock.calls.length;
 
   // The memoized ChatContent only re-renders for a prop change; in the app the
   // subagent query re-renders it from inside the hook.
   setSubagents([subagent('agent-1', 'Review code'), subagent('agent-3', 'Update docs')]);
-  render({ composer: { draft: 'draft!' } });
+  render({ inputDraft: 'draft!' });
   const activity = container.querySelector('[data-testid="activity"]');
   expect(activity?.textContent).toContain('Update docs');
   expect(activity?.textContent).not.toContain('Write tests');
   expect(spies.rows.mock.calls.length).toBeGreaterThan(rowRenders);
 
-  render({ composer: { draft: 'draft' }, workspace: { initBanner: banner('Setup warning B') } });
+  render({ inputDraft: 'draft', workspace: { initBanner: banner('Setup warning B') } });
   expect(container.textContent).toContain('Setup warning B');
   expect(container.textContent).not.toContain('Setup warning A');
 
   render({
-    composer: { draft: 'draft' },
-    session: { runtime: { ...sessionRuntime, phase: 'error', errorMessage: 'Request timed out' } },
+    inputDraft: 'draft',
+    sessionRuntime: { ...sessionRuntime, phase: 'error', errorMessage: 'Request timed out' },
   });
   expect(container.textContent).toContain('Request timed out');
 });

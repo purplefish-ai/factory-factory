@@ -8,6 +8,8 @@ import {
   useGroupedChatMessages,
   useTranscriptSend,
   ChatTranscript,
+  type TranscriptScrollOptions,
+  type UseChatWebSocketReturn,
 } from '@/client/features/chat';
 import { getLiveSessionControlId } from '@/client/features/session-controls';
 import { SubagentList, useSubagentTimelineMessages } from '@/client/features/subagents';
@@ -19,26 +21,25 @@ import type { SessionRuntimeState } from '@/shared/session-runtime';
 import type { WorkspaceInitBanner } from '@/shared/workspace-init';
 import { useAgentErrorRecovery } from './use-agent-error-recovery';
 import { useRetryWorkspaceInit } from './use-retry-workspace-init';
-import type {
-  ChatComposerView,
-  ChatPendingRequestView,
-  ChatQueueView,
-  ChatSessionView,
-  ChatTranscriptView,
-  ChatWorkspaceView,
-} from './workspace-chat-view-model';
+import type { ChatWorkspaceView } from './workspace-chat-view-model';
 import { InitStatusBanner, type InitStatusBannerProps } from './workspace-init-status-banner';
 
-export interface ChatContentProps {
+export interface ChatContentProps extends Omit<
+  UseChatWebSocketReturn,
+  'runtimeSessionId' | 'processStatus' | 'pendingSteer' | 'inputDraftGeneration'
+> {
   workspace: ChatWorkspaceView;
-  session: ChatSessionView;
-  transcript: ChatTranscriptView;
-  queue: ChatQueueView;
-  composer: ChatComposerView;
-  pendingRequest: ChatPendingRequestView;
+  inputRef: React.RefObject<HTMLTextAreaElement | null>;
+  sessionId: string | null;
+  sessionName?: string | null;
+  claudeAccountId?: string | null;
+  codexAccountId?: string | null;
+  autoStartPending?: boolean;
+  pendingSteerMessageId?: string;
+  scroll: TranscriptScrollOptions;
 }
 
-type SessionPhase = ChatSessionView['status']['phase'];
+type SessionPhase = ChatContentProps['sessionStatus']['phase'];
 
 function shouldShowStartingState(sessionPhase: SessionPhase, autoStartPending: boolean): boolean {
   return sessionPhase === 'starting' || autoStartPending;
@@ -104,11 +105,11 @@ function createTranscriptHeader(
 }
 
 function useSubagentNavigation(
-  session: Pick<ChatSessionView, 'sessionId' | 'name'>,
+  session: Pick<ChatContentProps, 'sessionId' | 'sessionName'>,
   onOpenSubagent: ChatWorkspaceView['onOpenSubagent'],
   timeline: ReturnType<typeof useSubagentTimelineMessages>
 ) {
-  const { sessionId, name: parentSessionName } = session;
+  const { sessionId, sessionName: parentSessionName } = session;
   const { subagents, subagentListState } = timeline;
   const handleOpenSubagent = useCallback(
     (subagentId: string) => {
@@ -158,7 +159,7 @@ function useSubagentNavigation(
 function useDraftFollowup(
   draftSessionId: string | null,
   draft: string,
-  setDraft: ChatComposerView['setDraft']
+  setDraft: ChatContentProps['setInputDraft']
 ) {
   const draftTarget = useMemo(() => (draftSessionId ? { draftSessionId } : null), [draftSessionId]);
   const currentDraftTarget = useRef(draftTarget);
@@ -186,37 +187,41 @@ function useDraftFollowup(
   return draftTarget ? onDraftFollowup : undefined;
 }
 
-export const ChatContent = memo(function ChatContent({
-  workspace,
-  session,
-  transcript,
-  queue,
-  composer,
-  pendingRequest,
-}: ChatContentProps) {
-  const { sessionId, status, runtime, connected } = session;
-  const autoStartPending = session.autoStartPending ?? false;
+export const ChatContent = memo(function ChatContent(chat: ChatContentProps) {
+  const {
+    workspace,
+    sessionId,
+    sessionStatus: status,
+    sessionRuntime: runtime,
+    connected,
+    autoStartPending = false,
+    scroll,
+    inputRef,
+    pendingRequest: request,
+    queuedMessages,
+    resumeQueuedMessages,
+  } = chat;
 
   const { retry, retryInit } = useRetryWorkspaceInit(
     workspace.workspaceId,
     workspace.retryAvailability
   );
   const timeline = useSubagentTimelineMessages(
-    transcript.messages,
+    chat.messages,
     sessionId,
     connected,
     status.phase === 'loading'
   );
   const groupedMessages = useGroupedChatMessages(timeline.messages, {
     filterDuplicateResults: true,
-    groupBoundaries: transcript.pageBoundaries,
+    groupBoundaries: chat.transcriptPageBoundaries,
   });
-  const subagentNavigation = useSubagentNavigation(session, workspace.onOpenSubagent, timeline);
+  const subagentNavigation = useSubagentNavigation(chat, workspace.onOpenSubagent, timeline);
   const queuedMessageIds = useMemo(
-    () => new Set(queue.messages.map((msg) => msg.id)),
-    [queue.messages]
+    () => new Set(queuedMessages.map((msg) => msg.id)),
+    [queuedMessages]
   );
-  const { sendMessage, transcriptScroll } = useTranscriptSend(composer.send, transcript.scroll);
+  const { sendMessage, transcriptScroll } = useTranscriptSend(chat.sendMessage, scroll);
   const handleCompact = useCallback(
     () => sendMessage('/compact', { preserveInput: true }),
     [sendMessage]
@@ -229,17 +234,13 @@ export const ChatContent = memo(function ChatContent({
   const loadingSession = status.phase === 'loading';
   const inputDisabled = !connected || loadingSession;
   const onDraftFollowup = useDraftFollowup(
-    !inputDisabled &&
-      session.controlsHydrated === true &&
-      transcript.scroll.active &&
-      transcript.scroll.ready
+    !inputDisabled && chat.controlsHydrated === true && scroll.active && scroll.ready
       ? sessionId
       : null,
-    composer.draft,
-    composer.setDraft
+    chat.inputDraft,
+    chat.setInputDraft
   );
 
-  const request = pendingRequest.request;
   const permissionRequestId = request.type === 'permission' ? request.request.requestId : null;
   const pendingRequestType = getChatPendingRequestType(request, runtime);
   const asyncQuestion =
@@ -248,10 +249,9 @@ export const ChatContent = memo(function ChatContent({
     pendingRequestType === 'user_question';
   const isPlanApproval = pendingRequestType === 'plan_approval';
 
-  const { inputRef } = composer;
   const promptArea = useRef<HTMLDivElement>(null);
   const focusedNavigation = useRef<string | null>(null);
-  const { requestAnchor, ready, active } = transcript.scroll;
+  const { requestAnchor, ready, active } = scroll;
   const presentedId = request.type === 'none' ? null : request.request.requestId;
   useEffect(() => {
     if (
@@ -297,23 +297,22 @@ export const ChatContent = memo(function ChatContent({
     pendingRequestType: asyncQuestion ? null : pendingRequestType,
     sessionPhase: status.phase,
     sessionRuntime: runtime,
-    messageCount: transcript.messages.length,
+    messageCount: chat.messages.length,
   });
   // The runtime error is pinned above the composer so it never scrolls away.
   const agentError = useAgentErrorRecovery({
     sessionId,
     sessionRuntime: runtime,
-    messages: transcript.messages,
+    messages: chat.messages,
     queuedMessageIds,
     connected,
-    hasPendingMessages: transcript.pendingMessages.size > 0,
+    hasPendingMessages: chat.pendingMessages.size > 0,
     sendMessage,
-    restartSession: session.restart,
-    isRestartingSession: session.isRestarting,
+    restartSession: chat.restartSession,
+    isRestartingSession: chat.isRestartingSession,
   });
   const visibleInitBanner = getVisibleInitBanner(workspace.initBanner, workspace.isScriptFailed);
   const { retryAvailability } = workspace;
-  const resumeQueuedMessages = queue.resume;
   const header = useMemo(
     () =>
       createTranscriptHeader(visibleInitBanner, {
@@ -351,33 +350,33 @@ export const ChatContent = memo(function ChatContent({
         header={header}
         workspaceId={workspace.workspaceId}
         messages={groupedMessages}
-        pendingMessages={transcript.pendingMessages}
-        history={transcript.history}
+        pendingMessages={chat.pendingMessages}
+        history={chat.transcriptHistory}
         subagentTimelineError={timeline.error}
         runningSubagentIconIndices={timeline.runningSubagentIconIndices}
         {...subagentNavigation}
-        acpPlan={transcript.acpPlan}
-        acpPlans={transcript.acpPlans}
+        acpPlan={chat.acpPlan}
+        acpPlans={chat.acpPlans}
         running={running}
         work={runtime.work}
         controlSessionId={getLiveSessionControlId(
           sessionId,
-          connected && session.controlsHydrated === true,
+          connected && chat.controlsHydrated === true,
           runtime
         )}
         startingSession={displayStartingState}
         loadingSession={loadingSession}
-        latestThinking={transcript.latestThinking ?? null}
+        latestThinking={chat.latestThinking ?? null}
         scroll={transcriptScroll}
-        pendingSteerMessageId={queue.pendingSteerMessageId}
+        pendingSteerMessageId={chat.pendingSteerMessageId}
         queuedMessageIds={queuedMessageIds}
-        onRemoveQueuedMessage={queue.remove}
+        onRemoveQueuedMessage={chat.removeQueuedMessage}
         onSteerQueuedMessage={
-          connected && promptInFlight && !stopping && !session.isCompacting
-            ? queue.steer
+          connected && promptInFlight && !stopping && !chat.isCompacting
+            ? chat.steerQueuedMessage
             : undefined
         }
-        isCompacting={session.isCompacting}
+        isCompacting={chat.isCompacting}
         resolveWorkspaceFileLink={workspace.resolveFileLink}
         onWorkspaceFileLink={workspace.onFileLink}
         onDraftFollowup={onDraftFollowup}
@@ -390,13 +389,13 @@ export const ChatContent = memo(function ChatContent({
         {agentError && <AgentErrorStrip className="shrink-0" {...agentError} />}
         <PermissionPrompt
           permission={request.type === 'permission' ? request.request : null}
-          onApprove={pendingRequest.approvePermission}
+          onApprove={chat.approvePermission}
           className="min-h-0 shrink overflow-y-auto"
         />
         <div className="min-h-0 shrink overflow-y-auto">
           <QuestionPrompt
             question={request.type === 'question' ? request.request : null}
-            onAnswer={pendingRequest.answerQuestion}
+            onAnswer={chat.answerQuestion}
           />
         </div>
 
@@ -406,31 +405,31 @@ export const ChatContent = memo(function ChatContent({
             className="mx-auto w-full max-w-4xl flex-1 min-w-0"
             onSend={sendMessage}
             onCompact={handleCompact}
-            onStop={composer.stop}
+            onStop={chat.stopChat}
             disabled={inputDisabled}
             running={running}
             promptInFlight={promptInFlight}
             stopping={stopping}
-            isCompacting={session.isCompacting}
+            isCompacting={chat.isCompacting}
             inputRef={inputRef}
             placeholder={placeholder}
-            settings={composer.settings}
-            capabilities={composer.capabilities}
-            capabilitiesLoaded={composer.capabilitiesLoaded}
-            onSettingsChange={composer.updateSettings}
-            value={composer.draft}
-            onChange={composer.setDraft}
-            attachments={composer.attachments}
-            onAttachmentsChange={composer.setAttachments}
-            pendingMessageCount={transcript.pendingMessages.size}
-            slashCommands={composer.slashCommands}
-            slashCommandsLoaded={composer.slashCommandsLoaded}
-            tokenStats={composer.tokenStats}
+            settings={chat.chatSettings}
+            capabilities={chat.chatCapabilities}
+            capabilitiesLoaded={chat.chatCapabilitiesLoaded}
+            onSettingsChange={chat.updateSettings}
+            value={chat.inputDraft}
+            onChange={chat.setInputDraft}
+            attachments={chat.inputAttachments}
+            onAttachmentsChange={chat.setInputAttachments}
+            pendingMessageCount={chat.pendingMessages.size}
+            slashCommands={chat.slashCommands}
+            slashCommandsLoaded={chat.slashCommandsLoaded}
+            tokenStats={chat.tokenStats}
             workspaceId={workspace.workspaceId}
-            claudeAccountId={session.claudeAccountId}
-            codexAccountId={session.codexAccountId}
-            acpConfigOptions={composer.acpConfigOptions}
-            onSetConfigOption={composer.setConfigOption}
+            claudeAccountId={chat.claudeAccountId}
+            codexAccountId={chat.codexAccountId}
+            acpConfigOptions={chat.acpConfigOptions}
+            onSetConfigOption={chat.setConfigOption}
             onRunQuickActionInNewChat={workspace.onRunQuickActionInNewChat}
             newChatUnavailableReason={workspace.newChatUnavailableReason}
           />

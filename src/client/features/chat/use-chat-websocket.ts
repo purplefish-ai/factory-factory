@@ -135,8 +135,6 @@ export interface UseChatWebSocketReturn {
   resumeQueuedMessages: () => void;
   // ACP config option action
   setConfigOption: (configId: string, value: string) => void;
-  // Refs
-  inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }
 
 // =============================================================================
@@ -465,7 +463,5 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     steerQueuedMessage: chat.steerQueuedMessage,
     resumeQueuedMessages: chat.resumeQueuedMessages,
     setConfigOption: chat.setConfigOption,
-    // Refs from chat
-    inputRef: chat.inputRef,
   };
 }
