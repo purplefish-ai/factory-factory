@@ -24,3 +24,26 @@ it('makes progress beyond a blocked page without a browser or a wake', async () 
   await scanner.scanDue(signal);
   expect(start).toHaveBeenCalledTimes(2);
 });
+
+it('does not let two pages of long turns exhaust capacity for preparing another session', async () => {
+  const gate = deferred();
+  const start = vi.fn(async (_id: string) => gate.promise);
+  const scanner = new SubmissionReconciler(
+    async () => [],
+    async () => true,
+    start
+  );
+  try {
+    for (let page = 1; page <= 2; page++) {
+      for (let i = 0; i < 100; i++) {
+        scanner.wake(`${page}-${i}`);
+      }
+      await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(page * 100));
+    }
+    scanner.wake('next');
+    await vi.waitFor(() => expect(start).toHaveBeenCalledWith('next'));
+  } finally {
+    scanner.stop();
+    gate.resolve();
+  }
+});

@@ -3,13 +3,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { DataOwner } from '@/backend/lib/data-directory-lock';
 import { readGroupIdentity } from '@/backend/lib/owned-process-group';
 import { createLogger } from '@/backend/services/logger.service';
-import { runtimeOwnerAccessor as records } from '@/backend/services/session/resources/agent-session.accessor';
 import {
   promptTransaction,
   unsettledAttempts,
   requiresExistingConversation,
   reviewPromptBindings,
 } from '@/backend/services/session/resources/human-prompt.accessor';
+import { runtimeOwnerAccessor as records } from '@/backend/services/session/resources/runtime-owner.accessor';
 import { isPromptAttemptActive } from '@/backend/services/session/service/store/human-attempt-activity';
 import { assertPromptAuthority } from '@/backend/services/session/service/store/human-prompt-decisions';
 

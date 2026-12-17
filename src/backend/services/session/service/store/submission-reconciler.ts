@@ -13,6 +13,7 @@ const logger = createLogger(name);
 export class SubmissionReconciler {
   private cursor?: string;
   private readonly pending = new Set<string>();
+  private preparing = 0;
   private stopped = false;
   constructor(
     private readonly page: (cursor?: string) => Promise<string[]>,
@@ -33,11 +34,17 @@ export class SubmissionReconciler {
     }
   }
   wake(sessionId: string) {
-    if (this.stopped || this.pending.has(sessionId) || this.pending.size >= 200) {
+    if (this.stopped || this.pending.has(sessionId) || this.preparing >= 200) {
       return;
     }
     this.pending.add(sessionId);
+    // Keep the per-session claim for the whole turn, but only count the
+    // short projection read against the scan's concurrency limit.
+    this.preparing++;
     void this.prepare(sessionId)
+      .finally(() => {
+        this.preparing--;
+      })
       .then(async (ready) => {
         if (ready && !this.stopped) {
           await this.start(sessionId);
