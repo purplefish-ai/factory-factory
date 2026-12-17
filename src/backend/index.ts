@@ -20,6 +20,7 @@ import { consumeDataOwnerHandoff } from './lib/env';
 import { toError } from './lib/error-utils';
 import { createServer } from './server';
 import { configService } from './services/config.service';
+import { prepareRuntimeOwnership } from './services/session';
 import { registerShutdownSignalHandlers } from './shutdown-signal-handlers';
 
 // Standalone backends (including launches by pre-lock CLIs) claim both paths
@@ -30,6 +31,7 @@ const owner = await acquireDataOwner(
   consumeDataOwnerHandoff()
 );
 const application = createApplication();
+application.services.acpRuntimeManager.configureDataOwner(await prepareRuntimeOwnership(owner));
 const logger = application.services.createLogger('server');
 
 // Create and start the server

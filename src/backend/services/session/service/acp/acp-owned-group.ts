@@ -1,1 +1,16 @@
+import type { ChildProcess } from 'node:child_process';
 export { stopOwnedProcessGroup as stopOwnedRuntimeGroup } from '@/backend/lib/owned-process-group';
+
+/** The session service supplies durable ownership. ACP has no database dependency. */
+export interface RuntimeOwnership {
+  id: string;
+  assertCurrent(): void;
+  ensureExclusive(sessionId: string): Promise<'available' | 'busy' | 'unverified'>;
+  reserve(
+    sessionId: string,
+    incarnationId: string
+  ): Promise<{
+    register(child: ChildProcess): Promise<void>;
+    release(): Promise<void>;
+  }>;
+}

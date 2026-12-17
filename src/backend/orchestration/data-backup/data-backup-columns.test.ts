@@ -159,6 +159,21 @@ const exportColumns: Record<string, ModelColumns> = {
     providerSessionId: exported(),
     providerProjectPath: exported(),
     providerProcessPid: exported(),
+    runtimeOwnerId: excluded(
+      'Runtime ownership and recovery hold state are local to this installation.'
+    ),
+    runtimeIncarnationId: excluded(
+      'Runtime ownership and recovery hold state are local to this installation.'
+    ),
+    runtimeGroupId: excluded(
+      'Runtime ownership and recovery hold state are local to this installation.'
+    ),
+    runtimeStartedAt: excluded(
+      'Runtime ownership and recovery hold state are local to this installation.'
+    ),
+    runtimeBlockReason: excluded(
+      'Runtime ownership and recovery hold state are local to this installation.'
+    ),
     providerMetadata: exported(),
     attentionDismissal: excluded('Dismissals reference local turn and workspace state.'),
     actionTurnId: excluded('Local inference reservations do not survive a backup restore.'),

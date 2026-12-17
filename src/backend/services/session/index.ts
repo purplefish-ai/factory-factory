@@ -1,5 +1,7 @@
 export type { EventAgentExecution, EventSessionCreation } from '@/shared/event-agent-launch';
 
+export { prepareRuntimeOwnership } from './service/lifecycle/runtime-ownership';
+
 // ACP runtime
 export {
   type AcpClientOptions,

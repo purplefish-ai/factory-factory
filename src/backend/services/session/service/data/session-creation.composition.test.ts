@@ -28,6 +28,11 @@ const workspace = unsafeCoerce<Workspace>({
 function persisted(input: CreateAgentSessionInput): AgentSession {
   return {
     id: 'session',
+    runtimeOwnerId: null,
+    runtimeIncarnationId: null,
+    runtimeGroupId: null,
+    runtimeStartedAt: null,
+    runtimeBlockReason: null,
     attentionDismissal: null,
     inferredAction: null,
     actionSourceHash: null,

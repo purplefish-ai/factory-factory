@@ -360,6 +360,8 @@ describe('agentSessionAccessor', () => {
     expect(mockUpdateMany).toHaveBeenCalledWith({
       where: {
         status: SessionStatus.RUNNING,
+        runtimeOwnerId: null,
+        runtimeBlockReason: null,
       },
       data: {
         status: SessionStatus.IDLE,
