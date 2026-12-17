@@ -670,6 +670,21 @@ describe('production serve update integration', () => {
     expect(logged.length).toBeGreaterThan(noise.length);
   });
 
+  it('retains a replacement that accepted durable work before startup failed', async () => {
+    await requestUpdate();
+    const replacement = await backend(1);
+    const database = new Database(databasePath);
+    database.exec(
+      "CREATE TABLE HumanSubmission(id TEXT); INSERT INTO HumanSubmission VALUES ('pending'); UPDATE test_data SET value = 'accepted'"
+    );
+    database.close();
+    exit(replacement.child, 1);
+    await expect(Promise.race([session, backend(2)])).rejects.toThrow(/recovery failed/i);
+    expect(databaseValue()).toBe('accepted');
+    expect(await readFile(versionFile, 'utf8')).toBe('0.5.4');
+    expect(prepared.rollback).not.toHaveBeenCalled();
+  });
+
   it('restores and restarts the previous installation after replacement boot fails', async () => {
     mocks.migrate.mockImplementation(() => {
       const database = new Database(databasePath);

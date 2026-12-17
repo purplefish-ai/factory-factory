@@ -40,6 +40,11 @@ export class ApplicationUpdateAdmission {
     return true;
   }
 
+  /** The old writer can hand off only once every volatile operation has drained. */
+  canSwitchWriter(hasPendingWork: () => boolean): Promise<boolean> {
+    return Promise.resolve(this.closed && this.activeOperations === 0 && !hasPendingWork());
+  }
+
   release(): void {
     this.closed = false;
   }

@@ -23,6 +23,7 @@ interface Dependencies {
   release: { check(): Promise<{ currentVersion: string; notices: UpdateNotice[] }> };
   admission: ApplicationUpdateAdmission;
   hasWork: () => boolean;
+  canSwitchWriter(): Promise<boolean>;
   jobs: Pick<JobRunner, 'register' | 'start' | 'stop'>;
   supervisor?: UpdateSupervisorPort;
   manualCommand?: string;
@@ -34,7 +35,8 @@ export class ApplicationUpdateService {
   private manualCommand = 'npm install -g factory-factory@latest';
   private status: ApplicationUpdateStatus = { phase: 'idle' };
   private unsubscribe?: () => void;
-  private ready = false;
+  private handoff?: symbol;
+  private refusal?: ApplicationUpdateStatus;
   private parentWaiting = false;
   private request: Promise<ApplicationUpdateStatus> | undefined;
   private requestedVersion: string | undefined;
@@ -45,7 +47,7 @@ export class ApplicationUpdateService {
     dependencies.jobs.register({
       name: JOB,
       intervalMs: SERVICE_INTERVAL_MS.applicationUpdateIdle,
-      run: () => Promise.resolve(this.pollIdle()),
+      run: () => this.pollIdle(),
     });
   }
 
@@ -129,7 +131,8 @@ export class ApplicationUpdateService {
       throw new ApplicationError('PRECONDITION_FAILED', 'The update supervisor is unavailable.');
     }
     this.parentWaiting = false;
-    this.ready = false;
+    this.handoff = undefined;
+    this.refusal = undefined;
     this.status = { phase: 'waiting', targetVersion: version };
     try {
       this.dependencies.supervisor.send({ type: 'update-request', version });
@@ -153,27 +156,52 @@ export class ApplicationUpdateService {
         this.fail(error);
         return Promise.resolve({ ...this.status });
       }
-      // Readiness can race the parent's preparation. Only its idle acknowledgement
-      // may reopen admission once update-ready has been sent.
-      if (!this.ready) {
+      // Invalidate any check in progress. After closing admission, only the
+      // supervisor may reopen it, since preparation can race cancellation.
+      if (this.handoff) {
+        this.handoff = Symbol();
+      } else {
         this.setStatus({ phase: 'idle' });
       }
     } else {
+      this.refusal = undefined;
       this.setStatus({ phase: 'idle' });
     }
     return Promise.resolve({ ...this.status });
   }
 
-  pollIdle(): void {
-    if (!this.started || this.status.phase !== 'waiting' || !this.parentWaiting || this.ready) {
+  async pollIdle(): Promise<void> {
+    if (!this.started || this.status.phase !== 'waiting' || !this.parentWaiting || this.handoff) {
       return;
     }
     if (!this.dependencies.admission.tryClose(this.dependencies.hasWork)) {
       return;
     }
-    this.ready = true;
+    const handoff = Symbol();
+    this.handoff = handoff;
+    let refusal: string | undefined;
     try {
-      this.dependencies.supervisor?.send({ type: 'update-ready' });
+      if (!(await this.dependencies.canSwitchWriter())) {
+        refusal =
+          'Queued or unfinished prompts remain. Let them finish or cancel queued input before retrying the update.';
+      }
+    } catch {
+      refusal = 'Could not verify that all prompts have finished. Retry the update.';
+    }
+    if (!this.started || this.handoff !== handoff || !this.parentWaiting) {
+      return;
+    }
+    try {
+      if (refusal) {
+        this.refusal = {
+          phase: 'failed',
+          targetVersion: this.status.targetVersion,
+          error: refusal,
+        };
+        this.dependencies.supervisor?.send({ type: 'update-cancel' });
+      } else {
+        this.dependencies.supervisor?.send({ type: 'update-ready' });
+      }
     } catch (error) {
       this.fail(error);
     }
@@ -193,10 +221,11 @@ export class ApplicationUpdateService {
   }
 
   private setStatus(status: ApplicationUpdateStatus): void {
-    this.status = { ...status };
+    // The supervisor can acknowledge cancellation twice (publish and reply).
+    this.status = status.phase === 'idle' && this.refusal ? this.refusal : { ...status };
     this.parentWaiting = status.phase === 'waiting';
     if (status.phase === 'idle' || status.phase === 'failed') {
-      this.ready = false;
+      this.handoff = undefined;
       this.dependencies.admission.release();
     }
   }
