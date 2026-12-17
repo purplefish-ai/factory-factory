@@ -3,6 +3,7 @@ import type {
   AgentSessionRecord,
   ProviderIdentityExpectation,
 } from '@/backend/services/session/resources/agent-session.accessor';
+import type { AcpRuntimeManager } from '@/backend/services/session/service/acp';
 import { AcpRuntimeConfigController } from '@/backend/services/session/service/acp/acp-runtime-config-controller';
 import { createTestProcessHandle } from '@/backend/services/session/service/acp/acp-runtime-manager.test-helpers';
 import type { AcpSessionCreationOutcome } from '@/backend/services/session/service/acp/acp-session-creation-outcome';
@@ -30,9 +31,9 @@ export function startupConfigOptions(
   );
 }
 
-export function setupStartupConfig(
-  provider: 'CLAUDE' | 'CODEX' = 'CODEX',
-  sessionCreationOutcome: AcpSessionCreationOutcome = { kind: 'resumed' }
+export function setupStartupRuntime(
+  provider: 'CLAUDE' | 'CODEX',
+  sessionCreationOutcome: AcpSessionCreationOutcome
 ) {
   const h = createLifecycleHarness({
     provider,
@@ -111,27 +112,29 @@ export function setupStartupConfig(
   handle.deferPromptReadiness();
   const complete = vi.spyOn(handle, 'completeConfiguration');
   const fail = vi.spyOn(handle, 'failConfiguration');
-  const controller = new AcpRuntimeConfigController();
-  const runtime = {
-    ...h.runtimeManager,
-    setSessionModel: vi.fn((id: string, model: string) =>
-      controller.setSessionModel(handle, model, id)
-    ),
-    setConfigOption: vi.fn((id: string, key: string, value: string) =>
-      controller.setConfigOption(handle, key, value, id)
-    ),
-    setSessionMode: vi.fn((id: string, value: string) =>
-      controller.setSessionMode(handle, value, id)
-    ),
+  return {
+    ...h,
+    handle,
+    complete,
+    fail,
+    repositoryImpl: repository,
+    hooks,
+    accessor,
+    row: () => structuredClone(row),
+    setSession: (data: Partial<AgentSessionRecord>) => {
+      row = { ...row, ...structuredClone(data) };
+      Object.assign(h.session, structuredClone(data));
+    },
   };
-  h.runtimeManager.getOrCreateClient.mockImplementation((_id, _options, handlers) => {
-    handlers.onRuntimeCreated?.(handle);
-    h.runtimeManager.getClient.mockReturnValue(handle);
-    return Promise.resolve(handle);
-  });
+}
+
+export function connectStartupConfig(
+  h: ReturnType<typeof setupStartupRuntime>,
+  runtimeManager: AcpRuntimeManager
+) {
   const config = new SessionConfigService({
-    repository,
-    runtimeManager: unsafeCoerce(runtime),
+    repository: h.repositoryImpl,
+    runtimeManager,
     sessionDomainService: unsafeCoerce(h.sessionDomainService),
     codexModelCatalogService: { getModels: () => Promise.resolve([]) },
   });
@@ -159,21 +162,39 @@ export function setupStartupConfig(
   h.sessionConfigService.completeStartupConfiguration.mockImplementation(
     config.completeStartupConfiguration.bind(config)
   );
+  return config;
+}
+
+export function setupStartupConfig(
+  provider: 'CLAUDE' | 'CODEX' = 'CODEX',
+  sessionCreationOutcome: AcpSessionCreationOutcome = { kind: 'resumed' }
+) {
+  const h = setupStartupRuntime(provider, sessionCreationOutcome);
+  const { handle } = h;
+  const controller = new AcpRuntimeConfigController();
+  const runtime = {
+    ...h.runtimeManager,
+    setSessionModel: vi.fn((id: string, model: string) =>
+      controller.setSessionModel(handle, model, id)
+    ),
+    setConfigOption: vi.fn((id: string, key: string, value: string) =>
+      controller.setConfigOption(handle, key, value, id)
+    ),
+    setSessionMode: vi.fn((id: string, value: string) =>
+      controller.setSessionMode(handle, value, id)
+    ),
+  };
+  h.runtimeManager.getOrCreateClient.mockImplementation((_id, _options, handlers) => {
+    handlers.onRuntimeCreated?.(handle);
+    h.runtimeManager.getClient.mockReturnValue(handle);
+    return Promise.resolve(handle);
+  });
+  const config = connectStartupConfig(h, unsafeCoerce(runtime));
   return {
     ...h,
-    handle,
-    complete,
-    fail,
     controller,
     runtime,
     config,
-    hooks,
-    accessor,
-    row: () => structuredClone(row),
-    setSession: (data: Partial<AgentSessionRecord>) => {
-      row = { ...row, ...structuredClone(data) };
-      Object.assign(h.session, structuredClone(data));
-    },
     native: (model = 'second', mode = 'workspace-write') =>
       config.applyConfigOptionsUpdateDelta(h.session.id, handle, startupConfigOptions(model, mode)),
   };
