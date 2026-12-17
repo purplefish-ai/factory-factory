@@ -111,6 +111,19 @@ describe('check-single-writer', () => {
 
   describe('owned side tables', () => {
     const otherAccessor = 'src/backend/services/workspace/resources/other.accessor.ts';
+    it.each(['humanSubmission', 'promptAttempt', 'promptAuthority'])(
+      'protects %s through both clients',
+      (model) => {
+        for (const client of ['prisma', 'tx']) {
+          const rootDir = createTempBackend([
+            { relPath: otherAccessor, content: `${client}.${model}.updateMany({data:{}});` },
+          ]);
+          expect(runChecker(rootDir).output).toContain(
+            `${model} is written only by src/backend/services/session/resources/human-prompt.accessor.ts`
+          );
+        }
+      }
+    );
 
     it.each([
       ['call argument', 'tx.workspace.update(({ data: { prs: { create: {} } } }));'],

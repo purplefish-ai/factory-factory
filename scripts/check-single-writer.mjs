@@ -504,6 +504,10 @@ function checkWorkspaceMutatorCoverage({ rootDir, violations }) {
  * that gap for the workspace side tables and other single-writer models.
  */
 const OWNED_SIDE_TABLES = {
+  promptAuthority: 'src/backend/services/session/resources/human-prompt.accessor.ts',
+  humanSubmission: 'src/backend/services/session/resources/human-prompt.accessor.ts',
+  promptAttempt: 'src/backend/services/session/resources/human-prompt.accessor.ts',
+
   agentBatchEvent: 'src/backend/services/agent-definition/resources/agent-batch.accessor.ts',
   agentEvent: 'src/backend/services/agent-definition/resources/agent-event.accessor.ts',
   agentSourceState: 'src/backend/services/agent-definition/resources/agent-source.accessor.ts',

@@ -555,6 +555,7 @@ model ClaudeAccount {
 }
 
 model AgentSession {
+  promptAuthority PromptAuthority?
   questionResponses   SessionQuestionResponse[]
   dedicatedPRBinding WorkspacePRDedicatedSession?
   prMonitoringBindings WorkspacePRMonitoring[] @relation("PRMonitoringRecipient")
@@ -1375,4 +1376,64 @@ model WorkspaceChildOrigin {
   createdAt DateTime @default(now())
 
   @@id([parentWorkspaceId, childWorkspaceId])
+}
+
+
+// Kept separate so a queue mutation does not change conversation recency.
+model PromptAuthority {
+  sessionId String @id
+  session AgentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  generation String @default(uuid())
+  revision Int @default(0)
+  hold String?
+  submissions HumanSubmission[]
+  attempts PromptAttempt[]
+}
+
+model HumanSubmission {
+  sequence Int @id @default(autoincrement())
+  sessionId String
+  authority PromptAuthority @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
+  messageId String
+  acceptedAt DateTime @default(now())
+  fingerprint String
+  submitted Json
+  desired Json
+  binding Json
+  generation String
+  revision Int @default(0)
+  position Int
+  retryAt DateTime?
+  replaces String?
+  groupId String?
+  disposition String @default("queued")
+  attemptId String?
+  attempt PromptAttempt? @relation(fields: [sessionId, attemptId], references: [sessionId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([sessionId, messageId])
+  @@index([sessionId, disposition, position])
+  @@index([sessionId, attemptId])
+  @@index([disposition, retryAt, sessionId])
+}
+
+model PromptAttempt {
+  sessionId String
+  authority PromptAuthority @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
+  id String
+  createdAt DateTime @default(now())
+  members Json
+  mode String
+  settings Json
+  digest String
+  binding Json
+  runtimeId String
+  generation String
+  evidence String?
+  outcome String @default("unknown")
+  decision String?
+  revision Int @default(0)
+  submissions HumanSubmission[]
+
+  @@id([sessionId, id])
+  @@index([sessionId, outcome, decision, createdAt])
 }
