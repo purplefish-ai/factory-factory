@@ -179,16 +179,6 @@ function list(projectId: string): WorkspaceList {
   };
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 let queryClient: QueryClient;
 let root: Root;
 let container: HTMLDivElement;
@@ -360,7 +350,7 @@ describe('WorkspacesBoardView project lifetime', () => {
 
   it('reconciles a delayed successful archive only with its originating project', async () => {
     await render('a');
-    const pending = deferred<void>();
+    const pending = Promise.withResolvers<void>();
     mocks.archive.mockReturnValueOnce(pending.promise);
     let archive!: Promise<void>;
     await act(() => {
@@ -383,7 +373,7 @@ describe('WorkspacesBoardView project lifetime', () => {
     'isolates a delayed archive failure after switching away and ending on %s',
     async (destination) => {
       await render('a');
-      const pending = deferred<void>();
+      const pending = Promise.withResolvers<void>();
       mocks.archive.mockReturnValueOnce(pending.promise);
       let archive!: Promise<void>;
       await act(() => {
@@ -410,7 +400,7 @@ describe('WorkspacesBoardView project lifetime', () => {
 
   it('isolates delayed bulk recovery and keeps current-project archive identity', async () => {
     await render('a');
-    const pending = deferred<{
+    const pending = Promise.withResolvers<{
       results: Array<
         | { id: string; success: true }
         | { id: string; success: false; code: string; applicationErrorKind: string }

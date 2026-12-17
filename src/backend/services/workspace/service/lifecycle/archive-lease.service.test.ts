@@ -9,9 +9,7 @@ const accessor = vi.hoisted(() => ({
 vi.mock('@/backend/services/workspace/resources/workspace-archive-recovery.accessor', () => ({
   workspaceArchiveRecoveryAccessor: accessor,
 }));
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import {
   ARCHIVE_LEASE_RENEW_MS,

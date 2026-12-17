@@ -46,15 +46,6 @@ const logger = createLogger('workspace-creation-publication-test');
 let db: IntegrationDatabase;
 let service: PeriodicTaskService;
 let cleanup: (() => void) | undefined;
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((finish, fail) => {
-    resolve = finish;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
 
 function collect() {
   const store = new WorkspaceSnapshotStore();
@@ -222,8 +213,8 @@ describe('committed workspace creation publication', () => {
     async (outcome) => {
       const { store, changes } = collect();
       const creation = new WorkspaceCreationService({ logger });
-      const sessionStarted = deferred<void>();
-      const sessionGate = deferred<void>();
+      const sessionStarted = Promise.withResolvers<void>();
+      const sessionGate = Promise.withResolvers<void>();
       const initializeWorktree = vi.fn(() => Promise.resolve());
       service = new PeriodicTaskService(logger);
       service.configure({

@@ -35,13 +35,7 @@ let requests: Array<{ path: string; input: unknown }>;
 let root: TestRoot;
 let container: HTMLDivElement;
 let queryClient: QueryClient;
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((finish) => {
-    resolve = finish;
-  });
-  return { promise, resolve };
-}
+
 function Harness() {
   return (
     <SidebarProvider>
@@ -186,9 +180,9 @@ it('keeps the last successful same-project count on a refresh error, and hides a
   expect(agentsLink().querySelector('[data-agent-count]')).toBeNull();
 });
 it('hides loading counts and scopes the decoded archived URL owner before stored selection', async () => {
-  const owner = deferred<void>();
+  const owner = Promise.withResolvers<void>();
   ownerWait = owner.promise;
-  const result = deferred<Summary>();
+  const result = Promise.withResolvers<Summary>();
   summaries.beta = result.promise;
   await render('/PROJECTS/space%20here/agents');
   expect(description()).toBeNull();
@@ -212,7 +206,7 @@ it('hides loading counts and scopes the decoded archived URL owner before stored
 it('does not borrow a loaded count or accept a late refresh after switching projects', async () => {
   await render();
   await waitForReact(() => expect(description()).toContain('3 automations'));
-  const lateAlpha = deferred<Summary>();
+  const lateAlpha = Promise.withResolvers<Summary>();
   summaries.alpha = lateAlpha.promise;
   await act(() => {
     void queryClient.invalidateQueries({
@@ -225,9 +219,9 @@ it('does not borrow a loaded count or accept a late refresh after switching proj
     ).toHaveLength(2)
   );
   expect(description()).toContain('3 automations');
-  const owner = deferred<void>();
+  const owner = Promise.withResolvers<void>();
   ownerWait = owner.promise;
-  const betaResult = deferred<Summary>();
+  const betaResult = Promise.withResolvers<Summary>();
   summaries.beta = betaResult.promise;
   await switchProject();
   expect(description()).toBeNull();
@@ -283,7 +277,7 @@ it.each(['scheduled', 'event'])(
   }
 );
 it('waits for initial event data despite a successful scheduled count', async () => {
-  const event = deferred<Summary>();
+  const event = Promise.withResolvers<Summary>();
   eventSummaries.alpha = event.promise;
   await render();
   await waitForReact(() =>
@@ -314,7 +308,7 @@ it('keeps the combined snapshot when scheduled refresh fails and event refresh s
 it('does not accept a late old-project event summary into a new owner', async () => {
   await render();
   await waitForReact(() => expect(description()).toContain('3 automations'));
-  const lateEvent = deferred<Summary>();
+  const lateEvent = Promise.withResolvers<Summary>();
   eventSummaries.alpha = lateEvent.promise;
   await act(() => {
     void queryClient.invalidateQueries({

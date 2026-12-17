@@ -47,7 +47,7 @@ it('wakes committed events without fetching GitHub and ignores wakes after stop'
 });
 
 it('invalidates an in-flight event wake and drains it before shutdown finishes', async () => {
-  const pending = deferred<void>();
+  const pending = Promise.withResolvers<void>();
   const wake = vi.fn((_id: string, _isCurrent?: () => boolean) => pending.promise);
   const service = new RatchetService({ observe: vi.fn(), wake, setMonitoring: vi.fn() });
   const waking = service.wakePendingEvents('w');
@@ -67,7 +67,7 @@ it('invalidates an in-flight event wake and drains it before shutdown finishes',
 });
 
 it('keeps a wake from before stop invalidated when monitoring restarts during the drain', async () => {
-  const pending = deferred<void>();
+  const pending = Promise.withResolvers<void>();
   const wake = vi.fn((_id: string, _isCurrent?: () => boolean) => pending.promise);
   const service = new RatchetService({ observe: vi.fn(), wake, setMonitoring: vi.fn() });
   const waking = service.wakePendingEvents('w');
@@ -153,7 +153,7 @@ it('checks at most three workspaces at once', async () => {
       },
     }))
   );
-  const observed = deferred<boolean>();
+  const observed = Promise.withResolvers<boolean>();
   const observationStarts = createTestEventLog<void>();
   const observe = vi.fn(() => {
     observationStarts.record();
@@ -209,17 +209,11 @@ const config = {
     ],
   },
 };
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
+
 it.each(['all', 'single'] as const)(
   'does not begin %s workspace checks after stopping during the query',
   async (scope) => {
-    const loaded = deferred<(typeof config)[]>();
+    const loaded = Promise.withResolvers<(typeof config)[]>();
     mocks.listEnabled.mockReturnValue(loaded.promise);
     const observe = vi.fn().mockResolvedValue(true);
     const wake = vi.fn().mockResolvedValue(undefined);
@@ -287,8 +281,8 @@ it('preserves the displayed revision rather than substituting the latest one', a
 it('invalidates and drains the delivery wake of an in-flight manual check on stop', async () => {
   mocks.listEnabled.mockResolvedValue([config]);
   mocks.listPending.mockResolvedValue([{ id: 'event-1' }]);
-  const entered = deferred<void>();
-  const pending = deferred<void>();
+  const entered = Promise.withResolvers<void>();
+  const pending = Promise.withResolvers<void>();
   const wake = vi.fn((_id: string, _isCurrent?: () => boolean) => {
     entered.resolve();
     return pending.promise;
@@ -318,8 +312,8 @@ it.each(['markChecked', 'listPending', 'wake', 'snapshot'] as const)(
   'does not continue delivery or publish state after stopping during %s',
   async (stage) => {
     mocks.listEnabled.mockResolvedValue([config]);
-    const entered = deferred<void>();
-    const release = deferred<[]>();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<[]>();
     const observe = vi.fn().mockResolvedValue(true);
     const wake = vi.fn().mockResolvedValue(undefined);
     const paused = stage === 'wake' ? wake : mocks[stage];

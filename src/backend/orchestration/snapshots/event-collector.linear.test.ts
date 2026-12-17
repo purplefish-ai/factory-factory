@@ -623,16 +623,6 @@ it.each(['ARCHIVED', 'STOPPED'] as const)(
   }
 );
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
-
 // Drain the projection and completion promise continuations after releasing any
 // gates. Both are backed by in-memory mocks, with no I/O left to schedule work.
 async function settleCompletions() {
@@ -668,8 +658,8 @@ describe.each(['removal', 'restart'] as const)('Linear completion after %s', (cl
     'fences a late %s finalization from a new running attempt',
     async (result) => {
       const { collector, acceptMerge, markIssueCompleted } = createHarness();
-      const first = deferred<boolean>();
-      const second = deferred<boolean>();
+      const first = Promise.withResolvers<boolean>();
+      const second = Promise.withResolvers<boolean>();
       markIssueCompleted.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
       try {
         acceptMerge();
@@ -701,7 +691,7 @@ describe.each(['removal', 'restart'] as const)('Linear completion after %s', (cl
 
   it('does not restore cleared tracking when admitted work succeeds later', async () => {
     const { collector, acceptMerge, markIssueCompleted } = createHarness();
-    const first = deferred<boolean>();
+    const first = Promise.withResolvers<boolean>();
     markIssueCompleted.mockReturnValueOnce(first.promise);
     try {
       acceptMerge();
@@ -721,7 +711,7 @@ describe.each(['removal', 'restart'] as const)('Linear completion after %s', (cl
   it('allows an admitted context lookup to continue after tracking cleanup', async () => {
     const { collector, acceptMerge, getWorkspaceLinearContext, markIssueCompleted } =
       createHarness();
-    const context = deferred<{ apiKey: string; linearIssueId: string }>();
+    const context = Promise.withResolvers<{ apiKey: string; linearIssueId: string }>();
     getWorkspaceLinearContext.mockReturnValueOnce(context.promise);
     try {
       acceptMerge();

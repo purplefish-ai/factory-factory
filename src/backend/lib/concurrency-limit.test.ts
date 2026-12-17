@@ -2,16 +2,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { describe, expect, it } from 'vitest';
 import { createConcurrencyLimit } from './concurrency-limit';
 
-function deferred<T = void>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 async function flush(): Promise<void> {
   for (let i = 0; i < 10; i++) {
     await Promise.resolve();
@@ -21,7 +11,7 @@ async function flush(): Promise<void> {
 describe('createConcurrencyLimit', () => {
   it('never runs more than the limit at once and starts tasks in submission order', async () => {
     const limit = createConcurrencyLimit(2);
-    const gates = Array.from({ length: 6 }, () => deferred());
+    const gates = Array.from({ length: 6 }, () => Promise.withResolvers<void>());
     const started: number[] = [];
     let running = 0;
     let maxRunning = 0;
@@ -88,7 +78,7 @@ describe('createConcurrencyLimit', () => {
 
   it('accepts an infinite limit', async () => {
     const limit = createConcurrencyLimit(Number.POSITIVE_INFINITY);
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     const results = Array.from({ length: 50 }, () => limit(() => gate.promise));
     expect(limit.activeCount).toBe(50);
     expect(limit.pendingCount).toBe(0);
@@ -120,8 +110,8 @@ describe('createConcurrencyLimit', () => {
 
   it('counts a task as active from submission and pending only while it waits', async () => {
     const limit = createConcurrencyLimit(1);
-    const first = deferred();
-    const second = deferred();
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
     expect([limit.activeCount, limit.pendingCount]).toEqual([0, 0]);
 
     const firstResult = limit(() => first.promise);
@@ -188,7 +178,7 @@ describe('createConcurrencyLimit', () => {
   it('runs a queued task in the async context of the code that submitted it', async () => {
     const storage = new AsyncLocalStorage<string>();
     const limit = createConcurrencyLimit(1);
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     const first = storage.run('first', () =>
       limit(() => gate.promise.then(() => storage.getStore()))
     );
@@ -200,7 +190,7 @@ describe('createConcurrencyLimit', () => {
   describe('clearQueue', () => {
     it('drops waiting tasks without settling them and lets running ones finish', async () => {
       const limit = createConcurrencyLimit(1);
-      const running = deferred<string>();
+      const running = Promise.withResolvers<string>();
       const dropped: string[] = [];
       const active = limit(() => running.promise);
       const waiting = limit(() => dropped.push('ran'));
@@ -229,7 +219,7 @@ describe('createConcurrencyLimit', () => {
 
     it('rejects every waiting task with one AbortError when rejectOnClear is set', async () => {
       const limit = createConcurrencyLimit(1, { rejectOnClear: true });
-      const running = deferred<string>();
+      const running = Promise.withResolvers<string>();
       const active = limit(() => running.promise);
       const started: number[] = [];
       const waiting = [1, 2].map((id) => limit(async () => started.push(id)));
@@ -263,7 +253,7 @@ describe('createConcurrencyLimit', () => {
 
     it('keeps order for tasks submitted after a clear', async () => {
       const limit = createConcurrencyLimit(1);
-      const running = deferred();
+      const running = Promise.withResolvers<void>();
       const order: string[] = [];
       void limit(() => running.promise);
       void limit(() => order.push('dropped'));

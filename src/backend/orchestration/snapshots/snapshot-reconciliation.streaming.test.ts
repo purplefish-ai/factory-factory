@@ -6,14 +6,6 @@ import { SnapshotReconciliationService } from './snapshot-reconciliation.orchest
 
 type GitStats = NonNullable<SnapshotUpdateInput['gitStats']>;
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise;
-  });
-  return { promise, resolve };
-}
-
 function makeWorkspace(id: string, worktreePath: string | null) {
   return {
     id,
@@ -122,7 +114,7 @@ function createStore() {
 it('makes the database seed available while preserving cached git stats', async () => {
   const cachedGitStats = { total: 2, additions: 1, deletions: 1, hasUncommitted: false };
   const freshGitStats = { total: 4, additions: 3, deletions: 1, hasUncommitted: true };
-  const pendingGitStats = deferred<GitStats>();
+  const pendingGitStats = Promise.withResolvers<GitStats>();
   const store = createStore();
   store.upsert('ws-1', { projectId: 'project-1', gitStats: cachedGitStats }, 'seed', 100);
   const service = makeService(
@@ -214,7 +206,7 @@ it('releases the seed barrier when there are no workspaces', async () => {
 });
 
 it('keeps shutdown pending until streamed git work settles', async () => {
-  const pendingGitStats = deferred<GitStats>();
+  const pendingGitStats = Promise.withResolvers<GitStats>();
   const service = makeService([makeWorkspace('ws-1', '/path/1')], () => pendingGitStats.promise, {
     getAllWorkspaceIds: () => [],
     getByWorkspaceId: () => undefined,
@@ -239,8 +231,8 @@ it('keeps shutdown pending until streamed git work settles', async () => {
 });
 
 it('publishes each git result as it settles and keeps accurate accounting', async () => {
-  const first = deferred<GitStats>();
-  const second = deferred<GitStats>();
+  const first = Promise.withResolvers<GitStats>();
+  const second = Promise.withResolvers<GitStats>();
   const publications = createTestEventLog<void>();
   const upsert = vi.fn<
     (
@@ -380,7 +372,7 @@ it('keeps a workspace seeded while the reconciliation read is in flight', async 
   store.on('snapshot_removed', (event: { workspaceId: string }) => {
     removed.push(event.workspaceId);
   });
-  const pendingRead = deferred<ReturnType<typeof makeWorkspace>[]>();
+  const pendingRead = Promise.withResolvers<ReturnType<typeof makeWorkspace>[]>();
   const reconciliation = makeService(pendingRead.promise, () => Promise.resolve(null), store);
   try {
     const pending = reconciliation.reconcile();
@@ -407,7 +399,7 @@ it.each(['older', 'equal-ms'] as const)(
     const workspace = makeWorkspace('ws-1', null);
     const store = createStore();
     await makeService([workspace], () => Promise.resolve(null), store).reconcile();
-    const pendingRead = deferred<ReturnType<typeof makeWorkspace>[]>();
+    const pendingRead = Promise.withResolvers<ReturnType<typeof makeWorkspace>[]>();
     const warn = vi.fn();
     const reconciliation = makeService(
       pendingRead.promise,
@@ -456,7 +448,7 @@ it.each(['older', 'equal-ms'] as const)(
     const workspace = makeWorkspace('ws-1', null);
     const store = createStore();
     await makeService([workspace], () => Promise.resolve(null), store).reconcile();
-    const pendingRead = deferred<ReturnType<typeof makeWorkspace>[]>();
+    const pendingRead = Promise.withResolvers<ReturnType<typeof makeWorkspace>[]>();
     const warn = vi.fn();
     const reconciliation = makeService(
       pendingRead.promise,

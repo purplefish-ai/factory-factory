@@ -14,14 +14,7 @@ vi.mock('@/backend/services/session/service/store/session-domain.service', () =>
   },
 }));
 
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import { createRemoveQueuedMessageHandler } from './remove-queued-message.handler';
 

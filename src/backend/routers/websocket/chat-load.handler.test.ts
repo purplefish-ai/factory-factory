@@ -23,15 +23,6 @@ import { createChatRouterServices } from './chat-message-router.test-helpers';
 import { createChatUpgradeHandler } from './chat.handler';
 import { MockWebSocket } from './mock-websocket.test-helpers';
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
 const applications: AppContext[] = [];
 const domains: SessionDomainService[] = [];
 afterEach(() => {
@@ -168,8 +159,8 @@ function frames(ws: MockWebSocket) {
 describe('load-session through the actual chat transport', () => {
   it('sends replay to its requester and runtime to every viewer before pending configuration, and activates initial text after all load updates', async () => {
     const test = setup();
-    const config = deferred<typeof EMPTY_CHAT_BAR_CAPABILITIES>();
-    const configurationStarted = deferred<void>();
+    const config = Promise.withResolvers<typeof EMPTY_CHAT_BAR_CAPABILITIES>();
+    const configurationStarted = Promise.withResolvers<void>();
     test.capabilities.mockImplementation(() => {
       configurationStarted.resolve();
       return config.promise;
@@ -275,13 +266,13 @@ describe('load-session through the actual chat transport', () => {
 
   it('retains disconnected state until failed hydration settles, then cleans up', async () => {
     const test = setup();
-    const history = deferred<void>();
-    const hydrationStarted = deferred<void>();
+    const history = Promise.withResolvers<void>();
+    const hydrationStarted = Promise.withResolvers<void>();
     test.hydrate.mockImplementation(() => {
       hydrationStarted.resolve();
       return history.promise;
     });
-    const sessionCleared = deferred<void>();
+    const sessionCleared = Promise.withResolvers<void>();
     const clearSession = test.domain.clearSession.bind(test.domain);
     const clear = vi.spyOn(test.domain, 'clearSession').mockImplementation((...args) => {
       clearSession(...args);
@@ -303,8 +294,8 @@ describe('load-session through the actual chat transport', () => {
 
   it('correlates concurrent replay loads and consumes initial text only once', async () => {
     const test = setup();
-    const firstConfig = deferred<typeof EMPTY_CHAT_BAR_CAPABILITIES>();
-    const firstConfigurationStarted = deferred<void>();
+    const firstConfig = Promise.withResolvers<typeof EMPTY_CHAT_BAR_CAPABILITIES>();
+    const firstConfigurationStarted = Promise.withResolvers<void>();
     test.capabilities.mockImplementationOnce(() => {
       firstConfigurationStarted.resolve();
       return firstConfig.promise;
