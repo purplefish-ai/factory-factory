@@ -17,14 +17,6 @@
       "disposition": "test-support",
       "reason": "Storybook event-dashboard fixtures consume this shared scenario implementation."
     },
-    "src/client/features/chat/usage-stats/context-window-indicator.tsx": {
-      "disposition": "review-required",
-      "reason": "Rendered in Storybook but absent from current runtime graph; review chat usage UI before removal."
-    },
-    "src/client/features/chat/usage-stats/usage-stats-popover.tsx": {
-      "disposition": "review-required",
-      "reason": "Used by context-window indicator and Storybook; assess retained usage display before removal."
-    },
     "src/client/foundations/rendered-colors.ts": {
       "disposition": "test-support",
       "reason": "Reads rendered theme colors for the Foundations Storybook stories."
@@ -100,30 +92,6 @@
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
     "src/backend/routers/websocket/log-stream.handler.ts::exports::devLogsConnections": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/schemas/tool-inputs.schema.ts::types::AskUserQuestionInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/schemas/tool-inputs.schema.ts::types::CanUseToolInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/schemas/tool-inputs.schema.ts::types::CommandToolInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/schemas/tool-inputs.schema.ts::types::ExitPlanModeInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/schemas/tool-inputs.schema.ts::types::HookCallbackInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/schemas/tool-inputs.schema.ts::types::TaskToolInput": {
       "disposition": "review-required",
       "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
     },

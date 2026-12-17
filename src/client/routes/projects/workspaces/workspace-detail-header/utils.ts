@@ -16,13 +16,3 @@ export function isWorkspaceClosed(
 ): boolean {
   return workspace.prState === 'CLOSED' || workspace.sidebarStatus?.ciState === 'CLOSED';
 }
-
-export function hasVisiblePullRequest(
-  workspace: Pick<WorkspaceHeaderWorkspace, 'prUrl' | 'prNumber' | 'prState'>
-): workspace is {
-  prUrl: NonNullable<WorkspaceHeaderWorkspace['prUrl']>;
-  prNumber: NonNullable<WorkspaceHeaderWorkspace['prNumber']>;
-  prState: WorkspaceHeaderWorkspace['prState'];
-} {
-  return Boolean(workspace.prUrl && workspace.prNumber && workspace.prState !== 'NONE');
-}

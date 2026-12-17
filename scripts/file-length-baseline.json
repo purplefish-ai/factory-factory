@@ -1,5 +1,5 @@
 {
-  "src/backend/interceptors/branch-naming.interceptor.test.ts": 1112,
+  "src/backend/interceptors/branch-naming.interceptor.test.ts": 1060,
   "src/backend/orchestration/snapshots/event-collector.orchestrator.test.ts": 1340,
   "src/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator.test.ts": 1584,
   "src/backend/services/github/service/github-cli.service.test.ts": 1241,
