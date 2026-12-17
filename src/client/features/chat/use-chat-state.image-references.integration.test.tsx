@@ -153,12 +153,63 @@ describe('useChatState image references', () => {
     }
   });
 
-  it('sends a referenced image once, however often it is retried while it downloads', async () => {
+  function deferDownloads() {
     const pending: ((response: Response) => void)[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(() => new Promise<Response>((resolve) => pending.push(resolve)))
     );
+    return pending;
+  }
+
+  it('expires an image retry even when the user returns to the same session', async () => {
+    const pending = deferDownloads();
+    const harness = await renderChatState();
+    try {
+      actFlushSync(() =>
+        harness.chat().sendMessage('old A', { attachments: [image('old-A', false)] })
+      );
+      harness.selectSession('session-B');
+      harness.selectSession('session-A');
+      actFlushSync(() => harness.chat().setInputDraft('new A'));
+      pending[0]!(new Response(bytes));
+      await act(flushEffects);
+      expect(harness.send).not.toHaveBeenCalled();
+      expect(harness.chat().inputDraft).toBe('new A');
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  it('allows a new visit to retry and keeps it locked when the old download completes', async () => {
+    const pending = deferDownloads();
+    const harness = await renderChatState();
+    const retry = (id: string) =>
+      actFlushSync(() =>
+        harness.chat().sendMessage(id, { preserveInput: true, attachments: [image(id, false)] })
+      );
+    try {
+      retry('retry-A');
+      harness.selectSession('session-B');
+      retry('retry-B');
+      expect(pending).toHaveLength(2);
+      pending[0]!(new Response(bytes));
+      await act(flushEffects);
+      retry('retry-B');
+      expect(pending).toHaveLength(2);
+      pending[1]!(new Response(bytes));
+      await act(flushEffects);
+      expect(harness.send).toHaveBeenCalledTimes(1);
+      expect(harness.send).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'queue_message', text: 'retry-B' })
+      );
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  it('sends a referenced image once, however often it is retried while it downloads', async () => {
+    const pending = deferDownloads();
     const harness = await renderChatState();
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -180,11 +231,7 @@ describe('useChatState image references', () => {
   });
 
   it('drops a restored send when another session was selected while it downloaded', async () => {
-    let respond: (response: Response) => void = () => undefined;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>((resolve) => (respond = resolve)))
-    );
+    const pending = deferDownloads();
     const harness = await renderChatState();
     try {
       actFlushSync(() =>
@@ -192,7 +239,7 @@ describe('useChatState image references', () => {
       );
       harness.selectSession('session-B');
       actFlushSync(() => harness.chat().setInputDraft('draft for B'));
-      respond(new Response(bytes));
+      pending[0]!(new Response(bytes));
       await act(flushEffects);
       expect(harness.send).not.toHaveBeenCalled();
       expect(harness.chat().inputDraft).toBe('draft for B');

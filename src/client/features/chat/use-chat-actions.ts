@@ -29,6 +29,7 @@ import { persistSettings } from './chat-persistence';
 import { clampChatSettingsForCapabilities, getConfigOptionSettings } from './chat-settings';
 import type { ChatAction, ChatState } from './reducer';
 import { reduceSettingsSlice } from './reducer/slices/settings';
+import type { ChatSessionVisit } from './use-chat-persistence';
 
 // =============================================================================
 // Types
@@ -49,8 +50,8 @@ export interface UseChatActionsOptions {
   dispatch: React.Dispatch<ChatAction>;
   /** State ref for stable callbacks */
   stateRef: React.MutableRefObject<ChatState>;
-  /** Database session ID ref for persistence */
-  dbSessionIdRef: React.MutableRefObject<string | null>;
+  /** Current selection, including revisits to the same session */
+  visitRef: React.RefObject<ChatSessionVisit>;
   /** Input attachments ref for sendMessage */
   inputAttachmentsRef: React.MutableRefObject<MessageAttachment[]>;
   /** Callback to clear input draft and attachments */
@@ -201,9 +202,9 @@ function isAllowOptionId(optionId: string, options: AcpPermissionOption[] | unde
  * All callbacks are stable and use refs internally to avoid recreation on state changes.
  */
 export function useChatActions(options: UseChatActionsOptions): UseChatActionsReturn {
-  const { send, dispatch, stateRef, dbSessionIdRef, inputAttachmentsRef, onClearInput } = options;
-  // A send waiting for referenced images to download; it admits no second one.
-  const restoringImagesRef = useRef(false);
+  const { send, dispatch, stateRef, visitRef, inputAttachmentsRef, onClearInput } = options;
+  // Only one send per visit may be waiting for referenced images.
+  const restoringImagesRef = useRef<ChatSessionVisit | null>(null);
 
   // Keep sequential actions (for example selecting a model then immediately sending)
   // on the same settings even before React commits the reducer render.
@@ -212,9 +213,9 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
       const action: ChatAction = { type: 'UPDATE_SETTINGS', payload: settings, requestId };
       stateRef.current = reduceSettingsSlice(stateRef.current, action);
       dispatch(action);
-      persistSettings(dbSessionIdRef.current, stateRef.current.chatSettings);
+      persistSettings(visitRef.current.dbSessionId, stateRef.current.chatSettings);
     },
-    [dispatch, stateRef, dbSessionIdRef]
+    [dispatch, stateRef, visitRef]
   );
 
   const rejectUnsentModelRequest = useCallback(
@@ -231,9 +232,9 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
       };
       stateRef.current = reduceSettingsSlice(stateRef.current, action);
       dispatch(action);
-      persistSettings(dbSessionIdRef.current, stateRef.current.chatSettings);
+      persistSettings(visitRef.current.dbSessionId, stateRef.current.chatSettings);
     },
-    [dispatch, stateRef, dbSessionIdRef]
+    [dispatch, stateRef, visitRef]
   );
 
   const sendMessage = useCallback(
@@ -259,7 +260,7 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
             id,
             text: trimmedText,
             attachments: outbound.length > 0 ? outbound : undefined,
-            sessionId: dbSessionIdRef.current,
+            sessionId: visitRef.current.dbSessionId,
           },
         });
 
@@ -284,33 +285,38 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
       // A resent or recovered image may be a server reference; the server
       // accepts only inline bytes, which are usually in the HTTP cache.
       if (attachments.some((attachment) => attachment.ref && !attachment.data)) {
-        if (restoringImagesRef.current) {
+        const visit = visitRef.current;
+        if (restoringImagesRef.current === visit) {
           return;
         }
-        restoringImagesRef.current = true;
-        const sessionId = dbSessionIdRef.current;
+        restoringImagesRef.current = visit;
         materializeAttachments(attachments)
           .then(
             (restored) => {
               // Never deliver into, or clear the composer of, a session selected meanwhile.
-              if (dbSessionIdRef.current === sessionId) {
+              if (visitRef.current === visit) {
                 queue(restored);
               }
             },
             (error: unknown) => {
+              if (visitRef.current !== visit) {
+                return;
+              }
               toast.error("Couldn't send the message", {
                 description: error instanceof Error ? error.message : String(error),
               });
             }
           )
           .finally(() => {
-            restoringImagesRef.current = false;
+            if (restoringImagesRef.current === visit) {
+              restoringImagesRef.current = null;
+            }
           });
         return;
       }
       queue(attachments);
     },
-    [send, dispatch, dbSessionIdRef, inputAttachmentsRef, stateRef, onClearInput]
+    [send, dispatch, visitRef, inputAttachmentsRef, stateRef, onClearInput]
   );
 
   const completePlanApproval = useCallback(() => {

@@ -242,7 +242,7 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
     send,
     dispatch,
     stateRef,
-    dbSessionIdRef,
+    visitRef: sessionContextRef,
     inputAttachmentsRef,
     onClearInput,
   });
