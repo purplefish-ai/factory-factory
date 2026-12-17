@@ -210,13 +210,15 @@ describe('SessionStoreRegistry history retry cooldowns', () => {
     const registry = new SessionStoreRegistry();
 
     for (let i = 0; i < 1024; i += 1) {
-      registry.setHistoryRetryAt(`session-${i}`, nowMs + i + 1);
+      registry.setHistoryRetryAt(`session-${i}`, nowMs + (i === 1 || i === 2 ? 1 : 100));
     }
 
     registry.setHistoryRetryAt('session-overflow', nowMs + 50_000);
 
-    expect(registry.canAttemptHistoryHydration('session-0')).toBe(true);
-    expect(registry.canAttemptHistoryHydration('session-1')).toBe(false);
+    // Ties evict the first inserted among the earliest deadlines.
+    expect(registry.canAttemptHistoryHydration('session-0')).toBe(false);
+    expect(registry.canAttemptHistoryHydration('session-1')).toBe(true);
+    expect(registry.canAttemptHistoryHydration('session-2')).toBe(false);
     expect(registry.canAttemptHistoryHydration('session-overflow')).toBe(false);
   });
 });

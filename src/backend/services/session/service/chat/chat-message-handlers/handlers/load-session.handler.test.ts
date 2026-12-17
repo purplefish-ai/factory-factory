@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SessionStoreRegistry } from '@/backend/services/session/service/store/session-store-registry';
 import type { ChatMessage } from '@/shared/acp-protocol';
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { deferred } from '@/test-utils/deferred';
@@ -107,54 +108,16 @@ describe('load application history hydration', () => {
   const tempDirs: string[] = [];
 
   beforeEach(() => {
-    const historyRetryAtBySession = new Map<string, number>();
-    const pruneExpiredHistoryRetryEntries = (now: number): void => {
-      for (const [trackedSessionId, retryAt] of historyRetryAtBySession) {
-        if (retryAt <= now) {
-          historyRetryAtBySession.delete(trackedSessionId);
-        }
-      }
-    };
-    const evictHistoryRetryEntryWithEarliestRetryAt = (): void => {
-      let sessionIdToEvict: string | undefined;
-      let earliestRetryAt = Number.POSITIVE_INFINITY;
-
-      for (const [trackedSessionId, retryAt] of historyRetryAtBySession) {
-        if (retryAt < earliestRetryAt) {
-          earliestRetryAt = retryAt;
-          sessionIdToEvict = trackedSessionId;
-        }
-      }
-
-      if (sessionIdToEvict) {
-        historyRetryAtBySession.delete(sessionIdToEvict);
-      }
-    };
-
     vi.useRealTimers();
     vi.clearAllMocks();
-    mocks.canAttemptHistoryHydration.mockImplementation((sessionId: string) => {
-      const now = Date.now();
-      pruneExpiredHistoryRetryEntries(now);
-      const retryAt = historyRetryAtBySession.get(sessionId);
-      if (retryAt === undefined) {
-        return true;
-      }
-      return retryAt <= now;
-    });
-    mocks.setHistoryRetryAt.mockImplementation((sessionId: string, retryAt: number) => {
-      const now = Date.now();
-      pruneExpiredHistoryRetryEntries(now);
-
-      if (!historyRetryAtBySession.has(sessionId) && historyRetryAtBySession.size >= 1024) {
-        evictHistoryRetryEntryWithEarliestRetryAt();
-      }
-
-      historyRetryAtBySession.set(sessionId, retryAt);
-    });
-    mocks.clearHistoryRetryCooldown.mockImplementation((sessionId: string) => {
-      historyRetryAtBySession.delete(sessionId);
-    });
+    const registry = new SessionStoreRegistry();
+    mocks.canAttemptHistoryHydration.mockImplementation(
+      registry.canAttemptHistoryHydration.bind(registry)
+    );
+    mocks.setHistoryRetryAt.mockImplementation(registry.setHistoryRetryAt.bind(registry));
+    mocks.clearHistoryRetryCooldown.mockImplementation(
+      registry.clearHistoryRetryCooldown.bind(registry)
+    );
     mocks.prepareLoad.mockImplementation((_id, runtime) => ({
       replayEvents: [],
       sessionRuntime: runtime,
@@ -499,95 +462,6 @@ describe('load application history hydration', () => {
 
     expect(mocks.loadClaudeSessionHistory).toHaveBeenCalledTimes(1);
     expect(mocks.markHistoryHydrated).not.toHaveBeenCalled();
-  });
-
-  it('evicts oldest retry entries to keep retry tracking bounded', async () => {
-    vi.useFakeTimers();
-    mocks.findById.mockImplementation(async (sessionId: string) => ({
-      provider: 'CLAUDE',
-      status: 'IDLE',
-      model: 'claude-sonnet-4-5',
-      providerSessionId: `provider-${sessionId}`,
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    }));
-    mocks.isHistoryHydrated.mockReturnValue(false);
-    mocks.loadClaudeSessionHistory.mockResolvedValue({
-      status: 'error',
-      reason: 'read_failed',
-      filePath: '/tmp/.claude/projects/-tmp-worktree/provider-session.jsonl',
-    });
-
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    for (let i = 0; i <= 1024; i += 1) {
-      await handler({
-        sessionId: `retry-cap-${i}`,
-
-        message: { type: 'load_session' } as never,
-      });
-    }
-
-    await handler({
-      sessionId: 'retry-cap-0',
-      message: { type: 'load_session' } as never,
-    });
-
-    expect(mocks.loadClaudeSessionHistory).toHaveBeenCalledTimes(1026);
-  });
-
-  it('evicts earliest-expiring retry entry when at capacity', async () => {
-    let nowMs = Date.parse('2026-02-14T00:00:10.000Z');
-    const dateNowSpy = vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
-    try {
-      mocks.findById.mockImplementation(async (sessionId: string) => ({
-        provider: 'CLAUDE',
-        status: 'IDLE',
-        model: 'claude-sonnet-4-5',
-        providerSessionId: `provider-${sessionId}`,
-        workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-      }));
-      mocks.isHistoryHydrated.mockReturnValue(false);
-      mocks.loadClaudeSessionHistory.mockResolvedValue({
-        status: 'error',
-        reason: 'read_failed',
-        filePath: '/tmp/.claude/projects/-tmp-worktree/provider-session.jsonl',
-      });
-
-      const handler = createLoadSessionTestHandler({
-        tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-      });
-
-      await handler({
-        sessionId: 'retry-expiry-oldest',
-        message: { type: 'load_session' } as never,
-      });
-
-      nowMs = Date.parse('2026-02-14T00:00:00.000Z');
-      for (let i = 0; i < 1023; i += 1) {
-        await handler({
-          sessionId: `retry-expiry-fill-${i}`,
-
-          message: { type: 'load_session' } as never,
-        });
-      }
-
-      await handler({
-        sessionId: 'retry-expiry-trigger',
-        message: { type: 'load_session' } as never,
-      });
-
-      const loadCallsBeforeRecheck = mocks.loadClaudeSessionHistory.mock.calls.length;
-      await handler({
-        sessionId: 'retry-expiry-oldest',
-        message: { type: 'load_session' } as never,
-      });
-
-      expect(mocks.loadClaudeSessionHistory.mock.calls.length).toBe(loadCallsBeforeRecheck);
-    } finally {
-      dateNowSpy.mockRestore();
-    }
   });
 
   it('does not initialize CODEX sessions on passive load', async () => {
