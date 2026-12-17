@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { seedLegacyPrControl } from '@/backend/testing/legacy-pr-control';
 import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
 import { seedDeliveryWorkspace } from './testing/workspace-pr-delivery';
@@ -69,7 +70,6 @@ it('changes mode atomically while retaining the main preference and never queuin
     recipientSessionId: 'main',
     eventEpoch: 1,
   });
-  expect(await workspacePrEventAccessor.addEnabledControl('w', 1, true)).toEqual([]);
   expect(await workspacePrEventAccessor.listPending('w')).toEqual([]);
   expect(
     await workspacePrMonitoringAccessor.setBinding({
@@ -501,7 +501,7 @@ async function recoveryAndReviewFacts(keyPrefix = '') {
   );
 }
 it('cancels unclaimed facts and controls on a mode-only switch and renews the epoch that restates them', async () => {
-  const [controlId] = await workspacePrEventAccessor.addEnabledControl('w', 0, true);
+  const controlId = await seedLegacyPrControl(db.prisma, 'w', 0, true);
   const eventIds = await recoveryAndReviewFacts();
   const epoch = (await workspacePrMonitoringAccessor.get('w'))?.eventEpoch ?? 0;
   await switchDedicated();
