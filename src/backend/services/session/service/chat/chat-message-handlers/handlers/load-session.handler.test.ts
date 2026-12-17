@@ -97,6 +97,9 @@ vi.mock('@/backend/services/logger.service', () => ({
 
 import { createLoadSessionTestHandler } from './load-session.test-helpers';
 
+const codexHistoryFile =
+  '/tmp/.codex/sessions/2026/02/14/rollout-2026-02-14T00-00-00-codex-provider-session-1.jsonl';
+
 const expectedHistoryRead = (providerSessionId: string) => ({
   providerSessionId,
   workingDir: '/tmp/worktree',
@@ -104,12 +107,170 @@ const expectedHistoryRead = (providerSessionId: string) => ({
   reuse: expect.any(Function),
 });
 
+function mockHistorySession(
+  provider: 'CLAUDE' | 'CODEX',
+  providerSessionId: string | null,
+  snapshot?: { provider: 'CLAUDE' | 'CODEX'; providerSessionId: string }
+) {
+  mocks.findById.mockResolvedValue({
+    provider,
+    status: 'IDLE',
+    model: provider === 'CLAUDE' ? 'claude-sonnet-4-5' : 'gpt-5.3-codex',
+    providerSessionId,
+    providerMetadata: snapshot
+      ? {
+          acpConfigSnapshot: {
+            ...snapshot,
+            capturedAt: '2026-02-14T00:00:00.000Z',
+            configOptions: [],
+          },
+        }
+      : undefined,
+    workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
+  });
+  mocks.isHistoryHydrated.mockReturnValue(false);
+}
+
+function mockNewClaudeSession(worktreePath = '/tmp/worktree') {
+  mocks.findById.mockResolvedValue({
+    provider: 'CLAUDE',
+    status: 'IDLE',
+    model: 'claude-sonnet-4-5',
+    workspace: { status: 'READY', worktreePath },
+    providerSessionId: null,
+    providerProjectPath: null,
+  });
+}
+
+function mockRunningCodexSession() {
+  mocks.findById.mockResolvedValue({
+    provider: 'CODEX',
+    status: 'RUNNING',
+    model: 'gpt-5.3-codex',
+    providerSessionId: 'codex-provider-session-1',
+    workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
+  });
+}
+
+function transcriptAroundTool(): ChatMessage[] {
+  return [
+    {
+      id: 'existing-user',
+      source: 'user',
+      text: 'start',
+      timestamp: '2026-02-14T00:00:00.000Z',
+      order: 0,
+    },
+    {
+      id: 'existing-assistant-1',
+      source: 'agent',
+      message: {
+        type: 'assistant',
+        message: { role: 'assistant', content: [{ type: 'text', text: 'before tool' }] },
+      },
+      timestamp: '2026-02-14T00:00:01.000Z',
+      order: 1,
+    },
+    {
+      id: 'existing-assistant-2',
+      source: 'agent',
+      message: {
+        type: 'assistant',
+        message: { role: 'assistant', content: [{ type: 'text', text: 'after tool' }] },
+      },
+      timestamp: '2026-02-14T00:00:04.000Z',
+      order: 2,
+    },
+  ];
+}
+
+function liveToolCall() {
+  return {
+    id: 'existing-tool',
+    source: 'agent',
+    message: {
+      type: 'stream_event',
+      event: {
+        type: 'content_block_start',
+        index: 0,
+        content_block: {
+          type: 'tool_use',
+          id: 'call-present',
+          name: 'exec_command',
+          input: { cmd: 'pwd' },
+        },
+      },
+    },
+    timestamp: '2026-02-14T00:00:02.000Z',
+    order: 0,
+  };
+}
+
+function capturedToolHistory() {
+  return [
+    {
+      type: 'tool_use',
+      content: '',
+      timestamp: '2026-02-14T00:00:02.000Z',
+      toolName: 'exec_command',
+      toolId: 'call-present',
+      toolInput: { cmd: 'pwd' },
+    },
+    {
+      type: 'tool_result',
+      content: 'ok',
+      timestamp: '2026-02-14T00:00:03.000Z',
+      toolId: 'call-present',
+    },
+  ];
+}
+
+function backfilledTool(result: { content: string; is_error?: boolean }) {
+  return expect.arrayContaining([
+    expect.objectContaining({
+      source: 'agent',
+      message: expect.objectContaining({
+        type: 'stream_event',
+        event: expect.objectContaining({
+          content_block: expect.objectContaining({
+            type: 'tool_use',
+            id: 'call-missing',
+            name: 'exec_command',
+          }),
+        }),
+      }),
+    }),
+    expect.objectContaining({
+      source: 'agent',
+      message: expect.objectContaining({
+        type: 'user',
+        message: expect.objectContaining({
+          content: expect.arrayContaining([
+            expect.objectContaining({
+              type: 'tool_result',
+              tool_use_id: 'call-missing',
+              ...result,
+            }),
+          ]),
+        }),
+      }),
+    }),
+  ]);
+}
+
 describe('load application history hydration', () => {
   const tempDirs: string[] = [];
+  let handler: ReturnType<typeof createLoadSessionTestHandler>;
+  function loadSession(sessionId: string, loadRequestId?: string) {
+    return handler({ sessionId, message: { type: 'load_session', loadRequestId } });
+  }
 
   beforeEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
+    handler = createLoadSessionTestHandler({
+      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
+    });
     const registry = new SessionStoreRegistry();
     mocks.canAttemptHistoryHydration.mockImplementation(
       registry.canAttemptHistoryHydration.bind(registry)
@@ -150,72 +311,52 @@ describe('load application history hydration', () => {
     }
   });
 
-  it('hydrates Claude transcript from JSONL history', async () => {
-    mocks.findById.mockResolvedValue({
+  it.each([
+    {
       provider: 'CLAUDE',
-      status: 'IDLE',
-      model: 'claude-sonnet-4-5',
       providerSessionId: 'provider-session-1',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
-    mocks.isHistoryHydrated.mockReturnValue(false);
-    mocks.loadClaudeSessionHistory.mockResolvedValue({
-      status: 'loaded',
-      filePath: '/tmp/.claude/projects/-tmp-worktree/provider-session-1.jsonl',
-      history: [
-        {
-          type: 'user',
-          content: 'hello',
-          timestamp: '2026-02-14T00:00:00.000Z',
-        },
-      ],
-    });
-
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
       sessionId: 'session-1',
-      message: { type: 'load_session', loadRequestId: 'load-1' } as never,
-    });
-    expect(mocks.loadClaudeSessionHistory).toHaveBeenCalledWith(
-      expectedHistoryRead('provider-session-1')
-    );
-    expect(mocks.replaceTranscript).toHaveBeenCalledWith(
-      'session-1',
-      expect.arrayContaining([
-        expect.objectContaining({
-          source: 'user',
-          text: 'hello',
-        }),
-      ]),
-      { historySource: 'jsonl' }
-    );
-    expect(mocks.prepareLoad).toHaveBeenCalledWith(
-      'session-1',
-      expect.objectContaining({ processState: 'stopped' })
-    );
-  });
+      loader: mocks.loadClaudeSessionHistory,
+      filePath: '/tmp/.claude/projects/-tmp-worktree/provider-session-1.jsonl',
+      requestId: 'load-1',
+      text: 'hello',
+    },
+    {
+      provider: 'CODEX',
+      providerSessionId: 'codex-provider-session-1',
+      sessionId: 'session-codex-1',
+      loader: mocks.loadCodexSessionHistory,
+      filePath: codexHistoryFile,
+      requestId: 'load-codex-1',
+      text: 'hello from codex',
+    },
+  ] as const)(
+    'hydrates $provider transcript from JSONL history',
+    async ({ provider, providerSessionId, sessionId, loader, filePath, requestId, text }) => {
+      mockHistorySession(provider, providerSessionId);
+      loader.mockResolvedValue({
+        status: 'loaded',
+        filePath,
+        history: [{ type: 'user', content: text, timestamp: '2026-02-14T00:00:00.000Z' }],
+      });
+      await loadSession(sessionId, requestId);
+      expect(loader).toHaveBeenCalledWith(expectedHistoryRead(providerSessionId));
+      expect(mocks.replaceTranscript).toHaveBeenCalledWith(
+        sessionId,
+        expect.arrayContaining([expect.objectContaining({ source: 'user', text })]),
+        { historySource: 'jsonl' }
+      );
+      expect(mocks.prepareLoad).toHaveBeenCalledWith(
+        sessionId,
+        expect.objectContaining({ processState: 'stopped' })
+      );
+    }
+  );
 
   it('hydrates lifecycle events after provider history and before replay', async () => {
-    mocks.findById.mockResolvedValue({
-      provider: 'CLAUDE',
-      status: 'IDLE',
-      model: 'claude-sonnet-4-5',
-      providerSessionId: 'provider-session-1',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
-    mocks.isHistoryHydrated.mockReturnValue(false);
+    mockHistorySession('CLAUDE', 'provider-session-1');
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-1',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-1');
 
     const hydrateProviderHistoryInvocation =
       mocks.loadClaudeSessionHistory.mock.invocationCallOrder[0];
@@ -229,14 +370,7 @@ describe('load application history hydration', () => {
   });
 
   it('does not replace transcript when messages arrive while history load is in flight', async () => {
-    mocks.findById.mockResolvedValue({
-      provider: 'CLAUDE',
-      status: 'IDLE',
-      model: 'claude-sonnet-4-5',
-      providerSessionId: 'provider-session-race',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
-    mocks.isHistoryHydrated.mockReturnValue(false);
+    mockHistorySession('CLAUDE', 'provider-session-race');
 
     const reading = deferred();
     const historyLoad = deferred<Awaited<ReturnType<typeof mocks.loadClaudeSessionHistory>>>();
@@ -245,14 +379,7 @@ describe('load application history hydration', () => {
       return historyLoad.promise;
     });
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    const pendingHandle = handler({
-      sessionId: 'session-race-1',
-      message: { type: 'load_session' } as never,
-    });
+    const pendingHandle = loadSession('session-race-1');
 
     await reading.promise;
     expect(mocks.loadClaudeSessionHistory).toHaveBeenCalledTimes(1);
@@ -286,24 +413,10 @@ describe('load application history hydration', () => {
   it('keeps Claude history eligible for retry when the JSONL file is not found', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-02-14T00:00:00.000Z'));
-    mocks.findById.mockResolvedValue({
-      provider: 'CLAUDE',
-      status: 'IDLE',
-      model: 'claude-sonnet-4-5',
-      providerSessionId: 'provider-session-1',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
-    mocks.isHistoryHydrated.mockReturnValue(false);
+    mockHistorySession('CLAUDE', 'provider-session-1');
     mocks.loadClaudeSessionHistory.mockResolvedValue({ status: 'not_found' });
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-1',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-1');
 
     expect(mocks.markHistoryHydrated).not.toHaveBeenCalled();
     expect(mocks.setHistoryRetryAt).toHaveBeenCalledWith(
@@ -313,28 +426,14 @@ describe('load application history hydration', () => {
   });
 
   it('does not mark history hydrated when JSONL read fails', async () => {
-    mocks.findById.mockResolvedValue({
-      provider: 'CLAUDE',
-      status: 'IDLE',
-      model: 'claude-sonnet-4-5',
-      providerSessionId: 'provider-session-1',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
-    mocks.isHistoryHydrated.mockReturnValue(false);
+    mockHistorySession('CLAUDE', 'provider-session-1');
     mocks.loadClaudeSessionHistory.mockResolvedValue({
       status: 'error',
       reason: 'read_failed',
       filePath: '/tmp/.claude/projects/-tmp-worktree/provider-session-1.jsonl',
     });
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-1',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-1');
 
     expect(mocks.markHistoryHydrated).not.toHaveBeenCalled();
     expect(mocks.replaceTranscript).not.toHaveBeenCalled();
@@ -377,14 +476,7 @@ describe('load application history hydration', () => {
             transcript = nextTranscript;
           }
         );
-        mocks.findById.mockResolvedValue({
-          provider,
-          status: 'IDLE',
-          model: provider === 'CLAUDE' ? 'claude-sonnet-4-5' : 'gpt-5.3-codex',
-          providerSessionId,
-          workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-        });
-        mocks.isHistoryHydrated.mockReturnValue(false);
+        mockHistorySession(provider, providerSessionId);
         const loader =
           provider === 'CLAUDE' ? mocks.loadClaudeSessionHistory : mocks.loadCodexSessionHistory;
         loader.mockResolvedValueOnce({ status: 'not_found' }).mockResolvedValueOnce({
@@ -399,18 +491,9 @@ describe('load application history hydration', () => {
           ],
         });
 
-        const handler = createLoadSessionTestHandler({
-          tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-        });
-        const context = {
-          sessionId,
-
-          message: { type: 'load_session' } as never,
-        };
-
-        await handler(context);
+        await loadSession(sessionId);
         vi.advanceTimersByTime(30_001);
-        await handler(context);
+        await loadSession(sessionId);
 
         expect(loader).toHaveBeenCalledTimes(2);
         expect(mocks.replaceTranscript).toHaveBeenCalledWith(
@@ -433,32 +516,15 @@ describe('load application history hydration', () => {
 
   it('throttles repeated Claude history reads after read failures', async () => {
     vi.useFakeTimers();
-    mocks.findById.mockResolvedValue({
-      provider: 'CLAUDE',
-      status: 'IDLE',
-      model: 'claude-sonnet-4-5',
-      providerSessionId: 'provider-session-1',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
-    mocks.isHistoryHydrated.mockReturnValue(false);
+    mockHistorySession('CLAUDE', 'provider-session-1');
     mocks.loadClaudeSessionHistory.mockResolvedValue({
       status: 'error',
       reason: 'read_failed',
       filePath: '/tmp/.claude/projects/-tmp-worktree/provider-session-1.jsonl',
     });
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-retry-1',
-      message: { type: 'load_session' } as never,
-    });
-    await handler({
-      sessionId: 'session-retry-1',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-retry-1');
+    await loadSession('session-retry-1');
 
     expect(mocks.loadClaudeSessionHistory).toHaveBeenCalledTimes(1);
     expect(mocks.markHistoryHydrated).not.toHaveBeenCalled();
@@ -473,14 +539,7 @@ describe('load application history hydration', () => {
       providerProjectPath: null,
     });
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-1',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-1');
 
     expect(mocks.loadClaudeSessionHistory).not.toHaveBeenCalled();
     expect(mocks.loadCodexSessionHistory).not.toHaveBeenCalled();
@@ -488,22 +547,10 @@ describe('load application history hydration', () => {
   });
 
   it('hydrates CODEX transcript using metadata providerSessionId when column is null', async () => {
-    mocks.findById.mockResolvedValue({
+    mockHistorySession('CODEX', null, {
       provider: 'CODEX',
-      status: 'IDLE',
-      model: 'gpt-5.3-codex',
-      providerSessionId: null,
-      providerMetadata: {
-        acpConfigSnapshot: {
-          provider: 'CODEX',
-          providerSessionId: 'codex-provider-session-from-metadata',
-          capturedAt: '2026-02-14T00:00:00.000Z',
-          configOptions: [],
-        },
-      },
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
+      providerSessionId: 'codex-provider-session-from-metadata',
     });
-    mocks.isHistoryHydrated.mockReturnValue(false);
     mocks.loadCodexSessionHistory.mockResolvedValue({
       status: 'loaded',
       filePath:
@@ -517,14 +564,7 @@ describe('load application history hydration', () => {
       ],
     });
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-codex-metadata-id',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-codex-metadata-id');
 
     expect(mocks.loadCodexSessionHistory).toHaveBeenCalledWith(
       expectedHistoryRead('codex-provider-session-from-metadata')
@@ -542,98 +582,28 @@ describe('load application history hydration', () => {
     expect(mocks.markHistoryHydrated).not.toHaveBeenCalledWith('session-codex-metadata-id', 'none');
   });
 
-  it('hydrates CODEX transcript using metadata providerSessionId when column is empty', async () => {
-    mocks.findById.mockResolvedValue({
-      provider: 'CODEX',
-      status: 'IDLE',
-      model: 'gpt-5.3-codex',
-      providerSessionId: '',
-      providerMetadata: {
-        acpConfigSnapshot: {
-          provider: 'CODEX',
-          providerSessionId: 'codex-provider-session-from-metadata',
-          capturedAt: '2026-02-14T00:00:00.000Z',
-          configOptions: [],
-        },
-      },
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
-    mocks.isHistoryHydrated.mockReturnValue(false);
-    mocks.loadCodexSessionHistory.mockResolvedValue({ status: 'not_found' });
-
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-codex-empty-column-id',
-      message: { type: 'load_session' } as never,
-    });
-
-    expect(mocks.loadCodexSessionHistory).toHaveBeenCalledWith(
-      expectedHistoryRead('codex-provider-session-from-metadata')
-    );
-  });
-
-  it('prefers CODEX providerSessionId column over metadata fallback', async () => {
-    mocks.findById.mockResolvedValue({
-      provider: 'CODEX',
-      status: 'IDLE',
-      model: 'gpt-5.3-codex',
-      providerSessionId: 'codex-provider-session-column',
-      providerMetadata: {
-        acpConfigSnapshot: {
-          provider: 'CODEX',
-          providerSessionId: 'codex-provider-session-metadata',
-          capturedAt: '2026-02-14T00:00:00.000Z',
-          configOptions: [],
-        },
-      },
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
-    mocks.isHistoryHydrated.mockReturnValue(false);
-    mocks.loadCodexSessionHistory.mockResolvedValue({ status: 'not_found' });
-
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-codex-column-id',
-      message: { type: 'load_session' } as never,
-    });
-
-    expect(mocks.loadCodexSessionHistory).toHaveBeenCalledWith(
-      expectedHistoryRead('codex-provider-session-column')
-    );
-  });
+  it.each([
+    { column: '', expected: 'codex-provider-session-from-metadata' },
+    { column: 'codex-provider-session-column', expected: 'codex-provider-session-column' },
+  ])(
+    'resolves the CODEX session ID with column "$column" before falling back to metadata',
+    async ({ column, expected }) => {
+      mockHistorySession('CODEX', column, {
+        provider: 'CODEX',
+        providerSessionId: 'codex-provider-session-from-metadata',
+      });
+      await loadSession('session-codex-column-id');
+      expect(mocks.loadCodexSessionHistory).toHaveBeenCalledWith(expectedHistoryRead(expected));
+    }
+  );
 
   it('ignores metadata providerSessionId when snapshot provider differs', async () => {
-    mocks.findById.mockResolvedValue({
-      provider: 'CODEX',
-      status: 'IDLE',
-      model: 'gpt-5.3-codex',
-      providerSessionId: null,
-      providerMetadata: {
-        acpConfigSnapshot: {
-          provider: 'CLAUDE',
-          providerSessionId: 'claude-provider-session-from-metadata',
-          capturedAt: '2026-02-14T00:00:00.000Z',
-          configOptions: [],
-        },
-      },
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
-    mocks.isHistoryHydrated.mockReturnValue(false);
-
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
+    mockHistorySession('CODEX', null, {
+      provider: 'CLAUDE',
+      providerSessionId: 'claude-provider-session-from-metadata',
     });
 
-    await handler({
-      sessionId: 'session-codex-mismatched-metadata-id',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-codex-mismatched-metadata-id');
 
     expect(mocks.loadCodexSessionHistory).not.toHaveBeenCalled();
     expect(mocks.markHistoryHydrated).toHaveBeenCalledWith(
@@ -642,85 +612,9 @@ describe('load application history hydration', () => {
     );
   });
 
-  it('hydrates CODEX transcript from JSONL history', async () => {
-    mocks.findById.mockResolvedValue({
-      provider: 'CODEX',
-      status: 'IDLE',
-      model: 'gpt-5.3-codex',
-      providerSessionId: 'codex-provider-session-1',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
-    mocks.isHistoryHydrated.mockReturnValue(false);
-    mocks.loadCodexSessionHistory.mockResolvedValue({
-      status: 'loaded',
-      filePath:
-        '/tmp/.codex/sessions/2026/02/14/rollout-2026-02-14T00-00-00-codex-provider-session-1.jsonl',
-      history: [
-        {
-          type: 'user',
-          content: 'hello from codex',
-          timestamp: '2026-02-14T00:00:00.000Z',
-        },
-      ],
-    });
-
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-codex-1',
-      message: { type: 'load_session', loadRequestId: 'load-codex-1' } as never,
-    });
-
-    expect(mocks.loadCodexSessionHistory).toHaveBeenCalledWith(
-      expectedHistoryRead('codex-provider-session-1')
-    );
-    expect(mocks.replaceTranscript).toHaveBeenCalledWith(
-      'session-codex-1',
-      expect.arrayContaining([
-        expect.objectContaining({
-          source: 'user',
-          text: 'hello from codex',
-        }),
-      ]),
-      { historySource: 'jsonl' }
-    );
-    expect(mocks.prepareLoad).toHaveBeenCalledWith(
-      'session-codex-1',
-      expect.objectContaining({ processState: 'stopped' })
-    );
-  });
-
   it('backfills missing CODEX tool calls from JSONL when a live transcript already exists', async () => {
     const existingTranscript: ChatMessage[] = [
-      {
-        id: 'existing-user',
-        source: 'user',
-        text: 'start',
-        timestamp: '2026-02-14T00:00:00.000Z',
-        order: 0,
-      },
-      {
-        id: 'existing-assistant-1',
-        source: 'agent',
-        message: {
-          type: 'assistant',
-          message: { role: 'assistant', content: [{ type: 'text', text: 'before tool' }] },
-        },
-        timestamp: '2026-02-14T00:00:01.000Z',
-        order: 1,
-      },
-      {
-        id: 'existing-assistant-2',
-        source: 'agent',
-        message: {
-          type: 'assistant',
-          message: { role: 'assistant', content: [{ type: 'text', text: 'after tool' }] },
-        },
-        timestamp: '2026-02-14T00:00:04.000Z',
-        order: 2,
-      },
+      ...transcriptAroundTool(),
       {
         id: 'session-lifecycle:event-between-tool-parts',
         source: 'agent',
@@ -739,19 +633,12 @@ describe('load application history hydration', () => {
       },
     ];
 
-    mocks.findById.mockResolvedValue({
-      provider: 'CODEX',
-      status: 'RUNNING',
-      model: 'gpt-5.3-codex',
-      providerSessionId: 'codex-provider-session-1',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
+    mockRunningCodexSession();
     mocks.isHistoryHydrated.mockReturnValue(true);
     mocks.getTranscriptSnapshot.mockReturnValue(existingTranscript);
     mocks.loadCodexSessionHistory.mockResolvedValue({
       status: 'loaded',
-      filePath:
-        '/tmp/.codex/sessions/2026/02/14/rollout-2026-02-14T00-00-00-codex-provider-session-1.jsonl',
+      filePath: codexHistoryFile,
       history: [
         {
           type: 'assistant',
@@ -781,14 +668,7 @@ describe('load application history hydration', () => {
       ],
     });
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-codex-backfill',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-codex-backfill');
 
     expect(mocks.loadCodexSessionHistory).toHaveBeenCalledWith(
       expectedHistoryRead('codex-provider-session-1')
@@ -796,37 +676,7 @@ describe('load application history hydration', () => {
     expect(mocks.replaceTranscript).toHaveBeenCalledTimes(1);
     const backfilledTranscript = mocks.replaceTranscript.mock.calls[0]?.[1] ?? [];
     expect(backfilledTranscript).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          source: 'agent',
-          message: expect.objectContaining({
-            type: 'stream_event',
-            event: expect.objectContaining({
-              content_block: expect.objectContaining({
-                type: 'tool_use',
-                id: 'call-missing',
-                name: 'exec_command',
-              }),
-            }),
-          }),
-        }),
-        expect.objectContaining({
-          source: 'agent',
-          message: expect.objectContaining({
-            type: 'user',
-            message: expect.objectContaining({
-              content: expect.arrayContaining([
-                expect.objectContaining({
-                  type: 'tool_result',
-                  tool_use_id: 'call-missing',
-                  content: 'failed before process start',
-                  is_error: true,
-                }),
-              ]),
-            }),
-          }),
-        }),
-      ])
+      backfilledTool({ content: 'failed before process start', is_error: true })
     );
     expect(backfilledTranscript.map((message: { order: number }) => message.order)).toEqual([
       0, 1, 2, 2.5, 3, 4,
@@ -850,25 +700,7 @@ describe('load application history hydration', () => {
 
   it('does not duplicate CODEX tool calls already captured by the live transcript', async () => {
     const existingTranscript = [
-      {
-        id: 'existing-tool',
-        source: 'agent',
-        message: {
-          type: 'stream_event',
-          event: {
-            type: 'content_block_start',
-            index: 0,
-            content_block: {
-              type: 'tool_use',
-              id: 'call-present',
-              name: 'exec_command',
-              input: { cmd: 'pwd' },
-            },
-          },
-        },
-        timestamp: '2026-02-14T00:00:02.000Z',
-        order: 0,
-      },
+      liveToolCall(),
       {
         id: 'existing-result',
         source: 'agent',
@@ -889,45 +721,16 @@ describe('load application history hydration', () => {
       },
     ];
 
-    mocks.findById.mockResolvedValue({
-      provider: 'CODEX',
-      status: 'RUNNING',
-      model: 'gpt-5.3-codex',
-      providerSessionId: 'codex-provider-session-1',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
+    mockRunningCodexSession();
     mocks.isHistoryHydrated.mockReturnValue(true);
     mocks.getTranscriptSnapshot.mockReturnValue(existingTranscript);
     mocks.loadCodexSessionHistory.mockResolvedValue({
       status: 'loaded',
-      filePath:
-        '/tmp/.codex/sessions/2026/02/14/rollout-2026-02-14T00-00-00-codex-provider-session-1.jsonl',
-      history: [
-        {
-          type: 'tool_use',
-          content: '',
-          timestamp: '2026-02-14T00:00:02.000Z',
-          toolName: 'exec_command',
-          toolId: 'call-present',
-          toolInput: { cmd: 'pwd' },
-        },
-        {
-          type: 'tool_result',
-          content: 'ok',
-          timestamp: '2026-02-14T00:00:03.000Z',
-          toolId: 'call-present',
-        },
-      ],
+      filePath: codexHistoryFile,
+      history: capturedToolHistory(),
     });
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-codex-no-dup',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-codex-no-dup');
 
     expect(mocks.loadCodexSessionHistory).toHaveBeenCalledTimes(1);
     expect(mocks.replaceTranscript).not.toHaveBeenCalled();
@@ -935,39 +738,10 @@ describe('load application history hydration', () => {
   });
 
   it('shares one history read across concurrent load_session calls without corrupting jsonl to none', async () => {
-    const existingTranscript = [
-      {
-        id: 'existing-user',
-        source: 'user',
-        text: 'start',
-        timestamp: '2026-02-14T00:00:00.000Z',
-        order: 0,
-      },
-      {
-        id: 'existing-assistant-1',
-        source: 'agent',
-        message: {
-          type: 'assistant',
-          message: { role: 'assistant', content: [{ type: 'text', text: 'before tool' }] },
-        },
-        timestamp: '2026-02-14T00:00:01.000Z',
-        order: 1,
-      },
-      {
-        id: 'existing-assistant-2',
-        source: 'agent',
-        message: {
-          type: 'assistant',
-          message: { role: 'assistant', content: [{ type: 'text', text: 'after tool' }] },
-        },
-        timestamp: '2026-02-14T00:00:04.000Z',
-        order: 2,
-      },
-    ];
+    const existingTranscript = transcriptAroundTool();
     const loadedHistory = {
       status: 'loaded' as const,
-      filePath:
-        '/tmp/.codex/sessions/2026/02/14/rollout-2026-02-14T00-00-00-codex-provider-session-1.jsonl',
+      filePath: codexHistoryFile,
       history: [
         {
           type: 'assistant',
@@ -998,13 +772,7 @@ describe('load application history hydration', () => {
 
     let historyHydrationSource: 'jsonl' | 'acp_fallback' | 'none' | undefined = 'none';
     let latestTranscript = existingTranscript;
-    mocks.findById.mockResolvedValue({
-      provider: 'CODEX',
-      status: 'RUNNING',
-      model: 'gpt-5.3-codex',
-      providerSessionId: 'codex-provider-session-1',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
+    mockRunningCodexSession();
     mocks.isHistoryHydrated.mockImplementation(() => historyHydrationSource !== undefined);
     mocks.getHistoryHydrationSource.mockImplementation(() => historyHydrationSource);
     mocks.getTranscriptSnapshot.mockImplementation(() => latestTranscript);
@@ -1027,24 +795,14 @@ describe('load application history hydration', () => {
       return firstLoad.promise;
     });
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    const firstHandle = handler({
-      sessionId: 'session-codex-concurrent',
-      message: { type: 'load_session' } as never,
-    });
+    const firstHandle = loadSession('session-codex-concurrent');
     await reading.promise;
     const secondHydration = deferred();
     mocks.getHistoryHydrationSource.mockImplementationOnce(() => {
       secondHydration.resolve();
       return historyHydrationSource;
     });
-    const secondHandle = handler({
-      sessionId: 'session-codex-concurrent',
-      message: { type: 'load_session' } as never,
-    });
+    const secondHandle = loadSession('session-codex-concurrent');
     await secondHydration.promise;
     expect(mocks.findById).toHaveBeenCalledTimes(2);
     expect(mocks.loadCodexSessionHistory).toHaveBeenCalledTimes(1);
@@ -1061,25 +819,7 @@ describe('load application history hydration', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-02-14T00:00:10.000Z'));
     const existingTranscript = [
-      {
-        id: 'existing-tool',
-        source: 'agent',
-        message: {
-          type: 'stream_event',
-          event: {
-            type: 'content_block_start',
-            index: 0,
-            content_block: {
-              type: 'tool_use',
-              id: 'call-present',
-              name: 'exec_command',
-              input: { cmd: 'pwd' },
-            },
-          },
-        },
-        timestamp: '2026-02-14T00:00:02.000Z',
-        order: 0,
-      },
+      liveToolCall(),
       {
         id: 'existing-result',
         source: 'agent',
@@ -1095,57 +835,21 @@ describe('load application history hydration', () => {
       },
     ];
 
-    mocks.findById.mockResolvedValue({
-      provider: 'CODEX',
-      status: 'RUNNING',
-      model: 'gpt-5.3-codex',
-      providerSessionId: 'codex-provider-session-1',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-    });
+    mockRunningCodexSession();
     mocks.isHistoryHydrated.mockReturnValue(true);
     mocks.getHistoryHydrationSource.mockReturnValueOnce(undefined).mockReturnValue('none');
     mocks.getTranscriptSnapshot.mockReturnValue(existingTranscript);
     mocks.loadCodexSessionHistory
       .mockResolvedValueOnce({
         status: 'loaded',
-        filePath:
-          '/tmp/.codex/sessions/2026/02/14/rollout-2026-02-14T00-00-00-codex-provider-session-1.jsonl',
-        history: [
-          {
-            type: 'tool_use',
-            content: '',
-            timestamp: '2026-02-14T00:00:02.000Z',
-            toolName: 'exec_command',
-            toolId: 'call-present',
-            toolInput: { cmd: 'pwd' },
-          },
-          {
-            type: 'tool_result',
-            content: 'ok',
-            timestamp: '2026-02-14T00:00:03.000Z',
-            toolId: 'call-present',
-          },
-        ],
+        filePath: codexHistoryFile,
+        history: capturedToolHistory(),
       })
       .mockResolvedValueOnce({
         status: 'loaded',
-        filePath:
-          '/tmp/.codex/sessions/2026/02/14/rollout-2026-02-14T00-00-00-codex-provider-session-1.jsonl',
+        filePath: codexHistoryFile,
         history: [
-          {
-            type: 'tool_use',
-            content: '',
-            timestamp: '2026-02-14T00:00:02.000Z',
-            toolName: 'exec_command',
-            toolId: 'call-present',
-            toolInput: { cmd: 'pwd' },
-          },
-          {
-            type: 'tool_result',
-            content: 'ok',
-            timestamp: '2026-02-14T00:00:03.000Z',
-            toolId: 'call-present',
-          },
+          ...capturedToolHistory(),
           {
             type: 'tool_use',
             content: '',
@@ -1163,78 +867,29 @@ describe('load application history hydration', () => {
         ],
       });
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-codex-recheck',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-codex-recheck');
 
     expect(mocks.loadCodexSessionHistory).toHaveBeenCalledTimes(1);
     expect(mocks.replaceTranscript).not.toHaveBeenCalled();
     expect(mocks.markHistoryHydrated).toHaveBeenCalledWith('session-codex-recheck', 'none');
 
-    await handler({
-      sessionId: 'session-codex-recheck',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-codex-recheck');
 
     expect(mocks.loadCodexSessionHistory).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(5000);
-    await handler({
-      sessionId: 'session-codex-recheck',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-codex-recheck');
 
     expect(mocks.loadCodexSessionHistory).toHaveBeenCalledTimes(2);
     expect(mocks.replaceTranscript).toHaveBeenCalledWith(
       'session-codex-recheck',
-      expect.arrayContaining([
-        expect.objectContaining({
-          source: 'agent',
-          message: expect.objectContaining({
-            type: 'stream_event',
-            event: expect.objectContaining({
-              content_block: expect.objectContaining({
-                type: 'tool_use',
-                id: 'call-missing',
-                name: 'exec_command',
-              }),
-            }),
-          }),
-        }),
-        expect.objectContaining({
-          source: 'agent',
-          message: expect.objectContaining({
-            type: 'user',
-            message: expect.objectContaining({
-              content: expect.arrayContaining([
-                expect.objectContaining({
-                  type: 'tool_result',
-                  tool_use_id: 'call-missing',
-                  content: 'martin',
-                }),
-              ]),
-            }),
-          }),
-        }),
-      ]),
+      backfilledTool({ content: 'martin' }),
       { historySource: 'jsonl' }
     );
   });
 
   it('emits config options from the resolved projection', async () => {
-    mocks.findById.mockResolvedValue({
-      provider: 'CLAUDE',
-      status: 'IDLE',
-      model: 'claude-sonnet-4-5',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-      providerSessionId: null,
-      providerProjectPath: null,
-    });
+    mockNewClaudeSession();
     mocks.isHistoryHydrated.mockReturnValue(false);
     mocks.getSessionConfigProjection.mockResolvedValue({
       currentProjection: () => ({
@@ -1251,14 +906,7 @@ describe('load application history hydration', () => {
         ],
       }),
     });
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-1',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-1');
 
     expect(mocks.emitDelta).toHaveBeenCalledWith('session-1', {
       type: 'config_options_update',
@@ -1288,14 +936,7 @@ describe('load application history hydration', () => {
       join(commandsDir, 'duplicate.md'),
       '---\ndescription: Workspace duplicate\n---\n'
     );
-    mocks.findById.mockResolvedValue({
-      provider: 'CLAUDE',
-      status: 'IDLE',
-      model: 'claude-sonnet-4-5',
-      workspace: { status: 'READY', worktreePath },
-      providerSessionId: null,
-      providerProjectPath: null,
-    });
+    mockNewClaudeSession(worktreePath);
     mocks.getCachedCommands.mockResolvedValue([
       { name: '/global-only', description: 'Global only' },
       { name: '/duplicate', description: 'Cached global duplicate' },
@@ -1303,14 +944,7 @@ describe('load application history hydration', () => {
       { name: '/workspace:team:deploy', description: 'Nested foreign command' },
     ]);
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-1',
-      message: { type: 'load_session' } as never,
-    });
+    await loadSession('session-1');
 
     expect(mocks.emitDelta).toHaveBeenCalledWith('session-1', {
       type: 'slash_commands',
@@ -1323,24 +957,10 @@ describe('load application history hydration', () => {
   });
 
   it('auto-enqueues and dispatches initial message when present', async () => {
-    mocks.findById.mockResolvedValue({
-      provider: 'CLAUDE',
-      status: 'IDLE',
-      model: 'claude-sonnet-4-5',
-      workspace: { status: 'READY', worktreePath: '/tmp/worktree' },
-      providerSessionId: null,
-      providerProjectPath: null,
-    });
+    mockNewClaudeSession();
     mocks.consumeInitialMessage.mockReturnValue('Take a screenshot of the app');
 
-    const handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
-    });
-
-    await handler({
-      sessionId: 'session-1',
-      message: { type: 'load_session', loadRequestId: 'load-1' } as never,
-    });
+    await loadSession('session-1', 'load-1');
 
     expect(mocks.consumeInitialMessage).toHaveBeenCalledWith('session-1');
     expect(mocks.enqueue).toHaveBeenCalledWith(
