@@ -17,47 +17,15 @@ import {
 } from '@/client/features/chat/use-chat-websocket';
 import { getLiveSessionControlId } from '@/client/features/session-controls';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import {
+  FakeWebSocket,
+  installFakeWebSocket,
+  lastSocket,
+} from '@/hooks/fake-websocket.test-helpers';
 import { type ChatBarCapabilities, EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { SessionActivityIndicator } from './session-activity-indicator';
 
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
-
-class BrowserSocket {
-  static OPEN = 1;
-  static CONNECTING = 0;
-  static sockets: BrowserSocket[] = [];
-  readyState = BrowserSocket.CONNECTING;
-  onopen: (() => void) | null = null;
-  onclose: (() => void) | null = null;
-  onmessage: ((event: { data: string }) => void) | null = null;
-  onerror: (() => void) | null = null;
-  sent: string[] = [];
-
-  constructor(readonly url: string) {
-    BrowserSocket.sockets.push(this);
-  }
-
-  open() {
-    this.readyState = BrowserSocket.OPEN;
-    this.onopen?.();
-  }
-
-  close() {
-    this.readyState = 3;
-    this.onclose?.();
-  }
-
-  send(data: string) {
-    if (this.readyState !== BrowserSocket.OPEN) {
-      throw new Error('Socket is closed');
-    }
-    this.sent.push(data);
-  }
-
-  receive(data: unknown) {
-    this.onmessage?.({ data: JSON.stringify(data) });
-  }
-}
 
 const capabilities: ChatBarCapabilities = {
   ...EMPTY_CHAT_BAR_CAPABILITIES,
@@ -110,6 +78,21 @@ const outboundSchema = z.object({
     .optional(),
 });
 const cleanups: (() => void)[] = [];
+
+function loadRequestIds(socket: FakeWebSocket) {
+  return socket.sent
+    .map((raw) => outboundSchema.parse(JSON.parse(raw)))
+    .filter((message) => message.type === 'load_session')
+    .map((message) => z.string().parse(message.loadRequestId));
+}
+
+function loadRequestIdOf(socket: FakeWebSocket) {
+  const id = loadRequestIds(socket).at(-1);
+  if (!id) {
+    throw new Error('No load_session sent');
+  }
+  return id;
+}
 
 function Harness({
   chatRef,
@@ -178,7 +161,7 @@ async function mount(initialCapabilities = capabilities) {
     queryClient.clear();
     container.remove();
   });
-  const socket = BrowserSocket.sockets.at(-1)!;
+  const socket = lastSocket();
   await act(() => socket.open());
   await act(() => socket.receive({ type: 'chat_capabilities', capabilities: initialCapabilities }));
   return {
@@ -194,11 +177,8 @@ async function mount(initialCapabilities = capabilities) {
       }
       return chatRef.current;
     },
-    hydrate: async (socket: BrowserSocket, configOptions: AcpConfigOption[]) => {
-      const loadRequestId = socket.sent
-        .map((message) => outboundSchema.parse(JSON.parse(message)))
-        .findLast((message) => message.type === 'load_session')?.loadRequestId;
-      expect(loadRequestId).toBeDefined();
+    hydrate: async (socket: FakeWebSocket, configOptions: AcpConfigOption[]) => {
+      const loadRequestId = loadRequestIdOf(socket);
       await act(() =>
         socket.receive({
           type: 'session_replay_batch',
@@ -235,13 +215,129 @@ async function mount(initialCapabilities = capabilities) {
     },
     reconnect: async () => {
       await act(() => window.dispatchEvent(new Event('online')));
-      const next = BrowserSocket.sockets.at(-1)!;
+      const next = lastSocket();
       expect(next).not.toBe(socket);
       await act(() => next.open());
       return next;
     },
   };
 }
+
+describe('chat hydration over the socket', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function batch(
+    type: 'session_snapshot' | 'session_replay_batch',
+    loadRequestId?: string,
+    processState: 'alive' | 'stopped' = 'alive'
+  ) {
+    const sessionRuntime = {
+      phase: 'idle',
+      processState,
+      activity: 'IDLE',
+      updatedAt: '2026-11-09T00:00:00.000Z',
+    };
+    return type === 'session_snapshot'
+      ? { type, loadRequestId, messages: [], queuedMessages: [], sessionRuntime }
+      : {
+          type,
+          loadRequestId,
+          replayEvents: [{ type: 'session_runtime_snapshot', sessionRuntime }],
+        };
+  }
+
+  it.each(['session_snapshot', 'session_replay_batch'] as const)(
+    'keeps retrying until a matching %s and ignores duplicates',
+    async (type) => {
+      const harness = await mount();
+      const { socket } = harness;
+      const id = loadRequestIdOf(socket);
+      await act(() => {
+        socket.receive(batch(type));
+        socket.receive(batch(type, 'older-load'));
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(harness.chat.controlsHydrated).toBe(false);
+      expect(harness.chat.runtimeSessionId).toBeNull();
+      expect(loadRequestIds(socket)).toEqual([id, id]);
+
+      await act(() => socket.receive(batch(type, id)));
+      expect(harness.chat.controlsHydrated).toBe(true);
+      expect(harness.chat.runtimeSessionId).toBe('websocket-config');
+      expect(harness.chat.processStatus.state).toBe('alive');
+      await act(() => {
+        socket.receive(batch(type, id, 'stopped'));
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(harness.chat.processStatus.state).toBe('alive');
+      expect(loadRequestIds(socket)).toEqual([id, id]);
+    }
+  );
+
+  it('cancels the delayed loading indicator and retries when hydration arrives immediately', async () => {
+    const harness = await mount();
+    const { socket } = harness;
+    const id = loadRequestIdOf(socket);
+    await act(() => socket.receive(batch('session_snapshot', id)));
+    await act(() => vi.advanceTimersByTime(300));
+    expect(harness.chat.sessionStatus.phase).toBe('ready');
+    expect(harness.chat.controlsHydrated).toBe(true);
+    await act(() => vi.advanceTimersByTime(10_000));
+    expect(loadRequestIds(socket)).toEqual([id]);
+  });
+
+  it('cancels loading on disconnect and retries only the new request on reconnect', async () => {
+    const harness = await mount();
+    const oldId = loadRequestIdOf(harness.socket);
+    await act(() => harness.socket.drop());
+    await act(() => vi.advanceTimersByTime(300));
+    expect(harness.chat.sessionStatus.phase).not.toBe('loading');
+    const next = await harness.reconnect();
+    const nextId = loadRequestIdOf(next);
+    expect(nextId).not.toBe(oldId);
+    await act(() => next.receive(batch('session_snapshot', oldId)));
+    await act(() => vi.advanceTimersByTime(10_000));
+    expect(harness.chat.controlsHydrated).toBe(false);
+    expect(loadRequestIds(next)).toEqual([nextId, nextId]);
+  });
+
+  async function exhaustRetries() {
+    const harness = await mount();
+    const { socket } = harness;
+    const id = loadRequestIdOf(socket);
+    // The session's own loading indicator times out before the socket exhausts retries.
+    await act(() => vi.advanceTimersByTime(39_999));
+    await act(() => socket.receive(batch('session_snapshot')));
+    expect(harness.chat.controlsHydrated).toBe(false);
+    await act(() => vi.advanceTimersByTime(1));
+    expect(loadRequestIds(socket)).toEqual([id, id, id, id]);
+    expect(harness.chat.sessionStatus.phase).not.toBe('loading');
+    expect(harness.chat.controlsHydrated).toBe(false);
+    return { harness, socket, id };
+  }
+
+  it('accepts a late matching response after the last retry times out', async () => {
+    const { harness, socket, id } = await exhaustRetries();
+    await act(() => socket.receive(batch('session_snapshot', 'older-load')));
+    expect(harness.chat.controlsHydrated).toBe(false);
+    await act(() => socket.receive(batch('session_replay_batch', id)));
+    expect(harness.chat.controlsHydrated).toBe(true);
+    expect(harness.chat.processStatus.state).toBe('alive');
+  });
+
+  it('stops accepting late replies once an untagged snapshot has hydrated the session', async () => {
+    const { harness, socket, id } = await exhaustRetries();
+    await act(() => socket.receive(batch('session_snapshot')));
+    expect(harness.chat.controlsHydrated).toBe(true);
+    await act(() => socket.receive(batch('session_replay_batch', id, 'stopped')));
+    expect(harness.chat.processStatus.state).toBe('alive');
+  });
+});
 
 it('ignores stale frame-limit errors while the current load is pending', async () => {
   vi.useFakeTimers();
@@ -259,9 +355,7 @@ it('ignores stale frame-limit errors while the current load is pending', async (
     expect(test.chat.sessionStatus.phase).toBe('loading');
     expect(test.chat.messages).toHaveLength(0);
     await act(() => vi.advanceTimersByTime(10_000));
-    expect(
-      test.socket.sent.filter((data) => JSON.parse(data).type === 'load_session')
-    ).toHaveLength(2);
+    expect(loadRequestIds(test.socket)).toHaveLength(2);
   } finally {
     vi.useRealTimers();
   }
@@ -273,9 +367,7 @@ it.each([413, 409])(
     vi.useFakeTimers();
     try {
       const test = await mount();
-      const loadRequestId = test.socket.sent
-        .map((data) => outboundSchema.parse(JSON.parse(data)))
-        .findLast((message) => message.type === 'load_session')?.loadRequestId;
+      const loadRequestId = loadRequestIdOf(test.socket);
       await act(() =>
         test.socket.receive({
           type: 'error',
@@ -287,10 +379,8 @@ it.each([413, 409])(
       await act(() => vi.advanceTimersByTime(40_000));
       expect(test.chat.sessionStatus.phase).not.toBe('loading');
       expect(test.chat.controlsHydrated).toBe(false);
-      expect(
-        test.socket.sent.filter((data) => JSON.parse(data).type === 'load_session')
-      ).toHaveLength(1);
-      expect(BrowserSocket.sockets).toHaveLength(1);
+      expect(loadRequestIds(test.socket)).toHaveLength(1);
+      expect(FakeWebSocket.created).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }
@@ -299,8 +389,7 @@ it.each([413, 409])(
 
 beforeEach(() => {
   sessionStorage.clear();
-  BrowserSocket.sockets = [];
-  vi.stubGlobal('WebSocket', BrowserSocket);
+  installFakeWebSocket();
   vi.stubGlobal('matchMedia', () => ({
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
@@ -501,7 +590,7 @@ it('withdraws hydrated controls while recovery replaces a closing socket before 
     harness.socket.readyState = 3;
   });
   await act(() => window.dispatchEvent(new Event('online')));
-  const next = BrowserSocket.sockets.at(-1)!;
+  const next = lastSocket();
   expect(next).not.toBe(harness.socket);
   expect(harness.chat.connected).toBe(false);
   expect(harness.chat.controlsHydrated).toBe(false);
@@ -509,7 +598,7 @@ it('withdraws hydrated controls while recovery replaces a closing socket before 
   await act(() => next.open());
   expect(harness.chat.connected).toBe(true);
   expect(harness.container.querySelector('[aria-label^="Stop process"]')).toBeNull();
-  await act(() => harness.socket.onclose?.());
+  await act(() => harness.socket.onclose?.({ type: 'close' }));
   expect(harness.chat.connected).toBe(true);
   await harness.hydrate(next, [modelOption, reasoningOption]);
   expect(harness.container.querySelector('[aria-label^="Stop process"]')).not.toBeNull();
@@ -553,11 +642,7 @@ function chunkedReplay(loadRequestId: string, text: string) {
 
 it('hydrates only a complete correlated replay and discards a partial replay across reconnect', async () => {
   const harness = await mount(capabilities);
-  const requestId = (socket: BrowserSocket) =>
-    socket.sent
-      .map((message) => outboundSchema.parse(JSON.parse(message)))
-      .findLast((message) => message.type === 'load_session')?.loadRequestId;
-  const oldId = requestId(harness.socket)!;
+  const oldId = loadRequestIdOf(harness.socket);
   const oldFrames = chunkedReplay(oldId, 'stale 👋');
   await act(() => harness.socket.receive(oldFrames[0]));
   expect(harness.chat.controlsHydrated).toBe(false);
@@ -579,7 +664,7 @@ it('hydrates only a complete correlated replay and discards a partial replay acr
   expect(harness.chat.controlsHydrated).toBe(false);
   expect(harness.chat.messages).toHaveLength(0);
   const text = 'reconnected 👋日本語\n"';
-  const frames = chunkedReplay(requestId(next)!, text);
+  const frames = chunkedReplay(loadRequestIdOf(next), text);
   await act(() => {
     for (const frame of frames.slice(0, -1)) {
       next.receive(frame);
@@ -670,12 +755,6 @@ it('shows advisory notices in the current viewer without changing transcript or 
 });
 
 describe('invalid chat frames', () => {
-  function loadRequestIdOf(socket: BrowserSocket) {
-    return socket.sent
-      .map((message) => outboundSchema.parse(JSON.parse(message)))
-      .findLast((message) => message.type === 'load_session')?.loadRequestId;
-  }
-
   it('drops an invalid frame with a logged and visible diagnostic', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const toastError = vi.spyOn(toast, 'error');
