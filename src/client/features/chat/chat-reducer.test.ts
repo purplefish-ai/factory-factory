@@ -217,8 +217,6 @@ describe('createInitialChatState', () => {
     expect(state.chatSettings).toEqual(DEFAULT_CHAT_SETTINGS);
     expect(state.queuedMessages).toBeInstanceOf(Map);
     expect(state.queuedMessages.size).toBe(0);
-    expect(state.toolUseIdToIndex).toBeInstanceOf(Map);
-    expect(state.toolUseIdToIndex.size).toBe(0);
   });
 
   it('should allow overrides for initial state', () => {
@@ -755,7 +753,7 @@ describe('chatReducer', () => {
       expect(withResult.messages[4]!.message).toMatchObject({ type: 'result' });
     });
 
-    it('should store tool_use messages and track index for O(1) updates', () => {
+    it('stores tool_use messages', () => {
       const toolUseId = 'tool-use-123';
       const toolUseMsg = createTestToolUseMessage(toolUseId);
       const action: ChatAction = {
@@ -765,7 +763,7 @@ describe('chatReducer', () => {
       const newState = chatReducer(initialState, action);
 
       expect(newState.messages).toHaveLength(1);
-      expect(newState.toolUseIdToIndex.get(toolUseId)).toBe(0);
+      expect(newState.messages[0]?.message).toEqual(toolUseMsg);
     });
 
     it('should store thinking messages', () => {
@@ -1091,99 +1089,57 @@ describe('chatReducer', () => {
       expect(next.agentMessageOrderToIndex.get(7)).toBe(0);
     });
 
-    it('keeps assistant text visible when an error arrives at the next backend order', () => {
-      const replayEvents: SessionDeltaEvent[] = Array.from({ length: 8 }, (_, order) => ({
-        type: 'agent_message',
-        messageId: `session-1-${order}`,
-        order,
-        data: {
-          type: 'assistant',
-          message: {
-            role: 'assistant',
-            content: [{ type: 'text', text: `Replayed response ${order}` }],
-          },
-        },
-      }));
-      let state = chatReducer(initialState, {
-        type: 'SESSION_REPLAY_BATCH',
-        payload: { replayEvents },
-      });
+    it.each([
+      { replayedCount: 8, expectedLength: 10 },
+      // The error fills the window. The next delta trims it back to the limit.
+      { replayedCount: WINDOW_CAPACITY - 1, expectedLength: DEFAULT_RENDERER_TRANSCRIPT_LIMIT },
+    ])(
+      'retains the error and next assistant delta after $replayedCount replay events',
+      ({ replayedCount, expectedLength }) => {
+        const replayEvents = Array.from(
+          { length: replayedCount },
+          (_, order): SessionDeltaEvent => ({
+            type: 'agent_message',
+            messageId: `session-1-${order}`,
+            order,
+            data: {
+              type: 'assistant',
+              message: {
+                role: 'assistant',
+                content: [{ type: 'text', text: `Replayed response ${order}` }],
+              },
+            },
+          })
+        );
+        let state = chatReducer(initialState, {
+          type: 'SESSION_REPLAY_BATCH',
+          payload: { replayEvents },
+        });
+        state = chatReducer(state, {
+          type: 'WS_ERROR',
+          payload: { message: 'Streaming connection warning' },
+        });
+        const messageId = `session-1-${replayedCount}`;
+        state = chatReducer(
+          state,
+          textDelta(0, 'Visible response', { messageId, order: replayedCount })
+        );
 
-      state = chatReducer(state, {
-        type: 'WS_ERROR',
-        payload: { message: 'Streaming connection warning' },
-      });
-      state = chatReducer(
-        state,
-        textDelta(0, 'Visible response', { messageId: 'session-1-8', order: 8 })
-      );
-
-      const errorMessage = state.messages.find((message) => message.message?.type === 'error');
-      const assistantIndex = state.messages.findIndex((message) => message.id === 'session-1-8');
-      expect(errorMessage?.order).toBe(-1);
-      expect(state.agentMessageOrderToIndex.has(-1)).toBe(false);
-      expect(state.messages[assistantIndex]).toMatchObject({
-        id: 'session-1-8',
-        order: 8,
-        message: {
-          type: 'assistant',
-          message: {
-            role: 'assistant',
-            content: [{ type: 'text', text: 'Visible response' }],
-          },
-        },
-      });
-      expect(state.agentMessageOrderToIndex.get(8)).toBe(assistantIndex);
-    });
-
-    it('retains the error and assistant delta at the renderer transcript limit', () => {
-      // The error fills the window; the delta then trims it back to the limit.
-      const replayedCount = WINDOW_CAPACITY - 1;
-      const replayEvents = Array.from({ length: replayedCount }, (_, order): SessionDeltaEvent => ({
-        type: 'agent_message',
-        messageId: `session-1-${order}`,
-        order,
-        data: {
-          type: 'assistant',
-          message: {
-            role: 'assistant',
-            content: [{ type: 'text', text: `Replayed response ${order}` }],
-          },
-        },
-      }));
-      let state = chatReducer(initialState, {
-        type: 'SESSION_REPLAY_BATCH',
-        payload: { replayEvents },
-      });
-
-      state = chatReducer(state, {
-        type: 'WS_ERROR',
-        payload: { message: 'Streaming connection warning' },
-      });
-      state = chatReducer(
-        state,
-        textDelta(0, 'Visible response', {
-          messageId: `session-1-${replayedCount}`,
+        expect(state.messages).toHaveLength(expectedLength);
+        expect(state.messages.at(-1)).toMatchObject({ order: -1, message: { type: 'error' } });
+        expect(state.agentMessageOrderToIndex.has(-1)).toBe(false);
+        const assistantIndex = state.messages.findIndex((message) => message.id === messageId);
+        expect(state.messages[assistantIndex]).toMatchObject({
+          id: messageId,
           order: replayedCount,
-        })
-      );
-
-      const errorIndex = state.messages.findIndex((message) => message.message?.type === 'error');
-      const assistantIndex = state.messages.findIndex(
-        (message) => message.id === `session-1-${replayedCount}`
-      );
-      expect(state.messages).toHaveLength(DEFAULT_RENDERER_TRANSCRIPT_LIMIT);
-      expect(errorIndex).toBe(DEFAULT_RENDERER_TRANSCRIPT_LIMIT - 1);
-      expect(state.agentMessageOrderToIndex.has(-1)).toBe(false);
-      expect(state.messages[assistantIndex]).toMatchObject({
-        order: replayedCount,
-        message: {
-          type: 'assistant',
-          message: { content: [{ type: 'text', text: 'Visible response' }] },
-        },
-      });
-      expect(state.agentMessageOrderToIndex.get(replayedCount)).toBe(assistantIndex);
-    });
+          message: {
+            type: 'assistant',
+            message: { role: 'assistant', content: [{ type: 'text', text: 'Visible response' }] },
+          },
+        });
+        expect(state.agentMessageOrderToIndex.get(replayedCount)).toBe(assistantIndex);
+      }
+    );
 
     it('applies many sequential deltas to one indexed assistant message', () => {
       let state = initialState;
@@ -1240,7 +1196,7 @@ describe('chatReducer', () => {
       expect(extended.messages[0]?.id).toBe('session-1-7');
     });
 
-    it('does not rebuild tool or queue indexes when extending known text', () => {
+    it('does not rebuild order or queue indexes when extending known text', () => {
       let state = chatReducer(initialState, textDelta(0, 'Hello'));
       state = chatReducer(state, {
         type: 'WS_AGENT_MESSAGE',
@@ -1262,14 +1218,12 @@ describe('chatReducer', () => {
           },
         ]),
       };
-      const toolIndex = state.toolUseIdToIndex;
       const orderIndex = state.agentMessageOrderToIndex;
       const queue = state.queuedMessages;
 
       const next = chatReducer(state, textDelta(5, ' world'));
 
       expect(assistantText(next)).toBe('Hello world');
-      expect(next.toolUseIdToIndex).toBe(toolIndex);
       expect(next.agentMessageOrderToIndex).toBe(orderIndex);
       expect(next.queuedMessages).toBe(queue);
     });
@@ -1477,7 +1431,6 @@ describe('chatReducer', () => {
             },
           },
         ]),
-        toolUseIdToIndex: new Map([['tool-1', 0]]),
         latestThinking: 'Some thinking from previous session',
       };
 
@@ -1490,7 +1443,6 @@ describe('chatReducer', () => {
       expect(newState.sessionRuntime.phase).toBe('loading');
       expect(newState.chatSettings).toBe(state.chatSettings);
       expect(newState.queuedMessages.has('q-1')).toBe(true);
-      expect(newState.toolUseIdToIndex.size).toBe(0);
       expect(newState.latestThinking).toBeNull();
     });
   });
@@ -1696,58 +1648,49 @@ describe('chatReducer', () => {
   });
 
   // -------------------------------------------------------------------------
-  // TOOL_INPUT_UPDATE Action (O(1) optimization)
+  // TOOL_INPUT_UPDATE Action
   // -------------------------------------------------------------------------
 
   describe('TOOL_INPUT_UPDATE action', () => {
-    it('should update tool input using O(1) lookup from toolUseIdToIndex', () => {
-      const toolUseId = 'tool-use-abc';
-      const toolUseMsg = createTestToolUseMessage(toolUseId);
-
-      // First add the tool use message
-      let state = chatReducer(initialState, {
-        type: 'WS_AGENT_MESSAGE',
-        payload: { message: toolUseMsg, order: 0 },
+    it('updates only the latest retained tool start when a provider reuses its ID', () => {
+      const first = createToolUseChatMessage('first', 'reused', 1);
+      const last = createToolUseChatMessage('last', 'reused', 2);
+      const other = createToolUseChatMessage('other', 'different', 3);
+      const state = chatReducer(initialState, {
+        type: 'SESSION_SNAPSHOT',
+        payload: {
+          messages: [first, last, other],
+          queuedMessages: [],
+          sessionRuntime: initialState.sessionRuntime,
+        },
       });
-      expect(state.toolUseIdToIndex.get(toolUseId)).toBe(0);
-
-      // Now update the input
-      const updatedInput = { file_path: '/updated/path.txt', content: 'new content' };
-      const updateAction: ChatAction = {
+      const next = chatReducer(state, {
         type: 'TOOL_INPUT_UPDATE',
-        payload: { toolUseId, input: updatedInput },
-      };
-      state = chatReducer(state, updateAction);
-
-      // Verify the update
-      const updatedMessage = state.messages[0]!;
-      const event = updatedMessage.message?.event as { content_block?: { input?: unknown } };
-      expect(event?.content_block?.input).toEqual(updatedInput);
+        payload: { toolUseId: 'reused', input: { updated: true } },
+      });
+      expect(next.messages[0]).toBe(state.messages[0]);
+      expect(next.messages[1]?.message?.event).toMatchObject({
+        content_block: { input: { updated: true } },
+      });
+      expect(next.messages[2]).toBe(state.messages[2]);
+      expect(state.messages[1]?.message?.event).toMatchObject({
+        content_block: { input: { arg: 'value' } },
+      });
     });
 
-    it('should fallback to linear scan if toolUseId not in index', () => {
-      const toolUseId = 'tool-use-xyz';
-      const toolUseMsg = createTestToolUseMessage(toolUseId);
-
-      // Add tool use message but clear the index
-      let state = chatReducer(initialState, {
-        type: 'WS_AGENT_MESSAGE',
-        payload: { message: toolUseMsg, order: 0 },
+    it('updates the tool start even when an earlier row was inserted', () => {
+      const tool = createToolUseChatMessage('message', 'tool', 2);
+      const state = createInitialChatState({
+        messages: [createUserChatMessage('earlier', 1), tool],
       });
-      state = { ...state, toolUseIdToIndex: new Map() }; // Clear the index
-
-      // Update should still work via linear scan
-      const updatedInput = { command: 'updated command' };
-      const updateAction: ChatAction = {
+      const next = chatReducer(state, {
         type: 'TOOL_INPUT_UPDATE',
-        payload: { toolUseId, input: updatedInput },
-      };
-      const newState = chatReducer(state, updateAction);
-
-      // Verify update worked and index was populated
-      const event = newState.messages[0]!.message?.event as { content_block?: { input?: unknown } };
-      expect(event?.content_block?.input).toEqual(updatedInput);
-      expect(newState.toolUseIdToIndex.get(toolUseId)).toBe(0);
+        payload: { toolUseId: 'tool', input: { command: 'pwd' } },
+      });
+      expect(next.messages[0]).toBe(state.messages[0]);
+      expect(next.messages[1]?.message?.event).toMatchObject({
+        content_block: { input: { command: 'pwd' } },
+      });
     });
 
     it('should return state unchanged if toolUseId not found', () => {
@@ -1759,164 +1702,47 @@ describe('chatReducer', () => {
 
       expect(newState).toBe(initialState);
     });
-
-    it('should recover from stale index when message inserted in middle of array', () => {
-      const toolUseId = 'tool-use-xyz';
-      const toolUseMsg = createTestToolUseMessage(toolUseId);
-
-      // Add tool use message at index 0
-      let state = chatReducer(initialState, {
-        type: 'WS_AGENT_MESSAGE',
-        payload: { message: toolUseMsg, order: 0 },
-      });
-      expect(state.toolUseIdToIndex.get(toolUseId)).toBe(0);
-      expect(state.messages.length).toBe(1);
-
-      // Simulate a message being inserted at the beginning (e.g., by insertMessageByTimestamp)
-      // This shifts our tool use message to index 1, but the cache still says index 0
-      const earlierUserMessage: ChatMessage = {
-        id: 'earlier-msg',
-        source: 'user',
-        text: 'Earlier message',
-        timestamp: '2020-01-01T00:00:00.000Z', // Very early timestamp
-        order: -1, // Earlier order
-      };
-      state = {
-        ...state,
-        messages: [earlierUserMessage, ...state.messages],
-        // toolUseIdToIndex still points to 0 (stale!)
-      };
-      expect(state.messages.length).toBe(2);
-      expect(state.messages[0]!.id).toBe('earlier-msg');
-      expect(state.messages[1]!.source).toBe('agent'); // Tool use is now at index 1
-
-      // Update should still work - it should detect stale index and do linear scan
-      const updatedInput = { recovered: 'input' };
-      const updateAction: ChatAction = {
-        type: 'TOOL_INPUT_UPDATE',
-        payload: { toolUseId, input: updatedInput },
-      };
-      const newState = chatReducer(state, updateAction);
-
-      // Verify update worked
-      const toolUseMessage = newState.messages[1]!;
-      const event = toolUseMessage.message?.event as { content_block?: { input?: unknown } };
-      expect(event?.content_block?.input).toEqual(updatedInput);
-
-      // Verify index was corrected
-      expect(newState.toolUseIdToIndex.get(toolUseId)).toBe(1);
-    });
   });
 
   // -------------------------------------------------------------------------
-  // PERMISSION_RESPONSE Action
+  // Responses to pending requests
   // -------------------------------------------------------------------------
 
-  describe('PERMISSION_RESPONSE action', () => {
-    it('should clear pending request', () => {
-      const state: ChatState = {
-        ...initialState,
-        pendingRequest: {
-          type: 'permission',
-          request: {
-            requestId: 'req-1',
-            toolName: 'Bash',
-            toolInput: {},
-            timestamp: '2024-01-01T00:00:00.000Z',
+  describe('pending request responses', () => {
+    const request = { requestId: 'req-1', timestamp: '2024-01-01T00:00:00.000Z' };
+    it.each([
+      { toolName: 'Bash', allow: true, enabled: false, expected: false },
+      { toolName: 'ExitPlanMode', allow: true, enabled: true, expected: false },
+      { toolName: 'ExitPlanMode', allow: false, enabled: true, expected: true },
+      { toolName: 'Bash', allow: true, enabled: true, expected: true },
+    ])(
+      'clears $toolName permission with allow=$allow and plan mode $enabled → $expected',
+      ({ toolName, allow, enabled, expected }) => {
+        const state = chatReducer(
+          {
+            ...initialState,
+            chatSettings: { ...initialState.chatSettings, planModeEnabled: enabled },
+            pendingRequest: {
+              type: 'permission',
+              request: { ...request, toolName, toolInput: {} },
+            },
           },
+          { type: 'PERMISSION_RESPONSE', payload: { allow } }
+        );
+        expect(state.pendingRequest).toEqual({ type: 'none' });
+        expect(state.chatSettings.planModeEnabled).toBe(expected);
+      }
+    );
+
+    it('clears the question on response', () => {
+      const state = chatReducer(
+        {
+          ...initialState,
+          pendingRequest: { type: 'question', request: { ...request, questions: [] } },
         },
-      };
-      const action: ChatAction = { type: 'PERMISSION_RESPONSE', payload: { allow: true } };
-      const newState = chatReducer(state, action);
-
-      expect(newState.pendingRequest).toEqual({ type: 'none' });
-    });
-
-    it('should disable plan mode when ExitPlanMode is approved', () => {
-      const state: ChatState = {
-        ...initialState,
-        chatSettings: { ...initialState.chatSettings, planModeEnabled: true },
-        pendingRequest: {
-          type: 'permission',
-          request: {
-            requestId: 'req-1',
-            toolName: 'ExitPlanMode',
-            toolInput: {},
-            timestamp: '2024-01-01T00:00:00.000Z',
-          },
-        },
-      };
-      const action: ChatAction = { type: 'PERMISSION_RESPONSE', payload: { allow: true } };
-      const newState = chatReducer(state, action);
-
-      expect(newState.pendingRequest).toEqual({ type: 'none' });
-      expect(newState.chatSettings.planModeEnabled).toBe(false);
-    });
-
-    it('should not disable plan mode when ExitPlanMode is denied', () => {
-      const state: ChatState = {
-        ...initialState,
-        chatSettings: { ...initialState.chatSettings, planModeEnabled: true },
-        pendingRequest: {
-          type: 'permission',
-          request: {
-            requestId: 'req-1',
-            toolName: 'ExitPlanMode',
-            toolInput: {},
-            timestamp: '2024-01-01T00:00:00.000Z',
-          },
-        },
-      };
-      const action: ChatAction = { type: 'PERMISSION_RESPONSE', payload: { allow: false } };
-      const newState = chatReducer(state, action);
-
-      expect(newState.pendingRequest).toEqual({ type: 'none' });
-      expect(newState.chatSettings.planModeEnabled).toBe(true);
-    });
-
-    it('should not affect plan mode for other tools', () => {
-      const state: ChatState = {
-        ...initialState,
-        chatSettings: { ...initialState.chatSettings, planModeEnabled: true },
-        pendingRequest: {
-          type: 'permission',
-          request: {
-            requestId: 'req-1',
-            toolName: 'Bash',
-            toolInput: {},
-            timestamp: '2024-01-01T00:00:00.000Z',
-          },
-        },
-      };
-      const action: ChatAction = { type: 'PERMISSION_RESPONSE', payload: { allow: true } };
-      const newState = chatReducer(state, action);
-
-      expect(newState.pendingRequest).toEqual({ type: 'none' });
-      expect(newState.chatSettings.planModeEnabled).toBe(true);
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // QUESTION_RESPONSE Action
-  // -------------------------------------------------------------------------
-
-  describe('QUESTION_RESPONSE action', () => {
-    it('should clear pending request', () => {
-      const state: ChatState = {
-        ...initialState,
-        pendingRequest: {
-          type: 'question',
-          request: {
-            requestId: 'req-1',
-            questions: [],
-            timestamp: '2024-01-01T00:00:00.000Z',
-          },
-        },
-      };
-      const action: ChatAction = { type: 'QUESTION_RESPONSE' };
-      const newState = chatReducer(state, action);
-
-      expect(newState.pendingRequest).toEqual({ type: 'none' });
+        { type: 'QUESTION_RESPONSE' }
+      );
+      expect(state.pendingRequest).toEqual({ type: 'none' });
     });
   });
 
@@ -1998,7 +1824,7 @@ describe('chatReducer', () => {
       expect(newState.messages[0]!.id).toBe('msg-100');
     });
 
-    it('caps snapshot hydration and rebuilds tool indexes for retained messages', () => {
+    it('accepts tool input only for rows retained by snapshot hydration', () => {
       const messages = [
         createToolUseChatMessage('old-tool', 'tool-old', 0),
         ...Array.from({ length: DEFAULT_RENDERER_TRANSCRIPT_LIMIT - 1 }, (_, index) =>
@@ -2024,10 +1850,15 @@ describe('chatReducer', () => {
       expect(newState.messages).toHaveLength(DEFAULT_RENDERER_TRANSCRIPT_LIMIT);
       expect(newState.messages[0]!.id).toBe('msg-1');
       expect(newState.messages.at(-1)?.id).toBe('recent-tool');
-      expect(newState.toolUseIdToIndex.has('tool-old')).toBe(false);
-      expect(newState.toolUseIdToIndex.get('tool-recent')).toBe(
-        DEFAULT_RENDERER_TRANSCRIPT_LIMIT - 1
-      );
+      const update = (toolUseId: string) =>
+        chatReducer(newState, {
+          type: 'TOOL_INPUT_UPDATE',
+          payload: { toolUseId, input: { updated: true } },
+        });
+      expect(update('tool-old')).toBe(newState);
+      expect(update('tool-recent').messages.at(-1)?.message?.event).toMatchObject({
+        content_block: { input: { updated: true } },
+      });
     });
 
     it('starts a trimmed snapshot at a render-safe boundary', () => {

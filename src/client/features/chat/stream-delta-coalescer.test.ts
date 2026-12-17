@@ -61,7 +61,6 @@ function TransportHarness({
 }) {
   result.handleMessage = useChatTransport({
     dispatch,
-    stateRef: { current: createInitialChatState() },
     toolInputAccumulatorRef: { current: createToolInputAccumulatorState() },
   }).handleMessage;
   return null;

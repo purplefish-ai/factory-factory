@@ -9,7 +9,6 @@ export function createBaseResetState(): Pick<
   | 'transcriptHistory'
   | 'transcriptPageBoundaries'
   | 'pendingRequest'
-  | 'toolUseIdToIndex'
   | 'agentMessageOrderToIndex'
   | 'openThinkingBlocks'
   | 'latestThinking'
@@ -30,7 +29,6 @@ export function createBaseResetState(): Pick<
     transcriptHistory: { status: 'idle' },
     transcriptPageBoundaries: new Set(),
     pendingRequest: { type: 'none' },
-    toolUseIdToIndex: new Map(),
     agentMessageOrderToIndex: new Map(),
     openThinkingBlocks: new Map(),
     latestThinking: null,

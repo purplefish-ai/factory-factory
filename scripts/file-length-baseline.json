@@ -6,5 +6,5 @@
   "src/backend/services/session/service/chat/chat-message-handlers/handlers/load-session.handler.test.ts": 1356,
   "src/backend/services/session/service/lifecycle/session.service.test.ts": 1779,
   "src/backend/services/workspace/service/lifecycle/state-machine.service.test.ts": 1053,
-  "src/client/features/chat/chat-reducer.test.ts": 3531
+  "src/client/features/chat/chat-reducer.test.ts": 3362
 }

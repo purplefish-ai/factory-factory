@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentMessage, ChatMessage, SessionDeltaEvent } from '@/lib/chat-protocol';
-import {
-  getToolUseIdFromEvent,
-  isStreamEventMessage,
-  trimTranscriptForRenderer,
-} from '@/lib/chat-protocol';
+import { trimTranscriptForRenderer } from '@/lib/chat-protocol';
 import { chatReducer, createInitialChatState } from './index';
 import {
   getRendererTrimSlack,
@@ -62,27 +58,19 @@ function user(order: number): ChatMessage {
 }
 
 /** The lookups a full rescan produces, written independently of the implementation. */
-function expectedIndexes(messages: ChatMessage[]) {
-  const toolUseIdToIndex = new Map<string, number>();
+function expectedOrderIndex(messages: ChatMessage[]) {
   const agentMessageOrderToIndex = new Map<number, number>();
   messages.forEach((message, index) => {
-    if (message.message && isStreamEventMessage(message.message)) {
-      const toolUseId = getToolUseIdFromEvent(message.message.event);
-      if (toolUseId) {
-        toolUseIdToIndex.set(toolUseId, index);
-      }
-    }
     if (message.source === 'agent' && message.order >= 0) {
       agentMessageOrderToIndex.set(message.order, index);
     }
   });
-  return { toolUseIdToIndex, agentMessageOrderToIndex };
+  return agentMessageOrderToIndex;
 }
 
 function expectMatchesRescan(resolved: ReturnType<typeof resolveRendererTranscript>) {
-  const expected = expectedIndexes(resolved.retained);
-  expect(resolved.indexes.toolUseIdToIndex).toEqual(expected.toolUseIdToIndex);
-  expect(resolved.indexes.agentMessageOrderToIndex).toEqual(expected.agentMessageOrderToIndex);
+  const expected = expectedOrderIndex(resolved.retained);
+  expect(resolved.orderIndex).toEqual(expected);
 }
 
 describe('resolveRendererTranscript', () => {
@@ -119,35 +107,35 @@ describe('resolveRendererTranscript', () => {
     expectMatchesRescan(resolveRendererTranscript(current, renamed, 1000));
   });
 
-  it('remaps a tool call replaced in place under a different tool-use id', () => {
+  it('uses the current tool ID after replacement without changing the previous transcript', () => {
     const current = resolveRendererTranscript([], [assistant(1), toolUse(2), assistant(3)], 1000);
-    expect(current.indexes.toolUseIdToIndex.get('call-2')).toBe(1);
-
-    // Same message id and order, so only the tool-use key changes.
-    const original = toolUse(2);
-    const retargeted = toolUse(9);
     const replaced = [...current.retained];
-    replaced[1] = { ...retargeted, id: original.id, order: original.order };
+    replaced[1] = { ...toolUse(9), id: 'tool-2', order: 2 };
     const resolved = resolveRendererTranscript(current.retained, replaced, 1000);
-
-    expect(resolved.indexes.toolUseIdToIndex.has('call-2')).toBe(false);
-    expect(resolved.indexes.toolUseIdToIndex.get('call-9')).toBe(1);
     expectMatchesRescan(resolved);
-    // The previous transcript's lookups are untouched.
-    expect(current.indexes.toolUseIdToIndex.get('call-2')).toBe(1);
+    const state = createInitialChatState({ messages: resolved.retained });
+    const update = (toolUseId: string) =>
+      chatReducer(state, {
+        type: 'TOOL_INPUT_UPDATE',
+        payload: { toolUseId, input: { file: 'x' } },
+      });
+    expect(update('call-2')).toBe(state);
+    expect(update('call-9').messages[1]?.message?.event).toMatchObject({
+      content_block: { id: 'call-9', input: { file: 'x' } },
+    });
+    expect(current.retained[1]).toEqual(toolUse(2));
   });
 
   it('never changes lookups that belong to a committed transcript', () => {
     const committed = resolveRendererTranscript([], [assistant(1), toolUse(2)], 1000);
-    const snapshot = expectedIndexes(committed.retained);
+    const snapshot = expectedOrderIndex(committed.retained);
 
     resolveRendererTranscript(committed.retained, [...committed.retained, assistant(3)], 1000);
     runRendererTranscriptBatch(() =>
       resolveRendererTranscript(committed.retained, [...committed.retained, toolUse(4)], 1000)
     );
 
-    expect(committed.indexes.toolUseIdToIndex).toEqual(snapshot.toolUseIdToIndex);
-    expect(committed.indexes.agentMessageOrderToIndex).toEqual(snapshot.agentMessageOrderToIndex);
+    expect(committed.orderIndex).toEqual(snapshot);
   });
 });
 
@@ -275,9 +263,8 @@ describe('session replay lookups', () => {
       expect(state.messages.length).toBeLessThanOrEqual(
         rendererTranscriptLimit + getRendererTrimSlack(rendererTranscriptLimit)
       );
-      const expected = expectedIndexes(state.messages);
-      expect(state.toolUseIdToIndex).toEqual(expected.toolUseIdToIndex);
-      expect(state.agentMessageOrderToIndex).toEqual(expected.agentMessageOrderToIndex);
+      const expected = expectedOrderIndex(state.messages);
+      expect(state.agentMessageOrderToIndex).toEqual(expected);
     }
   });
 
@@ -286,14 +273,14 @@ describe('session replay lookups', () => {
       type: 'SESSION_REPLAY_BATCH',
       payload: { replayEvents: replayEvents(3) },
     });
-    const before = expectedIndexes(replayed.messages);
+    const before = expectedOrderIndex(replayed.messages);
     const next = chatReducer(replayed, {
       type: 'WS_AGENT_MESSAGE',
       payload: { message: assistant(100).message!, order: 100 },
     });
 
     expect(next.messages).toHaveLength(replayed.messages.length + 1);
-    expect(replayed.agentMessageOrderToIndex).toEqual(before.agentMessageOrderToIndex);
+    expect(replayed.agentMessageOrderToIndex).toEqual(before);
     expect(next.agentMessageOrderToIndex.get(100)).toBe(replayed.messages.length);
   });
 });

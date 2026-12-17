@@ -113,7 +113,6 @@ export function reduceMessageSnapshotSlice(state: ChatState, action: ChatAction)
           queuedMessages,
           pendingRequest,
           sessionRuntime: action.payload.sessionRuntime,
-          toolUseIdToIndex: new Map(),
           agentMessageOrderToIndex: new Map(),
           pendingMessages: withoutMessageIds(
             state.pendingMessages,

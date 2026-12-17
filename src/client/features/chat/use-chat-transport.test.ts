@@ -21,7 +21,6 @@ function TransportHarness({
 }) {
   result.handleMessage = useChatTransport({
     dispatch,
-    stateRef: { current: {} } as never,
     toolInputAccumulatorRef: { current: createToolInputAccumulatorState() },
   }).handleMessage;
   return null;
@@ -160,6 +159,46 @@ describe('handleToolInputStreaming', () => {
       type: 'TOOL_INPUT_UPDATE',
       payload: { toolUseId: 'tool-1', input: { query: 'hi' } },
     });
+  });
+
+  it('dispatches interleaved fragments before the corresponding stream events', () => {
+    const dispatch = vi.fn<(action: ChatAction) => void>();
+    const transport = renderTransport(dispatch);
+    const send = (index: number, chunk?: string) =>
+      transport.handleMessage({
+        type: 'agent_message',
+        order: index,
+        data: {
+          type: 'stream_event',
+          event:
+            chunk === undefined
+              ? {
+                  type: 'content_block_start',
+                  index,
+                  content_block: { type: 'tool_use', id: `id-${index}`, name: 'Read', input: {} },
+                }
+              : {
+                  type: 'content_block_delta',
+                  index,
+                  delta: { type: 'input_json_delta', partial_json: chunk },
+                },
+        },
+      });
+    try {
+      send(0);
+      send(0, '{"file":');
+      send(1);
+      send(1, '{"file":"b"}');
+      send(0, '"a"}');
+      expect(dispatch.mock.calls.slice(-4).map(([action]) => action)).toEqual([
+        { type: 'TOOL_INPUT_UPDATE', payload: { toolUseId: 'id-1', input: { file: 'b' } } },
+        expect.objectContaining({ type: 'WS_AGENT_MESSAGE' }),
+        { type: 'TOOL_INPUT_UPDATE', payload: { toolUseId: 'id-0', input: { file: 'a' } } },
+        expect.objectContaining({ type: 'WS_AGENT_MESSAGE' }),
+      ]);
+    } finally {
+      transport.cleanup();
+    }
   });
 
   it('skips text deltas and input deltas whose JSON fragment is not a string', () => {
