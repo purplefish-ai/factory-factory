@@ -37,6 +37,13 @@ it('keeps launch options scoped to the sources that accept them', () => {
     initialPrompt: '',
   });
   expect(
+    workspaceCreationSourceSchema.safeParse({
+      type: 'MANUAL',
+      ...fields,
+      parentWorkspaceId: 'parent',
+    }).success
+  ).toBe(false);
+  expect(
     workspaceCreationSourceSchema.parse({ type: 'RESUME_BRANCH', branchName: 'branch', ...fields })
   ).toEqual({
     type: 'RESUME_BRANCH',
