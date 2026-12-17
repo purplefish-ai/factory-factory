@@ -5,5 +5,5 @@
   "src/backend/services/github/service/github-cli.service.test.ts": 1241,
   "src/backend/services/session/service/lifecycle/session.service.test.ts": 1779,
   "src/backend/services/workspace/service/lifecycle/state-machine.service.test.ts": 1046,
-  "src/client/features/chat/chat-reducer.test.ts": 3531
+  "src/client/features/chat/chat-reducer.test.ts": 3362
 }

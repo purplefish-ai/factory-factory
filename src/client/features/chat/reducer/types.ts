@@ -149,8 +149,6 @@ export interface ChatState {
    * Maps automatically de-dupe: adding the same ID twice simply overwrites.
    */
   queuedMessages: Map<string, RecoverableQueuedMessage>;
-  /** Tool use ID to message index map for O(1) updates */
-  toolUseIdToIndex: Map<string, number>;
   /** Agent transcript order to message index map for O(1) live updates. */
   agentMessageOrderToIndex: Map<number, number>;
   /** Open explicit thinking blocks, by provider block index, within the current turn. */

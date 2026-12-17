@@ -159,7 +159,6 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
 
   const { handleMessage: handleTransportMessage } = useChatTransport({
     dispatch: dispatchTransportAction,
-    stateRef,
     toolInputAccumulatorRef,
   });
 

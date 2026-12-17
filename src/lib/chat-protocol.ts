@@ -17,7 +17,6 @@ import type {
   ModelUsage,
   ToolResultContent,
   ToolResultContentValue,
-  ToolUseContent,
 } from '@/shared/acp-protocol';
 import {
   isTextContent,
@@ -33,27 +32,6 @@ export function isStreamEventMessage(
   msg: AgentMessage
 ): msg is AgentMessage & { type: 'stream_event'; event: AgentStreamEvent } {
   return msg.type === 'stream_event' && msg.event != null;
-}
-
-/**
- * Type guard for tool_use start events within a stream event.
- * Internal helper for getToolUseIdFromEvent.
- */
-function isToolUseStartEvent(
-  event: AgentStreamEvent
-): event is { type: 'content_block_start'; index: number; content_block: ToolUseContent } {
-  return event.type === 'content_block_start' && event.content_block?.type === 'tool_use';
-}
-
-/**
- * Extracts tool_use ID from a stream event if it's a tool_use start event.
- * Returns null if it's not a tool_use start event.
- */
-export function getToolUseIdFromEvent(event: AgentStreamEvent): string | null {
-  if (!isToolUseStartEvent(event)) {
-    return null;
-  }
-  return event.content_block.id;
 }
 
 // =============================================================================

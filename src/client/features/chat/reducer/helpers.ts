@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { AgentMessage, ChatMessage, PendingInteractiveRequest } from '@/lib/chat-protocol';
 import {
   compareTranscriptMessageOrder,
@@ -139,7 +138,7 @@ export function trimMessagesForRenderer(
 }
 
 export function applyRendererMessages(state: ChatState, messages: ChatMessage[]): ChatState {
-  const { retained: retainedMessages, indexes } = resolveRendererTranscript(
+  const { retained: retainedMessages, orderIndex } = resolveRendererTranscript(
     state.messages,
     messages,
     state.rendererTranscriptLimit === undefined
@@ -149,31 +148,8 @@ export function applyRendererMessages(state: ChatState, messages: ChatMessage[])
   return {
     ...state,
     messages: retainedMessages,
-    toolUseIdToIndex: indexes.toolUseIdToIndex,
-    agentMessageOrderToIndex: indexes.agentMessageOrderToIndex,
+    agentMessageOrderToIndex: orderIndex,
   };
-}
-
-/** The part of a streamed tool_use block that identifies it; a block without an id matches nothing. */
-const ToolUseBlockIdSchema = z.object({ type: z.literal('tool_use'), id: z.string() });
-
-/**
- * Checks if a message is a tool_use message with the given ID.
- */
-function isToolUseMessageWithId(msg: ChatMessage, toolUseId: string): boolean {
-  if (msg.source !== 'agent' || !msg.message) {
-    return false;
-  }
-  const claudeMsg = msg.message;
-  if (!isStreamEventMessage(claudeMsg)) {
-    return false;
-  }
-  const event = claudeMsg.event;
-  if (event.type !== 'content_block_start' || event.content_block.type !== 'tool_use') {
-    return false;
-  }
-  const block = ToolUseBlockIdSchema.safeParse(event.content_block);
-  return block.success && block.data.id === toolUseId;
 }
 
 /** ACP thought chunks lack message_start; visible text and tool starts also end a sequence. */
@@ -438,79 +414,38 @@ export function handleAssistantTextDelta(
   return { ...state, messages: updatedMessages };
 }
 
-/**
- * Handle TOOL_INPUT_UPDATE action - updates tool input with O(1) lookup.
- */
+// Only fragmented tool inputs need this lookup. ACP refinements replace the
+// row by transcript order. A reused tool ID targets its last retained start.
 export function handleToolInputUpdate(
   state: ChatState,
   toolUseId: string,
   input: Record<string, unknown>
 ): ChatState {
-  // Try O(1) lookup first
-  let messageIndex = state.toolUseIdToIndex.get(toolUseId);
-  let currentState = state;
-  let needsIndexUpdate = false;
-
-  // If cached index exists, verify it points to the correct message
-  // (index may be stale if messages were inserted in the middle of the array)
-  if (messageIndex !== undefined) {
-    const cachedMsg = state.messages[messageIndex];
-    if (!cachedMsg) {
-      messageIndex = undefined;
-      needsIndexUpdate = true;
-    } else if (!isToolUseMessageWithId(cachedMsg, toolUseId)) {
-      // Cached index is stale, need to do linear scan
-      messageIndex = undefined;
-      needsIndexUpdate = true;
+  for (let index = state.messages.length - 1; index >= 0; index -= 1) {
+    const row = state.messages[index];
+    const message = row?.message;
+    if (row?.source !== 'agent' || message?.type !== 'stream_event') {
+      continue;
     }
-  }
-
-  // Fallback to linear scan if not found or stale
-  if (messageIndex === undefined) {
-    messageIndex = state.messages.findIndex((msg) => isToolUseMessageWithId(msg, toolUseId));
-    if (messageIndex === -1) {
-      return state; // Tool use not found
+    const event = message.event;
+    if (
+      event?.type !== 'content_block_start' ||
+      event.content_block.type !== 'tool_use' ||
+      event.content_block.id !== toolUseId
+    ) {
+      continue;
     }
-    needsIndexUpdate = true;
+    const messages = [...state.messages];
+    messages[index] = {
+      ...row,
+      message: {
+        ...message,
+        event: { ...event, content_block: { ...event.content_block, input } },
+      },
+    };
+    return { ...state, messages };
   }
-
-  // Update index for future lookups if needed
-  if (needsIndexUpdate) {
-    const newToolUseIdToIndex = new Map(state.toolUseIdToIndex);
-    newToolUseIdToIndex.set(toolUseId, messageIndex);
-    currentState = { ...state, toolUseIdToIndex: newToolUseIdToIndex };
-  }
-
-  const msg = currentState.messages[messageIndex];
-  if (!msg) {
-    return currentState;
-  }
-
-  // Update the message with new input
-  const claudeMsg = msg.message;
-  const event = claudeMsg?.event as
-    | { type: 'content_block_start'; content_block: { type: string; input?: unknown } }
-    | undefined;
-  if (!event?.content_block) {
-    return currentState;
-  }
-
-  const updatedEvent = {
-    ...event,
-    content_block: {
-      ...event.content_block,
-      input,
-    },
-  };
-
-  const updatedChatMessage = {
-    ...msg,
-    message: { ...claudeMsg, event: updatedEvent } as AgentMessage,
-  } as ChatMessage;
-
-  const newMessages = [...currentState.messages];
-  newMessages[messageIndex] = updatedChatMessage;
-  return { ...currentState, messages: newMessages };
+  return state;
 }
 
 /**

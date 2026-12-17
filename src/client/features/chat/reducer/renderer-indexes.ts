@@ -1,21 +1,15 @@
 import type { ChatMessage } from '@/lib/chat-protocol';
 import {
   compareTranscriptMessageOrder,
-  getToolUseIdFromEvent,
   hasTranscriptOrder,
   isSafeRendererWindowStart,
-  isStreamEventMessage,
   trimTranscriptForRenderer,
 } from '@/lib/chat-protocol';
 
-/** Lookups derived from one renderer transcript array. */
-export interface RendererIndexes {
-  toolUseIdToIndex: Map<string, number>;
-  agentMessageOrderToIndex: Map<number, number>;
-}
+type OrderIndex = Map<number, number>;
 
 interface CachedTranscript {
-  indexes: RendererIndexes;
+  orderIndex: OrderIndex;
   /** True when the array came out of the renderer trim, which sorts it. */
   ordered: boolean;
 }
@@ -29,7 +23,7 @@ const transcriptCache = new WeakMap<ChatMessage[], CachedTranscript>();
 
 // Lookups created inside the running batch. Its intermediate states are never
 // committed, so appends may extend these maps in place instead of copying them.
-let batchOwnedIndexes: WeakSet<RendererIndexes> | null = null;
+let batchOwnedIndexes: WeakSet<OrderIndex> | null = null;
 
 /**
  * Runs `apply` as one batch, such as a session replay inside a single reducer
@@ -45,35 +39,21 @@ export function runRendererTranscriptBatch<T>(apply: () => T): T {
   }
 }
 
-function getToolUseId(message: ChatMessage): string | null {
-  if (!(message.message && isStreamEventMessage(message.message))) {
-    return null;
-  }
-  return getToolUseIdFromEvent(message.message.event);
-}
-
 function getAgentOrder(message: ChatMessage): number | null {
   return message.source === 'agent' && hasTranscriptOrder(message) ? message.order : null;
 }
 
-function addMessage(indexes: RendererIndexes, message: ChatMessage, index: number): void {
-  const toolUseId = getToolUseId(message);
-  if (toolUseId) {
-    indexes.toolUseIdToIndex.set(toolUseId, index);
-  }
+function addMessage(orderIndex: OrderIndex, message: ChatMessage, index: number): void {
   const order = getAgentOrder(message);
   if (order !== null) {
-    indexes.agentMessageOrderToIndex.set(order, index);
+    orderIndex.set(order, index);
   }
 }
 
-function buildIndexes(messages: ChatMessage[]): RendererIndexes {
-  const indexes: RendererIndexes = {
-    toolUseIdToIndex: new Map(),
-    agentMessageOrderToIndex: new Map(),
-  };
-  messages.forEach((message, index) => addMessage(indexes, message, index));
-  return indexes;
+function buildOrderIndex(messages: ChatMessage[]): OrderIndex {
+  const orderIndex: OrderIndex = new Map();
+  messages.forEach((message, index) => addMessage(orderIndex, message, index));
+  return orderIndex;
 }
 
 type TranscriptChange = { type: 'append' } | { type: 'replace'; index: number } | null;
@@ -180,7 +160,7 @@ function deriveFromPrevious(
   previous: ChatMessage[],
   messages: ChatMessage[],
   limit: number | null
-): { retained: ChatMessage[]; indexes: RendererIndexes } | null {
+): { retained: ChatMessage[]; orderIndex: OrderIndex } | null {
   const cached = transcriptCache.get(previous);
   if (!cached || (limit !== null && !cached.ordered)) {
     return null;
@@ -193,37 +173,33 @@ function deriveFromPrevious(
   if (limit !== null && !keepsRendererWindow(messages, changedIndex, limit)) {
     return null;
   }
-  const { indexes } = cached;
+  const { orderIndex } = cached;
   const message = messages[changedIndex];
   if (!message) {
     return null;
   }
   if (change.type === 'append') {
-    if (batchOwnedIndexes?.has(indexes)) {
+    if (batchOwnedIndexes?.has(orderIndex)) {
       // The previous transcript is an uncommitted batch intermediate; drop its
       // cache entry because its lookups now describe the longer transcript.
       transcriptCache.delete(previous);
-      addMessage(indexes, message, changedIndex);
-      return { retained: messages, indexes };
+      addMessage(orderIndex, message, changedIndex);
+      return { retained: messages, orderIndex };
     }
-    const next: RendererIndexes = {
-      toolUseIdToIndex: new Map(indexes.toolUseIdToIndex),
-      agentMessageOrderToIndex: new Map(indexes.agentMessageOrderToIndex),
-    };
+    const next = new Map(orderIndex);
     addMessage(next, message, changedIndex);
     batchOwnedIndexes?.add(next);
-    return { retained: messages, indexes: next };
+    return { retained: messages, orderIndex: next };
   }
   const replaced = previous[changedIndex];
   if (
     !replaced ||
     replaced.id !== message.id ||
-    getAgentOrder(replaced) !== getAgentOrder(message) ||
-    getToolUseId(replaced) !== getToolUseId(message)
+    getAgentOrder(replaced) !== getAgentOrder(message)
   ) {
     return null;
   }
-  return { retained: messages, indexes };
+  return { retained: messages, orderIndex };
 }
 
 /**
@@ -236,16 +212,16 @@ export function resolveRendererTranscript(
   previous: ChatMessage[],
   messages: ChatMessage[],
   limit: number | null
-): { retained: ChatMessage[]; indexes: RendererIndexes } {
+): { retained: ChatMessage[]; orderIndex: OrderIndex } {
   const derived = deriveFromPrevious(previous, messages, limit);
   const retained =
     derived?.retained ??
     (limit === null ? messages : trimRendererWindow(previous, messages, limit));
-  let indexes = derived?.indexes ?? transcriptCache.get(retained)?.indexes;
-  if (!indexes) {
-    indexes = buildIndexes(retained);
-    batchOwnedIndexes?.add(indexes);
+  let orderIndex = derived?.orderIndex ?? transcriptCache.get(retained)?.orderIndex;
+  if (!orderIndex) {
+    orderIndex = buildOrderIndex(retained);
+    batchOwnedIndexes?.add(orderIndex);
   }
-  transcriptCache.set(retained, { indexes, ordered: limit !== null });
-  return { retained, indexes };
+  transcriptCache.set(retained, { orderIndex, ordered: limit !== null });
+  return { retained, orderIndex };
 }
