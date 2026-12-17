@@ -6,20 +6,25 @@ import { useWorkspacePanelScroll } from './workspace-panel-context';
 interface UseChatTranscriptPersistenceOptions {
   workspaceId: string | null;
   sessionId: string | null;
+  navigationKey?: string;
 }
 
 /** Private workspace adapter for any transcript tab using v1 scroll storage. */
 export function useTranscriptPositionPersistence({
   workspaceId,
   tabId,
+  navigationKey,
 }: {
   workspaceId: string | null;
   tabId: string | null;
+  navigationKey?: string;
 }) {
   const { getScrollState, createScrollStateWriter, clearScrollState } = useWorkspacePanelScroll();
   const ready = workspaceId !== null && tabId !== null;
   // Closing a tab after unmount must not clear another workspace's saved scroll.
   const mounted = useMounted();
+  // A workspace link can revisit the mounted chat. Refresh its snapshot once
+  // per navigation so a position saved since mount takes precedence.
   const scope = useMemo(() => {
     const saved = ready && tabId ? getScrollState(tabId, 'chat') : null;
     const initialPosition: TranscriptPosition | null = saved
@@ -30,11 +35,12 @@ export function useTranscriptPositionPersistence({
         })
       : null;
     return {
+      navigationKey,
       active: false,
       initialPosition,
       write: ready && tabId ? createScrollStateWriter(tabId, 'chat') : null,
     };
-  }, [tabId, ready, getScrollState, createScrollStateWriter]);
+  }, [tabId, ready, getScrollState, createScrollStateWriter, navigationKey]);
 
   useLayoutEffect(() => {
     scope.active = true;
@@ -68,9 +74,11 @@ export function useTranscriptPositionPersistence({
 export function useChatTranscriptPersistence({
   workspaceId,
   sessionId,
+  navigationKey,
 }: UseChatTranscriptPersistenceOptions) {
   const { clearTab, ...persistence } = useTranscriptPositionPersistence({
     workspaceId,
+    navigationKey,
     tabId: sessionId === null ? null : `chat-${sessionId}`,
   });
   const clearSession = useCallback(

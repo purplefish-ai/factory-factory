@@ -212,7 +212,11 @@ export function WorkspaceDetailContainer() {
     setArchiveDialogOpen(true);
   };
 
-  const persistence = useChatTranscriptPersistence({ workspaceId, sessionId: selectedDbSessionId });
+  const persistence = useChatTranscriptPersistence({
+    workspaceId,
+    sessionId: selectedDbSessionId,
+    navigationKey,
+  });
   const activeMainTab = tabs.find((tab) => tab.id === activeTabId);
   const chatTabActive = !activeMainTab || activeMainTab.type === 'chat';
   const linkedSession = searchParams.get('session');

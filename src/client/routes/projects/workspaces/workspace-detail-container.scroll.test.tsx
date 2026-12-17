@@ -288,6 +288,7 @@ describe('WorkspaceDetailContainer transcript composition', () => {
     expect(mocks.usePersistence).toHaveBeenCalledWith({
       workspaceId: 'workspace-one',
       sessionId: 'session-a',
+      navigationKey: 'navigation',
     });
     expect(mocks.useChatWebSocket).toHaveBeenCalledWith({ dbSessionId: 'session-a' });
     expect(latest().chat.scroll).toMatchObject({
@@ -441,6 +442,7 @@ describe('WorkspaceDetailContainer transcript composition', () => {
     expect(mocks.usePersistence).toHaveBeenLastCalledWith({
       workspaceId: 'workspace-two',
       sessionId: 'session-a',
+      navigationKey: 'navigation',
     });
     expect(latest().chat.scroll.identity).toBe('workspace-two/main/session-a');
     expect(latest().chat.scroll.ready).toBe(false);
