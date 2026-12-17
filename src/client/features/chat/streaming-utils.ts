@@ -24,7 +24,7 @@ export function clearToolInputAccumulator(state: ToolInputAccumulatorState): voi
 }
 
 /**
- * Preserve fragmented inputs from older streams. ACP tool starts already
+ * The Claude CLI streams tool inputs in JSON fragments. ACP tool starts
  * carry their complete input and go through normal message handling.
  */
 export function handleToolInputStreaming(
