@@ -1,7 +1,9 @@
+// Register the shared mocks before any service or orchestrator module loads.
 import './workspace-init.test-harness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FactoryConfigService, startupScriptService } from '@/backend/services/run-script';
 import {
+  projectQueue,
   sessionDataService,
   sessionDispatchService,
   sessionDomainService,
@@ -18,11 +20,7 @@ import {
   clearWorkspaceInitOrchestratorStateForTests,
   initializeWorkspaceWorktree,
 } from './workspace-init.orchestrator';
-import {
-  WORKSPACE_ID,
-  makeWorkspaceWithProject,
-  setupHappyPath,
-} from './workspace-init.test-harness';
+import { admission, WORKSPACE_ID, setupHappyPath } from './workspace-init.test-harness';
 
 async function expectAgentNotStarted() {
   // Drain resolved startup reads while the script/readiness barrier remains held.
@@ -83,9 +81,6 @@ describe('workspace initialization startup order', () => {
     vi.mocked(sessionDataService.findAgentSessionsByWorkspaceId).mockResolvedValue([
       unsafeCoerce({ id: 'session-1', status: SessionStatus.IDLE, model: 'claude-sonnet' }),
     ]);
-    vi.mocked(sessionDomainService.enqueueInitialMessage)
-      .mockReturnValueOnce({ position: 0 })
-      .mockReturnValueOnce(null);
     vi.mocked(workspaceStateMachine.markReady).mockRejectedValueOnce(
       new Error('Setup interrupted')
     );
@@ -94,14 +89,25 @@ describe('workspace initialization startup order', () => {
     expect(sessionLifecycleService.startSession).not.toHaveBeenCalled();
     await initializeWorkspaceWorktree(WORKSPACE_ID);
 
-    expect(sessionDomainService.emitDelta).toHaveBeenCalledTimes(1);
-    expect(sessionDomainService.emitDelta).toHaveBeenCalledWith(
+    expect(admission).toHaveBeenCalledExactlyOnceWith(
       'session-1',
-      expect.objectContaining({
-        userMessage: expect.objectContaining({ text: 'Keep this task queued', attachments }),
-      })
+      expect.objectContaining({ text: 'Keep this task queued', attachments })
     );
     expect(sessionLifecycleService.startSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves an admitted marker even with original text in creation metadata', async () => {
+    setupHappyPath({
+      creationMetadata: {
+        initialInstruction: { state: 'admitted' },
+        initialPrompt: 'already handled',
+      },
+    });
+    vi.mocked(sessionDataService.findAgentSessionsByWorkspaceId).mockResolvedValue([
+      unsafeCoerce({ id: 'session-1', status: SessionStatus.IDLE, model: 'claude-sonnet' }),
+    ]);
+    await initializeWorkspaceWorktree(WORKSPACE_ID);
+    expect(admission).not.toHaveBeenCalled();
   });
 
   it('runs setup during prompt preparation and publishes the queue before readiness', async () => {
@@ -109,13 +115,16 @@ describe('workspace initialization startup order', () => {
     vi.mocked(sessionDataService.findAgentSessionsByWorkspaceId).mockResolvedValue([
       unsafeCoerce({ id: 'session-1', status: SessionStatus.IDLE, model: 'claude-sonnet' }),
     ]);
-    const workspace = makeWorkspaceWithProject({ githubIssueNumber: 42 });
+    const workspace = {
+      id: WORKSPACE_ID,
+      parentWorkspaceId: null,
+      creationMetadata: { initialInstruction: { state: 'pending' }, initialPrompt: 'Issue 42' },
+    };
     const promptWorkspaceRead = Promise.withResolvers<typeof workspace>();
     const setupFinished = Promise.withResolvers<{ success: boolean }>();
-    vi.mocked(workspaceDataService.findByIdWithProject)
-      .mockResolvedValueOnce(workspace)
-      .mockReturnValueOnce(promptWorkspaceRead.promise);
-    vi.mocked(sessionDomainService.enqueueInitialMessage).mockReturnValue({ position: 0 });
+    vi.mocked(workspaceDataService.findInitialMessageContext).mockReturnValueOnce(
+      promptWorkspaceRead.promise
+    );
     vi.mocked(FactoryConfigService.readConfig).mockResolvedValue(
       unsafeCoerce({ scripts: { setup: './setup.sh', run: null, cleanup: null } })
     );
@@ -136,10 +145,10 @@ describe('workspace initialization startup order', () => {
       setupFinished.resolve({ success: true });
       await initialization;
     }
-    expect(sessionDomainService.enqueueInitialMessage).toHaveBeenCalledOnce();
-    expect(
-      vi.mocked(sessionDomainService.enqueueInitialMessage).mock.invocationCallOrder[0]
-    ).toBeLessThan(vi.mocked(workspaceStateMachine.markReady).mock.invocationCallOrder[0]!);
+    expect(admission).toHaveBeenCalledOnce();
+    expect(admission.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(workspaceStateMachine.markReady).mock.invocationCallOrder[0]!
+    );
   });
 
   it('does not publish a late issue prompt after provisioning fails', async () => {
@@ -147,13 +156,17 @@ describe('workspace initialization startup order', () => {
     vi.mocked(sessionDataService.findAgentSessionsByWorkspaceId).mockResolvedValue([
       unsafeCoerce({ id: 'session-1', status: SessionStatus.IDLE, model: 'claude-sonnet' }),
     ]);
-    const workspace = makeWorkspaceWithProject({ githubIssueNumber: 42 });
+    const workspace = {
+      id: WORKSPACE_ID,
+      parentWorkspaceId: null,
+      creationMetadata: { initialInstruction: { state: 'pending' }, initialPrompt: 'Issue 42' },
+    };
     const promptWorkspaceRead = Promise.withResolvers<typeof workspace>();
     const cleanupFinished =
       Promise.withResolvers<Awaited<ReturnType<typeof workspaceStateMachine.markFailed>>>();
-    vi.mocked(workspaceDataService.findByIdWithProject)
-      .mockResolvedValueOnce(workspace)
-      .mockReturnValueOnce(promptWorkspaceRead.promise);
+    vi.mocked(workspaceDataService.findInitialMessageContext).mockReturnValueOnce(
+      promptWorkspaceRead.promise
+    );
     vi.mocked(gitOpsService.createWorktree).mockRejectedValue(new Error('Worktree failed'));
     vi.mocked(workspaceStateMachine.markFailed).mockReturnValue(cleanupFinished.promise);
     const initialization = initializeWorkspaceWorktree(WORKSPACE_ID);
@@ -162,14 +175,14 @@ describe('workspace initialization startup order', () => {
       expect(workspaceStateMachine.markFailed).toHaveBeenCalledOnce();
       promptWorkspaceRead.resolve(workspace);
       await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(sessionDomainService.enqueueInitialMessage).not.toHaveBeenCalled();
+      expect(admission).not.toHaveBeenCalled();
     } finally {
       promptWorkspaceRead.resolve(workspace);
       cleanupFinished.resolve(unsafeCoerce({}));
       await initialization;
       await new Promise<void>((resolve) => setImmediate(resolve));
     }
-    expect(sessionDomainService.enqueueInitialMessage).not.toHaveBeenCalled();
+    expect(admission).not.toHaveBeenCalled();
     expect(sessionLifecycleService.startSession).not.toHaveBeenCalled();
   });
 
@@ -178,7 +191,6 @@ describe('workspace initialization startup order', () => {
     vi.mocked(sessionDataService.findAgentSessionsByWorkspaceId).mockResolvedValue([
       unsafeCoerce({ id: 'session-1', status: SessionStatus.IDLE, model: 'claude-sonnet' }),
     ]);
-    vi.mocked(sessionDomainService.enqueueInitialMessage).mockReturnValue({ position: 0 });
     vi.mocked(FactoryConfigService.readConfig).mockResolvedValue(
       unsafeCoerce({ scripts: { setup: './setup.sh', run: null, cleanup: null } })
     );
@@ -192,25 +204,18 @@ describe('workspace initialization startup order', () => {
     const initialization = initializeWorkspaceWorktree(WORKSPACE_ID);
     try {
       await setupEntered.promise;
-      expect(sessionDomainService.enqueueInitialMessage).toHaveBeenCalledExactlyOnceWith(
+      expect(admission).toHaveBeenCalledExactlyOnceWith(
         'session-1',
         expect.objectContaining({ text: 'Fix the queued startup message' })
       );
-      expect(sessionDomainService.emitDelta).toHaveBeenCalledWith(
-        'session-1',
-        expect.objectContaining({
-          type: 'message_state_changed',
-          newState: 'ACCEPTED',
-          userMessage: expect.objectContaining({ text: 'Fix the queued startup message' }),
-        })
-      );
+      expect(projectQueue).toHaveBeenCalledWith('session-1', sessionDomainService);
       await expectAgentNotStarted();
       expect(sessionDispatchService.tryDispatchNextMessage).not.toHaveBeenCalled();
     } finally {
       setupFinished.resolve({ success: true });
       await initialization;
     }
-    expect(sessionDomainService.enqueueInitialMessage).toHaveBeenCalledTimes(1);
+    expect(admission).toHaveBeenCalledTimes(1);
     expect(sessionDomainService.enqueue).not.toHaveBeenCalled();
     expect(sessionLifecycleService.startSession).toHaveBeenCalledTimes(1);
   });

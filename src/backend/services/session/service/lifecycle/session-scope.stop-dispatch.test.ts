@@ -36,6 +36,7 @@ function stopHarness() {
     .fn<(sessionId: string, content: string | AgentContentItem[]) => Promise<void>>()
     .mockResolvedValue(undefined);
   const dispatcher = new SessionDispatchService({
+    hasHumanHold: async () => false,
     runtimeManager: {
       isSessionPromptInFlight: () => false,
       isSessionRunning: () => true,

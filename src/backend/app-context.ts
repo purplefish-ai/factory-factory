@@ -38,7 +38,7 @@ import {
   persistChildNotification,
   persistParentNotification,
 } from '@/backend/orchestration/workspace-lifecycle/workspace-children.orchestrator';
-import { createWorkspaceFollowUp } from '@/backend/orchestration/workspace-lifecycle/workspace-follow-up.orchestrator';
+import { createHumanPrompts } from '@/backend/orchestration/workspace-lifecycle/workspace-follow-up.orchestrator';
 import { executeStartupScriptPipeline } from '@/backend/orchestration/workspace-lifecycle/workspace-init-script-pipeline';
 import {
   initializeWorkspaceWorktree,
@@ -166,6 +166,7 @@ import {
   generateWorkspaceMetadata,
   classifyAgentEvent,
   sessionInterceptorBridge,
+  projectQueue,
 } from './services/session';
 import { settingsHealthService, userSettingsService } from './services/settings';
 import { terminalService, terminalSessionService } from './services/terminal';
@@ -347,7 +348,7 @@ export type ApplicationServices = BridgeServices & {
     source: Parameters<typeof launchWorkspace>[0]
   ) => ReturnType<typeof launchWorkspace>;
   renameWorkspace: ReturnType<typeof createWorkspaceRename>['rename'];
-  acceptWorkspaceFollowUp: ReturnType<typeof createWorkspaceFollowUp>;
+  humanPrompts: ReturnType<typeof createHumanPrompts>;
   fireLifecycleNotification: typeof fireLifecycleNotification;
   persistChildNotification: typeof persistChildNotification;
   persistParentNotification: typeof persistParentNotification;
@@ -462,8 +463,6 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
           services.sessionDomainService.setHistoryRetryAt(id, retryAt),
         replaceTranscript: (id, transcript, options) =>
           services.sessionDomainService.replaceTranscript(id, transcript, options),
-        consumeInitialMessage: (id) => services.sessionDomainService.consumeInitialMessage(id),
-        enqueue: (id, message) => services.sessionDomainService.enqueue(id, message),
         emitDelta: (id, event) => services.sessionDomainService.emitDelta(id, event),
         prepareLoad: (id, runtime) => services.sessionDomainService.prepareLoad(id, runtime),
         finishLoad: (id) => services.sessionDomainService.finishLoad(id),
@@ -477,7 +476,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
         await services.widgetSpike?.hydrate(id);
       },
       getRuntimeSnapshot: (id) => services.sessionLifecycleService.getRuntimeSnapshot(id),
-      tryDispatchNextMessage: (id) => services.sessionDispatchService.tryDispatchNextMessage(id),
+      projectQueue: (id) => projectQueue(id, services.sessionDomainService),
     }),
     sessionConfigService,
     sessionPermissionService,
@@ -649,10 +648,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     workspaceCreationService,
     workspaceDataService,
     renameWorkspace: workspaceRename.rename,
-    acceptWorkspaceFollowUp: (sessionId, acceptedAt) =>
-      applicationUpdateAdmission.run(() =>
-        createWorkspaceFollowUp(services)(sessionId, acceptedAt)
-      ),
+    humanPrompts: createHumanPrompts(() => services),
     workspaceMaintenanceService,
     workspaceGitStateService,
     workspaceNotificationService,

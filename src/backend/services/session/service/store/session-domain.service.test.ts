@@ -285,7 +285,6 @@ describe('SessionDomainService', () => {
       data: 'recover attachment',
       contentType: 'text' as const,
     };
-    sessionDomainService.storeInitialMessage('s1', 'discard initial message');
     sessionDomainService.enqueue('s1', {
       id: 'queued-before-cleanup',
       text: 'discard queued message',
@@ -317,7 +316,6 @@ describe('SessionDomainService', () => {
     sessionDomainService.clearSession('s1', { preserveRejections: true });
 
     expect(sessionDomainService.getQueueLength('s1')).toBe(0);
-    expect(sessionDomainService.consumeInitialMessage('s1')).toBeNull();
 
     const prepared = sessionDomainService.prepareLoad('s1', {
       phase: 'error',
@@ -563,13 +561,6 @@ describe('SessionDomainService additional behavior', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionDomainService.clearAllSessions();
-  });
-
-  it('stores and consumes initial messages once', () => {
-    sessionDomainService.storeInitialMessage('s1', 'hello');
-
-    expect(sessionDomainService.consumeInitialMessage('s1')).toBe('hello');
-    expect(sessionDomainService.consumeInitialMessage('s1')).toBeNull();
   });
 
   it('keeps the answer across notification delivery until another human prompt', () => {

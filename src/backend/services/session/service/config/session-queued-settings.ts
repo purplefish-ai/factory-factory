@@ -4,6 +4,11 @@ import { getConfigOptionValues } from '@/backend/services/session/service/config
 import type { QueuedMessage } from '@/shared/acp-protocol';
 
 type Settings = QueuedMessage['settings'];
+export type PersistSettings = (
+  id: string,
+  at: number,
+  settings: Partial<Settings>
+) => Promise<void>;
 export type AcceptedQueuedConfig = Pick<AcpProcessHandle, 'provider' | 'configOptions'>;
 type ConfigOperation = () => Promise<AcceptedQueuedConfig | undefined> | Promise<void>;
 
@@ -22,7 +27,8 @@ export class SessionQueuedSettings {
     private readonly enqueue: (
       sessionId: string,
       operation: () => Promise<void>
-    ) => Promise<void> = (_sessionId, operation) => operation()
+    ) => Promise<void> = (_sessionId, operation) => operation(),
+    private readonly persist?: PersistSettings
   ) {}
 
   capture(
@@ -86,9 +92,14 @@ export class SessionQueuedSettings {
             return;
           }
           const settings = readSettings(config);
+          if (!Object.keys(settings).length) {
+            return;
+          }
+          // The provider already accepted the edit, even if saving it fails.
           for (const key of Object.keys(settings) as Array<keyof Settings>) {
             edits.values.set(key, { requestedAt, settings: { [key]: settings[key] } });
           }
+          await this.persist?.(sessionId, requestedAt, settings);
         });
       } finally {
         edits.pendingCaptures -= 1;

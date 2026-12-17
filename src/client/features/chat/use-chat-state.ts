@@ -24,6 +24,7 @@ import type {
   WebSocketMessage,
 } from '@/lib/chat-protocol';
 import { persistSettings } from './chat-persistence';
+import type { PromptHandoff } from './pending-submissions';
 import { type ChatAction, type ChatState, chatReducer, createInitialChatState } from './reducer';
 import { reduceSettingsSlice } from './reducer/slices/settings';
 import { useStreamDeltaCoalescedDispatch } from './stream-delta-coalescer';
@@ -43,6 +44,8 @@ export interface UseChatStateOptions {
   dbSessionId: string | null;
   /** Send function from WebSocket transport. */
   send: WebSocketSend;
+  onPromptChange?: () => void;
+  handoffRef: React.RefObject<PromptHandoff | undefined>;
 }
 
 export interface UseChatStateReturn extends Omit<ChatState, 'queuedMessages'> {
@@ -99,6 +102,7 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
     inputDraftGeneration,
     setInputAttachments,
     clearInput: onClearInput,
+    draftRevision,
   } = useChatPersistence(dbSessionId);
 
   const sessionContextRef = useLatestRef(sessionContext);
@@ -159,6 +163,7 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
 
   const { handleMessage: handleTransportMessage } = useChatTransport({
     dispatch: dispatchTransportAction,
+    onPromptChange: options.onPromptChange,
     toolInputAccumulatorRef,
   });
 
@@ -218,6 +223,8 @@ export function useChatState(options: UseChatStateOptions): UseChatStateReturn {
     visitRef: sessionContextRef,
     inputAttachmentsRef,
     onClearInput,
+    draftRevision,
+    handoffRef: options.handoffRef,
   });
 
   // =============================================================================

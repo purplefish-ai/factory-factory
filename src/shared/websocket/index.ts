@@ -13,5 +13,4 @@ export {
   type SetThinkingBudgetMessage,
   type StartMessageInput,
   type StopMessage,
-  type UserInputMessage,
 } from './chat-message.schema';

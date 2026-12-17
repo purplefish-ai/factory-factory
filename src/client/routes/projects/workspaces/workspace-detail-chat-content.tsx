@@ -232,7 +232,7 @@ export const ChatContent = memo(function ChatContent(chat: ChatContentProps) {
   const stopping = status.phase === 'stopping';
   const displayStartingState = shouldShowStartingState(status.phase, autoStartPending);
   const loadingSession = status.phase === 'loading';
-  const inputDisabled = !connected || loadingSession;
+  const inputDisabled = !connected || loadingSession || chat.deliveryReady === false;
   const onDraftFollowup = useDraftFollowup(
     !inputDisabled && chat.controlsHydrated === true && scroll.active && scroll.ready
       ? sessionId
@@ -351,6 +351,7 @@ export const ChatContent = memo(function ChatContent(chat: ChatContentProps) {
         workspaceId={workspace.workspaceId}
         messages={groupedMessages}
         pendingMessages={chat.pendingMessages}
+        promptReview={chat.promptReview}
         history={chat.transcriptHistory}
         subagentTimelineError={timeline.error}
         runningSubagentIconIndices={timeline.runningSubagentIconIndices}
@@ -372,7 +373,12 @@ export const ChatContent = memo(function ChatContent(chat: ChatContentProps) {
         queuedMessageIds={queuedMessageIds}
         onRemoveQueuedMessage={chat.removeQueuedMessage}
         onSteerQueuedMessage={
-          connected && promptInFlight && !stopping && !chat.isCompacting
+          connected &&
+          !chat.promptReview?.hold &&
+          !chat.promptReview?.attempts.length &&
+          promptInFlight &&
+          !stopping &&
+          !chat.isCompacting
             ? chat.steerQueuedMessage
             : undefined
         }

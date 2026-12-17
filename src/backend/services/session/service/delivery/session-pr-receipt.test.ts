@@ -1,10 +1,14 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  mixed: vi.fn(),
   session: vi.fn(),
   history: vi.fn(),
   archives: vi.fn(),
   identity: vi.fn(),
+}));
+vi.mock('@/backend/services/session/resources/human-prompt.accessor', () => ({
+  hasMixedPRReceipt: mocks.mixed,
 }));
 vi.mock('@/backend/services/session/resources/closed-session.accessor', () => ({
   closedSessionAccessor: { findBySessionIdWithWorkspace: mocks.archives },
@@ -26,6 +30,12 @@ import { findPRDeliveryReceipt } from './session-pr-receipt';
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.archives.mockResolvedValue([]);
+});
+
+it('uses a recorded mixed receipt even when history is unavailable', async () => {
+  mocks.mixed.mockResolvedValueOnce(true);
+  expect(await findPRDeliveryReceipt('main', 'pr')).toBe('delivered');
+  expect(mocks.history).not.toHaveBeenCalled();
 });
 
 it('reads Claude receipt evidence only under the saved profile', async () => {

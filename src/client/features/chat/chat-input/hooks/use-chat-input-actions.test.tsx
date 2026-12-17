@@ -307,7 +307,7 @@ describe('useChatInputActions keyboard shortcuts', () => {
 
     expect(onSend).toHaveBeenCalledWith('/help');
     expect(onCloseSlashMenu).toHaveBeenCalledOnce();
-    expect(textarea.value).toBe('');
+    expect(textarea.value).toBe('/help');
 
     root.unmount();
     container.remove();
@@ -619,4 +619,20 @@ it('selects only images, preserves successful files and presents per-file errors
   act(() => root.unmount());
   vi.unstubAllGlobals();
   container.remove();
+});
+
+it('lets the owner clear the saved draft even when sending synchronously changes the composer', () => {
+  const { root, textarea: composer } = renderHarness({
+    capabilities: claudeChatBarCapabilities(),
+    onSend: () => {
+      composer.value = 'second draft';
+    },
+  });
+  try {
+    composer.value = 'first draft';
+    dispatchModShortcut(composer, 'Enter');
+    expect(composer.value).toBe('second draft');
+  } finally {
+    flushSync(() => root.unmount());
+  }
 });

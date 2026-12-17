@@ -1,46 +1,38 @@
-import { createLogger } from '@/backend/services/logger.service';
 import type {
   SessionCommandHandler,
-  SessionCommandOutcome,
   SessionExecutionCommandServices,
 } from '@/backend/services/session/service/chat/session-command.types';
-import { DEBUG_CHAT_WS } from '@/backend/services/session/service/logging/chat-websocket-debug';
-import { MessageState, type QueuedMessage } from '@/shared/acp-protocol';
+import { MessageState } from '@/shared/acp-protocol';
 import type { RemoveQueuedMessageInput } from '@/shared/websocket';
 
-const logger = createLogger('chat-message-handlers');
-
-export function createRemoveQueuedMessageHandler(deps: {
-  domain: Pick<
-    SessionExecutionCommandServices['domain'],
-    'removeQueuedMessage' | 'emitDelta' | 'waitForMessageAdmission'
-  >;
-}): SessionCommandHandler<RemoveQueuedMessageInput> {
-  return ({ sessionId }, message) => {
-    const { messageId } = message;
+export function createRemoveQueuedMessageHandler(
+  deps: Pick<SessionExecutionCommandServices, 'cancelHuman'> & {
+    domain: Pick<SessionExecutionCommandServices['domain'], 'emitDelta'>;
+  }
+): SessionCommandHandler<RemoveQueuedMessageInput> {
+  return async ({ sessionId }, { messageId }) => {
     if (messageId.startsWith('pr-event-')) {
       return { replies: [{ type: 'error', error: { kind: 'background_monitoring_required' } }] };
     }
-    const cancel = (expectedMessage?: QueuedMessage): SessionCommandOutcome => {
-      const removed = expectedMessage
-        ? deps.domain.removeQueuedMessage(sessionId, messageId, { expectedMessage })
-        : deps.domain.removeQueuedMessage(sessionId, messageId);
-
-      if (removed) {
-        deps.domain.emitDelta(sessionId, {
-          type: 'message_state_changed',
-          id: messageId,
-          newState: MessageState.CANCELLED,
-        });
-        if (DEBUG_CHAT_WS) {
-          logger.info('[Chat WS] Queued message cancelled', { sessionId, messageId });
-        }
-      } else {
-        return { replies: [{ type: 'error', error: { kind: 'message_not_queued' } }] };
-      }
-      return { replies: [] };
-    };
-    const admission = deps.domain.waitForMessageAdmission(sessionId, messageId);
-    return admission ? admission.settled.then(() => cancel(admission.message)) : cancel();
+    const result = await deps.cancelHuman(sessionId, messageId);
+    if (result === 'stale') {
+      return { replies: [{ type: 'error', error: { kind: 'message_not_queued' } }] };
+    }
+    if (result === 'already_started') {
+      return {
+        replies: [
+          {
+            type: 'error',
+            error: { kind: 'queue_input_invalid', reason: 'Delivery may already be underway.' },
+          },
+        ],
+      };
+    }
+    deps.domain.emitDelta(sessionId, {
+      type: 'message_state_changed',
+      id: messageId,
+      newState: MessageState.CANCELLED,
+    });
+    return { replies: [] };
   };
 }

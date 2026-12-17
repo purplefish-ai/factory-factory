@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { loadSettings, persistSettings } from '@/client/features/chat/chat-persistence';
 import { useChatState, type UseChatStateReturn } from '@/client/features/chat/use-chat-state';
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
+import { testHandoff } from './pending-submissions.test-helpers';
 
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
 
@@ -19,7 +20,11 @@ function Harness({
   chatRef: { current: UseChatStateReturn | undefined };
   send: (message: unknown) => boolean;
 }) {
-  chatRef.current = useChatState({ dbSessionId: sessionId, send });
+  chatRef.current = useChatState({
+    handoffRef: testHandoff(sessionId),
+    dbSessionId: sessionId,
+    send,
+  });
   return null;
 }
 

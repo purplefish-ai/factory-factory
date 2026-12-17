@@ -44,6 +44,7 @@ const mockTx = vi.hoisted(() => ({
   periodicTaskExecution: { findMany: vi.fn().mockResolvedValue([]) },
   $queryRaw: vi.fn().mockResolvedValue([]),
   periodicTask: { findMany: vi.fn().mockResolvedValue([]) },
+  promptAuthority: { findMany: vi.fn().mockResolvedValue([]) },
   sessionQuestionResponse: { findMany: vi.fn().mockResolvedValue([]) },
   workspacePREvent: {
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -87,6 +88,7 @@ vi.mock('@/backend/db', () => ({
     agentConnection: { findMany: vi.fn().mockResolvedValue([]) },
     agentDefinition: { findMany: vi.fn().mockResolvedValue([]) },
     periodicTask: { findMany: vi.fn().mockResolvedValue([]) },
+    promptAuthority: { findMany: vi.fn().mockResolvedValue([]) },
     sessionQuestionResponse: { findMany: vi.fn().mockResolvedValue([]) },
     $queryRaw: vi.fn().mockResolvedValue([]),
     project: {
@@ -725,8 +727,17 @@ describe('DataBackupService', () => {
       });
     });
 
-    it('imports strict v4 data', async () => {
+    it('imports strict v4 data without authorizing a pending initial instruction', async () => {
       const exportedData = createImportData();
+      const provenance = {
+        issueNumber: 123,
+        initialPrompt: 'Review task',
+        initialAttachments: [{ data: 'bytes' }],
+      };
+      exportedData.data.workspaces[0]!.creationMetadata = {
+        ...provenance,
+        initialInstruction: { state: 'pending' },
+      };
 
       vi.mocked(mockTx.project.findUnique)
         .mockResolvedValueOnce(null)
@@ -769,6 +780,7 @@ describe('DataBackupService', () => {
       expect(mockTx.workspace.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           id: 'ws-1',
+          creationMetadata: provenance,
           // Preserve authored run-script and cleanup commands in the nested row;
           // clear process identity, port, start time and running authority.
           // `postRunCommand` is absent because the format never carried it, so it

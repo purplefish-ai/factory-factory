@@ -55,6 +55,10 @@ import { SessionService } from '@/backend/services/session/service/prompt/sessio
 import { ClaudeModelCatalogService } from '@/backend/services/session/service/providers/claude-model-catalog.service';
 import { CodexModelCatalogService } from '@/backend/services/session/service/providers/codex-model-catalog.service';
 import { ProviderUsageService } from '@/backend/services/session/service/providers/provider-usage.service';
+import {
+  stopPrompts,
+  persistQueuedSettings,
+} from '@/backend/services/session/service/store/human-prompt-decisions';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import { workspaceDataService, workspaceNotificationService } from '@/backend/services/workspace';
 
@@ -178,6 +182,7 @@ export const providerUsageService = new ProviderUsageService({
 });
 
 export const sessionConfigService = new SessionConfigService({
+  persistQueuedSettings,
   eventAuthority: eventSessionAuthority,
   codexModelCatalogService,
   repository: sessionRepository,
@@ -302,6 +307,7 @@ const sessionRuntimeExitCoordinator = new SessionRuntimeExitCoordinator({
 let sessionLifecycleServiceInstance: SessionLifecycleService;
 
 const sessionTerminationCoordinator = new SessionTerminationCoordinator({
+  stopPrompts,
   eventAuthority: eventSessionAuthority,
   repository: sessionRepository,
   retryService: sessionRetryService,

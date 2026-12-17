@@ -285,3 +285,18 @@ export type AgentSessionLaunchOrigin = Prisma.AgentSessionLaunchOriginModel
  * Workspace-owned child creation facts survive archive, deletion and import.
  */
 export type WorkspaceChildOrigin = Prisma.WorkspaceChildOriginModel
+/**
+ * Model PromptAuthority
+ * 
+ */
+export type PromptAuthority = Prisma.PromptAuthorityModel
+/**
+ * Model HumanSubmission
+ * 
+ */
+export type HumanSubmission = Prisma.HumanSubmissionModel
+/**
+ * Model PromptAttempt
+ * 
+ */
+export type PromptAttempt = Prisma.PromptAttemptModel

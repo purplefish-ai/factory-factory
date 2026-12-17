@@ -17,6 +17,10 @@ import {
   type ClosedSessionWithWorkspace,
   closedSessionAccessor,
 } from '@/backend/services/session/resources/closed-session.accessor';
+import {
+  findInitialSession,
+  type InitialRequest,
+} from '@/backend/services/session/resources/human-prompt.accessor';
 import { prDedicatedSessionAccessor } from '@/backend/services/session/resources/pr-dedicated-session.accessor';
 import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
 import {
@@ -368,7 +372,14 @@ class SessionDataImplementation {
     );
   }
 
+  async findInitialSession(workspaceId: string, request: InitialRequest) {
+    const session = await findInitialSession(workspaceId, request);
+    return session ? toAgentSessionRecord(session) : null;
+  }
+
   async createAgentSessionWithinWorkspaceLimit(data: {
+    initialMessage?: string;
+    initialRequest?: InitialRequest;
     workspaceId: string;
     name?: string;
     workspacePrId?: string;

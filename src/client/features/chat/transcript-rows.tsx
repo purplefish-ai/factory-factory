@@ -1,6 +1,9 @@
 import type { Virtualizer } from '@tanstack/react-virtual';
-import { type ReactNode, useCallback } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
+import { StatusCallout } from '@/client/components/status-callout';
 import { ChatImageWorkspaceContext } from '@/client/features/markdown';
+import { Button } from '@/components/ui/button';
 import { type GroupedMessageItem, isToolSequence } from '@/lib/chat-protocol';
 import { GroupedMessageItemRenderer } from './agent-activity';
 import {
@@ -12,6 +15,7 @@ import {
   createToolSequenceExpansionKey,
   useWorkspaceToolExpansionState,
 } from './agent-activity/tool-renderers/tool-expansion-state';
+import type { PromptReview } from './pending-submissions';
 import type { TranscriptDisplayProps } from './transcript-display.types';
 import { type TranscriptLayout, TranscriptTail } from './transcript-layout';
 
@@ -83,6 +87,130 @@ function latestUnqueuedId(
   return null;
 }
 
+function DeliveryReview({ review }: { review: PromptReview }) {
+  const [discard, setDiscard] = useState<string>();
+  const { busy, attempts, missing, hold, error } = review;
+  if (!hold && !attempts.length && !missing.length && !error) {
+    return null;
+  }
+  return (
+    <section aria-label="Message delivery" className="my-3 space-y-3 text-sm">
+      {error && (
+        <StatusCallout tone="danger" role="alert">
+          {error}
+        </StatusCallout>
+      )}
+      {review.resume && hold === 'interrupted-stop' ? (
+        <StatusCallout tone="warning" title="Stop interrupted">
+          <p>
+            Waiting messages were cancelled. Finish stopping to send new messages. Earlier actions
+            may have run.
+          </p>
+          <Button className="mt-2" size="sm" disabled={busy} onClick={() => void review.resume?.()}>
+            Finish stop
+          </Button>
+        </StatusCallout>
+      ) : review.resume ? (
+        <StatusCallout tone="warning" title="Review paused messages">
+          <p>
+            {hold === 'restore'
+              ? 'A backup was restored.'
+              : hold === 'archive'
+                ? 'This workspace was archived.'
+                : 'The account or conversation changed. Switch back or cancel the waiting messages.'}{' '}
+            Check the waiting messages before continuing. Resuming could duplicate earlier actions.
+          </p>
+          <Button className="mt-2" size="sm" disabled={busy} onClick={() => void review.resume?.()}>
+            Resume waiting messages
+          </Button>
+        </StatusCallout>
+      ) : (
+        hold && (
+          <p>
+            {hold === 'stop'
+              ? 'This chat is stopping. Wait before sending another message.'
+              : 'Later messages are paused in this chat.'}
+          </p>
+        )
+      )}
+      {(attempts.length > 0 || missing.length > 0) && (
+        <StatusCallout role="status" tone="warning" title="Delivery unknown">
+          <p>The agent may already have acted. Sending again could duplicate those actions.</p>
+        </StatusCallout>
+      )}
+      {attempts.map((attempt) => (
+        <div key={attempt.id} className="space-y-2">
+          <p className="whitespace-pre-wrap break-words">{attempt.text}</p>
+          {attempt.canResolve ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => void review.decide(attempt, 'continue')}
+              >
+                Continue without resending
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void review.decide(attempt, 'resend')}
+              >
+                Send again
+              </Button>
+            </div>
+          ) : (
+            <p>Waiting for the previous session activity to be resolved.</p>
+          )}
+        </div>
+      ))}
+      {missing.map((frame) => (
+        <div key={frame.id} className="space-y-2">
+          <p>
+            The server has no record of this message. Review this local copy before sending it to
+            this chat.
+          </p>
+          <p className="whitespace-pre-wrap break-words">{frame.text}</p>
+          {frame.attachments?.map((file) => (
+            <p key={file.id}>{file.name}</p>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void review.replace(frame.id)}
+            >
+              Send again
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDiscard(frame.id)}>
+              Discard local copy
+            </Button>
+          </div>
+        </div>
+      ))}
+      <ConfirmDialog
+        open={!!discard && missing.some((row) => row.id === discard)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDiscard(undefined);
+          }
+        }}
+        title="Discard this local copy?"
+        description="This cannot cancel a message the agent has already received."
+        confirmText="Discard local copy"
+        variant="destructive"
+        onConfirm={() => {
+          if (discard) {
+            void review.discard(discard);
+            setDiscard(undefined);
+          }
+        }}
+      />
+    </section>
+  );
+}
+
 /** Rendering only. The measured row includes its tail, so there is one extent. */
 export function TranscriptRows({
   display,
@@ -97,11 +225,21 @@ export function TranscriptRows({
     display.workspaceId
   );
   const tail = (
-    <TranscriptTail
-      props={display}
-      queuedPRUpdate={layout.queuedPRUpdate}
-      hasVisibleMessages={layout.messages.length > 0 || !!layout.queuedPRUpdate}
-    />
+    <>
+      {display.promptReview && <DeliveryReview review={display.promptReview} />}
+      <TranscriptTail
+        props={display}
+        queuedPRUpdate={layout.queuedPRUpdate}
+        hasVisibleMessages={
+          layout.messages.length > 0 ||
+          !!layout.queuedPRUpdate ||
+          !!display.promptReview?.attempts.length ||
+          !!display.promptReview?.missing.length ||
+          !!display.promptReview?.hold ||
+          !!display.promptReview?.error
+        }
+      />
+    </>
   );
   const content = (index: number) => {
     if (layout.headerOffset && index === 0) {

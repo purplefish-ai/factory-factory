@@ -4,6 +4,7 @@ import { redObservation } from '@/shared/pr-monitoring.test-helpers';
 import { prMonitoringEventPayloadSchema } from '@/shared/schemas/pr-event.schema';
 import { prEventBackupSchema } from '@/shared/schemas/pr-monitoring-backup.schema';
 import { seedDeliveryWorkspace } from './testing/workspace-pr-delivery';
+import { workspaceNotificationAccessor as mail } from './workspace-notification.accessor';
 import { workspacePrDeliveryAccessor } from './workspace-pr-delivery.accessor';
 import { workspacePrEventAccessor } from './workspace-pr-event.accessor';
 import { workspaceRatchetAccessor } from './workspace-ratchet.accessor';
@@ -428,4 +429,78 @@ it('rejects an export member linked only through a legacy receipt field', async 
   expect(
     await db.prisma.workspacePRDelivery.findUnique({ where: { id: deliveryId } })
   ).toMatchObject({ state: 'DISPATCHING', eventIds });
+});
+
+it('keeps a mixed receipt after the PR acknowledgement fails', async () => {
+  const request = { workspaceId: 'w', prId: null, bindingRevision: 0 };
+  const batch = { deliveryId: 'pr', sessionId: 'main', eventIds: [await fact()], text: 'body' };
+  const delivery = await workspacePrDeliveryAccessor.claimDelivery(request, batch);
+  if (!delivery) {
+    throw new Error('Missing PR delivery');
+  }
+  const wake = { workspaceId: 'w', claimId: 'wake', revision: 1 };
+  await db.prisma.workspaceMailState.create({
+    data: {
+      workspaceId: 'w',
+      revision: 1,
+      claimId: 'wake',
+      claimRevision: 1,
+      claimedAt: new Date(),
+    },
+  });
+  const providerCalls = [];
+  const members = [
+    { kind: 'mail', id: 'wake', revision: 1 },
+    { kind: 'pr', id: 'pr', revision: delivery.attempt },
+    { kind: 'human', id: 'user', revision: 0 },
+  ];
+  await db.prisma.$transaction(async (tx) => {
+    await tx.promptAuthority.create({
+      data: {
+        sessionId: 'main',
+        generation: 'current',
+        attempts: {
+          create: {
+            id: 'call',
+            mode: 'turn',
+            generation: 'current',
+            digest: 'body',
+            settings: {},
+            binding: {},
+            runtimeId: 'runtime',
+            members,
+          },
+        },
+      },
+    });
+    expect(await workspacePrDeliveryAccessor.bindAttempt(tx, delivery, 'other')).toBe(false);
+    expect(await workspacePrDeliveryAccessor.bindAttempt(tx, delivery, 'call')).toBe(true);
+    expect(await mail.bindAttempt(tx, wake, 'call')).toBe(true);
+  });
+  providerCalls.push(members);
+  // Neither lease expiry, a busy error nor missing history proves non-invocation.
+  expect(await workspacePrDeliveryAccessor.deferBusy('pr')).toEqual({ count: 0 });
+  expect(await workspacePrDeliveryAccessor.settleDelivery({ ...delivery, result: 'retry' })).toBe(
+    false
+  );
+  expect(await workspacePrDeliveryAccessor.recoverClaim('pr', false)).toMatchObject({ count: 0 });
+  expect(await mail.claimWake({ workspaceId: 'w' })).toBeNull();
+  await db.prisma.promptAttempt.update({
+    where: { sessionId_id: { sessionId: 'main', id: 'call' } },
+    data: { outcome: 'received' },
+  });
+  expect(await mail.claimWake({ workspaceId: 'w' })).toBeNull();
+  expect(
+    await db.prisma.workspaceMailState.findUnique({ where: { workspaceId: 'w' } })
+  ).toMatchObject({ notifiedRevision: 1, claimId: null });
+  // No source acknowledgement was committed. Even an absent history must not replay the call.
+  await workspacePrDeliveryAccessor.recoverClaim('pr', false);
+  const replay = await workspacePrDeliveryAccessor.claimDelivery(request, batch);
+  const replayedMemberIds = replay?.eventIds ?? [];
+  if (replay) {
+    providerCalls.push(members);
+  }
+  expect(providerCalls).toHaveLength(1);
+  expect(replayedMemberIds).toEqual([]);
+  expect(await workspacePrEventAccessor.listPending('w')).toEqual([]);
 });

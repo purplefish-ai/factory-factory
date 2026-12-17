@@ -3,6 +3,7 @@
 import { act, useRef } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { testHandoff } from '@/client/features/chat/pending-submissions.test-helpers';
 import { useChatState } from '@/client/features/chat/use-chat-state';
 import { useWorkspaceCreationDraft } from '@/client/features/kanban/use-workspace-creation-draft';
 import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
@@ -47,7 +48,11 @@ const navigation: AppNavigationData = {
 };
 
 function MainChat({ sessionId, running }: { sessionId: string; running: boolean }) {
-  const chat = useChatState({ dbSessionId: sessionId, send: () => true });
+  const chat = useChatState({
+    dbSessionId: sessionId,
+    send: () => true,
+    handoffRef: testHandoff(sessionId),
+  });
   const { inputAttachments: attachments, setInputAttachments: setAttachments } = chat;
   const inputRef = useRef<HTMLTextAreaElement>(null);
   return (

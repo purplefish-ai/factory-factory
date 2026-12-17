@@ -18,6 +18,7 @@ import { registerFatalErrorHandlers } from './fatal-error-handlers';
 import { acquireDataOwner } from './lib/data-directory-lock';
 import { consumeDataOwnerHandoff } from './lib/env';
 import { toError } from './lib/error-utils';
+import { initializeRestoredPrompts } from './lib/prompt-snapshot';
 import { createServer } from './server';
 import { configService } from './services/config.service';
 import { prepareRuntimeOwnership } from './services/session';
@@ -30,6 +31,7 @@ const owner = await acquireDataOwner(
   configService.getWorktreeBaseDir(),
   consumeDataOwnerHandoff()
 );
+initializeRestoredPrompts(configService.getDatabasePath());
 const application = createApplication();
 application.services.acpRuntimeManager.configureDataOwner(await prepareRuntimeOwnership(owner));
 const logger = application.services.createLogger('server');

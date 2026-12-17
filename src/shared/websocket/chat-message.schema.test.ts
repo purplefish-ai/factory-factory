@@ -130,3 +130,20 @@ it('accepts explicit steering of a queued id and rejects missing ids', () => {
     false
   );
 });
+
+it('reserves initial IDs and preserves negotiated admission fields', () => {
+  const frame = {
+    type: 'queue_message',
+    id: 'msg-2',
+    text: 'follow-up',
+    replaces: 'msg-1',
+    generation: 'server',
+    capability: 'durable-human-prompts-v1',
+  };
+  expect(ChatMessageSchema.parse(frame)).toEqual(frame);
+  for (const field of ['id', 'replaces']) {
+    expect(ChatMessageSchema.safeParse({ ...frame, [field]: 'initial-session' }).success).toBe(
+      false
+    );
+  }
+});

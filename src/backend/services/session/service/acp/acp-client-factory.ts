@@ -501,10 +501,13 @@ export class AcpClientFactory {
       args: server.args,
       env: Object.entries(server.env).map(([name, value]) => ({ name, value })),
     }));
+    // Guard the adapter fallback itself. Ordinary human turns retain their normal
+    // startup configuration even when this conversation must already exist.
+    const bound = await this.dataOwner?.requiresExistingConversation(sessionId);
     const resumed = await this.tryLoadStoredSession(
       connection,
       sessionId,
-      options,
+      bound ? { ...options, resumePolicy: 'require_existing' } : options,
       agentCapabilities,
       mcpServers
     );
@@ -512,7 +515,7 @@ export class AcpClientFactory {
       return { ...resumed, outcome: { kind: 'resumed' } };
     }
 
-    if (options.resumePolicy === 'require_existing') {
+    if (bound || options.resumePolicy === 'require_existing') {
       throw new Error('Cannot restore the existing provider conversation');
     }
     if (browseOnly) {

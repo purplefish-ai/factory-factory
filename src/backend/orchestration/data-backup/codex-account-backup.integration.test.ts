@@ -199,7 +199,30 @@ it('requires Claude account coverage in an account-bearing recovery envelope', a
   };
   expect(() => exportDataSchema.parse(withoutClaudeCoverage)).toThrow(/Claude account coverage/i);
   const { claudeAccounts: _accounts, ...legacyData } = withoutClaudeCoverage.data;
+  // Stripping accounts cannot downgrade the current profile.
   expect(exportDataSchema.safeParse({ ...withoutClaudeCoverage, data: legacyData }).success).toBe(
-    true
+    false
   );
+  if (!('recovery' in legacyData)) {
+    throw new Error('Expected recovery data');
+  }
+  const { prompts: _section, ...sections } = legacyData.recovery;
+  const { prompts: _capability, ...capabilities } = recovery.capabilities;
+  expect(
+    exportDataSchema.safeParse({
+      ...exported,
+      data: { ...legacyData, recovery: sections },
+      meta: {
+        ...exported.meta,
+        recovery: {
+          ...recovery,
+          profile: 'base-json-question-responses-1',
+          capabilities,
+          coverage: withoutClaudeCoverage.meta.recovery.coverage.filter(
+            ({ model }) => !['HumanSubmission', 'PromptAuthority', 'PromptAttempt'].includes(model)
+          ),
+        },
+      },
+    }).success
+  ).toBe(true);
 });

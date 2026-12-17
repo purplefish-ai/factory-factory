@@ -7,7 +7,6 @@ import type {
   QueuedMessage,
   SessionDeltaEvent,
 } from '@/shared/acp-protocol';
-import { MessageState } from '@/shared/acp-protocol';
 import type { PendingInteractiveRequest } from '@/shared/pending-request-types';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { SessionHistoryFences } from './session-history-fences';
@@ -31,6 +30,7 @@ import {
   clearQueuedWork,
   dequeueNext,
   enqueueMessage,
+  projectHumanQueue,
   isHumanQueuedMessage,
   peekNext,
   removeQueuedMessage,
@@ -47,7 +47,7 @@ import type {
   RecentMessageRejection,
   SessionStore,
 } from './session-store.types';
-import { existingSubmission, rejectionEvent, retainSubmissionOptions } from './session-submission';
+import { rejectionEvent } from './session-submission';
 import { applySessionPlanEvent } from './session-task-plan';
 import {
   appendClaudeEvent,
@@ -65,21 +65,6 @@ const RECENT_REJECTION_TTL_MS = 60_000;
 const MAX_RECENT_REJECTIONS = 100;
 
 export class SessionDomainService extends EventEmitter {
-  private readonly pendingAdmissions = new WeakMap<QueuedMessage, Promise<void>>();
-
-  // Dispatch may replace a batch member's settings with the provider's effective settings.
-  private readonly submittedOptions = new WeakMap<
-    QueuedMessage | ChatMessage,
-    Pick<QueuedMessage, 'settings' | 'voiceMode'>
-  >();
-
-  existingSubmission(sessionId: string, candidate: QueuedMessage) {
-    const store = this.registry.getExisting(sessionId);
-    return (
-      store && existingSubmission(store, candidate, this.pendingAdmissions, this.submittedOptions)
-    );
-  }
-
   trackDispatchBatch(sessionId: string, messages: readonly QueuedMessage[]): () => void {
     const store = this.registry.getOrCreateActive(sessionId);
     store.dispatching ??= new Map();
@@ -110,36 +95,6 @@ export class SessionDomainService extends EventEmitter {
     this.registry.getExisting(sessionId)?.dispatching?.delete(message);
   }
 
-  holdMessageForAdmission(message: QueuedMessage): () => void {
-    this.submittedOptions.set(message, {
-      settings: { ...message.settings },
-      voiceMode: message.voiceMode,
-    });
-    let resolve!: () => void;
-    const pending = new Promise<void>((done) => {
-      resolve = done;
-    });
-    this.pendingAdmissions.set(message, pending);
-    return () => {
-      this.pendingAdmissions.delete(message);
-      resolve();
-    };
-  }
-
-  waitForMessageAdmission(
-    sessionId: string,
-    messageId: string
-  ): { settled: Promise<void>; message: QueuedMessage } | undefined {
-    const message = this.registry
-      .getExisting(sessionId)
-      ?.queue.find((queued) => queued.id === messageId);
-    const settled = message ? this.pendingAdmissions.get(message) : undefined;
-    return message && settled ? { settled, message } : undefined;
-  }
-
-  isMessageAdmissionPending(message: QueuedMessage): boolean {
-    return this.pendingAdmissions.has(message);
-  }
   private readonly registry = new SessionStoreRegistry();
   private readonly retention = new SessionStoreRetention(this.registry, (id) =>
     this.clearSession(id, { preserveRejections: true })
@@ -149,27 +104,8 @@ export class SessionDomainService extends EventEmitter {
   private readonly nowIso = () => new Date().toISOString();
   private readonly parityLogger = this.publisher.getParityLogger();
 
-  /** In-memory store for initial messages to auto-enqueue on first load_session */
-  private readonly initialMessages = new Map<string, string>();
-  // Retain publication evidence through cancellation and ordinary store eviction.
-  private readonly publishedInitialMessages = new Map<string, string>();
-
   hasPendingUpdateWork(): boolean {
-    return this.initialMessages.size > 0 || this.registry.hasQueuedWork();
-  }
-
-  storeInitialMessage(sessionId: string, text: string): void {
-    applicationUpdateAdmission.assertOpen();
-    this.initialMessages.set(sessionId, text);
-  }
-
-  consumeInitialMessage(sessionId: string): string | null {
-    const text = this.initialMessages.get(sessionId);
-    if (text !== undefined) {
-      this.initialMessages.delete(sessionId);
-      return text;
-    }
-    return null;
+    return this.registry.hasQueuedWork();
   }
 
   private readonly runtimeMachine = new SessionRuntimeMachine(
@@ -251,17 +187,6 @@ export class SessionDomainService extends EventEmitter {
       errorMessage,
     });
   }
-  rejectQueuedAdmission(sessionId: string, message: QueuedMessage, errorMessage: string): void {
-    const store = this.registry.getExisting(sessionId);
-    if (store && removeQueuedMessage(store, message.id, { expectedMessage: message })) {
-      this.recordRecentMessageRejection(sessionId, {
-        ...buildMessageFailure(sessionId, message, errorMessage),
-        submittedOptions: this.submittedOptions.get(message),
-        state: MessageState.REJECTED,
-      });
-    }
-  }
-
   failMessage(
     sessionId: string,
     message: QueuedMessage,
@@ -280,7 +205,6 @@ export class SessionDomainService extends EventEmitter {
     }
     this.recordRecentMessageRejection(sessionId, {
       ...buildMessageFailure(sessionId, message, errorMessage),
-      submittedOptions: this.submittedOptions.get(message),
     });
   }
 
@@ -365,20 +289,6 @@ export class SessionDomainService extends EventEmitter {
     return { position: result.position + (store.dispatching?.size ?? 0) };
   }
 
-  enqueueInitialMessage(
-    sessionId: string,
-    message: QueuedMessage
-  ): { position: number } | { error: string } | null {
-    if (this.publishedInitialMessages.has(sessionId)) {
-      return null;
-    }
-    const result = this.enqueue(sessionId, message);
-    if (!('error' in result)) {
-      this.publishedInitialMessages.set(sessionId, message.id);
-    }
-    return result;
-  }
-
   removeQueuedMessage(
     sessionId: string,
     messageId: string,
@@ -405,15 +315,11 @@ export class SessionDomainService extends EventEmitter {
   peekNextMessage(sessionId: string): QueuedMessage | undefined {
     const store = this.registry.getOrCreate(sessionId);
     const message = peekNext(store);
-    return message && !this.pendingAdmissions.has(message) ? message : undefined;
+    return message;
   }
 
   dequeueNext(sessionId: string, options?: { publish?: boolean }): QueuedMessage | undefined {
     const store = this.registry.getOrCreateActive(sessionId);
-    const head = store.queue[0];
-    if (head && this.pendingAdmissions.has(head)) {
-      return undefined;
-    }
     const next = dequeueNext(store);
     if (next && options?.publish !== false) {
       this.publisher.forwardQueue(store);
@@ -480,10 +386,6 @@ export class SessionDomainService extends EventEmitter {
   ): void {
     store.dispatching?.delete(message);
     const committed = commitSentUserMessageWithOrder(store, message, order);
-    const optionsAtAdmission = this.submittedOptions.get(message);
-    if (optionsAtAdmission) {
-      this.submittedOptions.set(committed, optionsAtAdmission);
-    }
     if (isHumanQueuedMessage(message)) {
       this.emit('action_source_changed', { sessionId: store.sessionId });
       this.emit('user_message_committed', { sessionId: store.sessionId });
@@ -692,7 +594,6 @@ export class SessionDomainService extends EventEmitter {
 
   clearQueuedWork(sessionId: string, options?: { emitSnapshot?: boolean }): void {
     this.emit('action_source_changed', { sessionId, cancelPending: true });
-    this.initialMessages.delete(sessionId);
     // Cleanup must not revive a deleted or preservation-only session.
     const store = this.registry.getExisting(sessionId);
     if (!store) {
@@ -789,22 +690,7 @@ export class SessionDomainService extends EventEmitter {
     options?: { preserveRejections?: boolean; permanentlyDeleted?: boolean }
   ): void {
     this.retention.cancel(sessionId);
-    const initialMessageId = this.publishedInitialMessages.get(sessionId);
-    const queuedMessages =
-      initialMessageId === undefined ? [] : this.registry.getQueueSnapshot(sessionId);
-    const hasPendingInitialMessage = queuedMessages.some(
-      (message) => message.id === initialMessageId
-    );
-    // Inactive-viewer cleanup must not discard a task still waiting for workspace setup.
-    const preserveQueue =
-      hasPendingInitialMessage && options?.preserveRejections && !options.permanentlyDeleted;
-    this.initialMessages.delete(sessionId);
     this.registry.clearSession(sessionId, options);
-    if (preserveQueue) {
-      this.registry.getOrCreateActive(sessionId).queue = queuedMessages;
-    } else if (hasPendingInitialMessage) {
-      this.publishedInitialMessages.delete(sessionId);
-    }
     // Lets retained provider-history projections start their expiry.
     this.emit('session_cleared', sessionId);
     if (options?.permanentlyDeleted) {
@@ -813,8 +699,6 @@ export class SessionDomainService extends EventEmitter {
   }
 
   clearAllSessions(): void {
-    this.initialMessages.clear();
-    this.publishedInitialMessages.clear();
     this.historyFences.clear();
     this.retention.cancelAll();
     this.registry.clearAllSessions();
@@ -822,7 +706,6 @@ export class SessionDomainService extends EventEmitter {
 
   /** Call only after durable deletion; ordinary store eviction must retain this fence. */
   forgetProviderHistoryIdentity(sessionId: string): void {
-    this.publishedInitialMessages.delete(sessionId);
     this.historyFences.forget(sessionId);
     sessionResumeFences.forget(sessionId);
     this.emit('session_permanently_deleted', sessionId);
@@ -841,17 +724,22 @@ export class SessionDomainService extends EventEmitter {
     return () => Boolean(store && this.registry.isCurrentStore(sessionId, store));
   }
 
+  projectHumanQueue(sessionId: string, revision: number, messages: QueuedMessage[]) {
+    const store = this.registry.getOrCreateActive(sessionId);
+    if (!projectHumanQueue(store, revision, messages)) {
+      return;
+    }
+    this.emit('action_source_changed', { sessionId });
+    this.publisher.forwardQueue(store);
+  }
+
   getQueueSnapshot(sessionId: string): QueuedMessage[] {
     return this.registry.getQueueSnapshot(sessionId);
   }
 
   takeQueuedMessages(sessionId: string, messages: readonly QueuedMessage[]): boolean {
     const store = this.registry.getOrCreateActive(sessionId);
-    if (
-      messages.some(
-        (message) => !store.queue.includes(message) || this.pendingAdmissions.has(message)
-      )
-    ) {
+    if (messages.some((message) => !store.queue.includes(message))) {
       return false;
     }
     const selected = new Set(messages);
@@ -866,9 +754,7 @@ export class SessionDomainService extends EventEmitter {
       !store ||
       messages.length === 0 ||
       new Set(messages).size !== messages.length ||
-      messages.some(
-        (message, index) => store.queue[index] !== message || this.pendingAdmissions.has(message)
-      )
+      messages.some((message, index) => store.queue[index] !== message)
     ) {
       return false;
     }
@@ -957,7 +843,6 @@ export class SessionDomainService extends EventEmitter {
     }
   ): void {
     const store = this.registry.getOrCreateActive(sessionId);
-    retainSubmissionOptions(store, transcript, this.submittedOptions);
     store.transcript = [...transcript].sort(messageSort);
     rebuildTranscriptIndex(store);
     setNextOrderFromTranscript(store);

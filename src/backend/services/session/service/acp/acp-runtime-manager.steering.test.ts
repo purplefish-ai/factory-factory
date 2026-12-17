@@ -18,7 +18,7 @@ import {
   exitChildAfterSigterm,
   type MockChildProcess,
 } from './acp-runtime-manager.test-helpers';
-import { AcpSteeringTimeoutError } from './acp-steering';
+import { AcpSteeringNotSentError, AcpSteeringTimeoutError } from './acp-steering';
 
 const input = [{ type: 'text' as const, text: 'Focus on the failing test first.' }];
 
@@ -45,6 +45,33 @@ describe('ACP runtime steering', () => {
     const prompt = manager.sendPrompt('session', [{ type: 'text', text: 'Original task' }]);
     return { manager, handle, pending, prompt };
   }
+
+  it.each(['owner', 'authority', 'prepare'])(
+    'classifies a failed %s check as unsent before steering',
+    async (failure) => {
+      const { manager, pending, prompt } = await runningSession();
+      const fail = () => {
+        throw new Error('changed');
+      };
+      manager.configureDataOwner({
+        id: 'owner',
+        assertCurrent: failure === 'owner' ? fail : () => undefined,
+        ensureExclusive: async () => 'available',
+        requiresExistingConversation: async () => false,
+        preparePrompt: async () => (failure === 'prepare' ? fail() : fail),
+        reserve: async () => ({ register: async () => undefined, release: async () => undefined }),
+      });
+      try {
+        await expect(manager.steerSession('session', input)).rejects.toBeInstanceOf(
+          AcpSteeringNotSentError
+        );
+        expect(mockExtMethod).not.toHaveBeenCalled();
+      } finally {
+        pending.resolve({ stopReason: 'end_turn' });
+        await prompt;
+      }
+    }
+  );
 
   it('blocks updates while a steering receipt outlives its turn', async () => {
     const { manager, pending, prompt } = await runningSession();
@@ -165,6 +192,48 @@ describe('ACP runtime steering', () => {
     expect(mockExtMethod).not.toHaveBeenCalled();
     pending.resolve({ stopReason: 'end_turn' });
     await prompt;
+  });
+
+  it('waits for durable steering and accepts late evidence without stopping the original turn', async () => {
+    const { manager, pending, prompt, handle } = await runningSession();
+    const armed = Promise.withResolvers<void>();
+    const receipt = Promise.withResolvers<unknown>();
+    mockExtMethod.mockReturnValue(receipt.promise);
+    const ambiguous = vi.fn().mockResolvedValue(undefined);
+    const steeringOutcome = vi.fn().mockResolvedValue(undefined);
+    vi.useFakeTimers();
+    try {
+      const steering = manager
+        .steerSession('session', input, {
+          preserveRuntimeOnTimeout: true,
+          observePrompt: () => ({
+            lifecycleGeneration: 1,
+            createObservation: () => ({
+              beforeSend: () => armed.promise,
+              assertCurrent: vi.fn(),
+              outcome: vi.fn(),
+              ambiguous,
+              steeringOutcome,
+            }),
+          }),
+        })
+        .catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mockExtMethod).not.toHaveBeenCalled();
+      armed.resolve();
+      await vi.advanceTimersByTimeAsync(10_001);
+      expect(await steering).toBeInstanceOf(AcpSteeringTimeoutError);
+      expect(ambiguous).toHaveBeenCalledOnce();
+      expect(handle.isPromptInFlight).toBe(true);
+      expect(handle.connection.close).not.toHaveBeenCalled();
+      receipt.resolve({ outcome: 'injected' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(steeringOutcome).toHaveBeenCalledExactlyOnceWith('injected');
+    } finally {
+      pending.resolve({ stopReason: 'end_turn' });
+      await prompt;
+      vi.useRealTimers();
+    }
   });
 
   it('terminates a runtime with a hung steer before releasing input ownership', async () => {

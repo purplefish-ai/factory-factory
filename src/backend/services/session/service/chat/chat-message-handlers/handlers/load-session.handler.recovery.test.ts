@@ -17,12 +17,11 @@ const mocks = vi.hoisted(() => ({
   clearHistoryRetryCooldown: vi.fn(),
   markHistoryHydrated: vi.fn(),
   replaceTranscript: vi.fn(),
-  consumeInitialMessage: vi.fn(),
   enqueue: vi.fn(),
   getCachedCommands: vi.fn(),
   loadClaudeSessionHistory: vi.fn(),
   loadCodexSessionHistory: vi.fn(),
-  tryDispatchNextMessage: vi.fn(),
+  projectQueue: vi.fn(),
 }));
 
 vi.mock('@/backend/services/session/resources/agent-session.accessor', () => ({
@@ -59,7 +58,6 @@ vi.mock('@/backend/services/session/service/store/session-domain.service', () =>
     clearHistoryRetryCooldown: mocks.clearHistoryRetryCooldown,
     markHistoryHydrated: mocks.markHistoryHydrated,
     replaceTranscript: mocks.replaceTranscript,
-    consumeInitialMessage: mocks.consumeInitialMessage,
     enqueue: mocks.enqueue,
   },
 }));
@@ -118,7 +116,7 @@ function matchingToolResult(): ChatMessage {
 
 async function loadSession(): Promise<void> {
   const handler = createLoadSessionTestHandler({
-    tryDispatchNextMessage: mocks.tryDispatchNextMessage,
+    projectQueue: mocks.projectQueue,
   });
 
   await handler({
@@ -158,7 +156,6 @@ describe('load session tool-call recovery', () => {
       }),
     });
     mocks.getCachedCommands.mockResolvedValue([]);
-    mocks.consumeInitialMessage.mockReturnValue(null);
   });
 
   it('finalizes an unmatched historical tool call when loading a stopped session', async () => {

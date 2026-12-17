@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { type AppRouter, trpc } from '@/client/data/trpc';
 import type { SessionAccountChoice } from '@/client/features/session-selection';
 import { runInBackground } from '@/client/lib/background-task';
+import { discardPendingSession } from './pending-submission-storage';
 
 type CreateSessionInput = inferRouterInputs<AppRouter>['session']['createAndStartSession'];
 interface CreatedSession {
@@ -81,6 +82,11 @@ export function useSessionCollectionCommands({
     },
   });
   const deleteSession = trpc.session.deleteSession.useMutation({
+    onSuccess: ({ storageScope }, { id }) =>
+      runInBackground(
+        discardPendingSession(storageScope, id),
+        'Could not clear pending messages for the deleted chat.'
+      ),
     onMutate: async ({ id }) => {
       // Capture before cancellation yields: this hook can render another workspace meanwhile.
       const operationWorkspaceId = workspaceId ?? '';
@@ -158,6 +164,7 @@ export function useSessionCollectionCommands({
         ...getWorkspaceCreationDefaults(sessions, workspaceProvider),
         name,
         initialMessage: prompt,
+        initialSubmissionId: crypto.randomUUID(),
         initialPrompt: '',
       };
     },

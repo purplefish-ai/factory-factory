@@ -28,7 +28,8 @@ What the sandbox does not contain:
     docker, and scp, sftp or ssh run by absolute path.
   - OpenSSH reads ~/.ssh from the real home directory, and the macOS keychain
     is readable by any process: not a boundary against a hostile agent.
-  - Outside --workspace a SIGKILLed launcher's server keeps running until --clean.
+  - With --workspace a detached supervisor watches the launcher over IPC and
+    stops the server if the launcher dies. Otherwise SIGKILL requires --clean.
   - A managed Codex account drops CODEX_PATH, so the real Codex binary runs,
     without a credential.
 

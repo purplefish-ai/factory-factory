@@ -2,8 +2,9 @@ import { type ConcurrencyLimit, createConcurrencyLimit } from '@/backend/lib/con
 import { WorkspaceInitFenceError } from '@/backend/lib/workspace-init-fence-error';
 import { createLogger } from '@/backend/services/logger.service';
 import { type AcpRuntimeManager, PromptTimeoutError } from '@/backend/services/session/service/acp';
+import type { AcpPromptGuard } from '@/backend/services/session/service/acp/acp-runtime-manager';
+import type { AcpSteeringOptions } from '@/backend/services/session/service/acp/acp-steering';
 import type { SessionLifecycleWorkspaceBridge } from '@/backend/services/session/service/bridges';
-import type { SessionCallerGuard } from '@/backend/services/session/service/bridges';
 import { schedulePRDiscovery } from '@/backend/services/session/service/delivery/session-pr-discovery.service';
 import {
   isTurnAlreadyInProgressError,
@@ -95,11 +96,7 @@ export class SessionService {
   async steerSessionMessage(
     sessionId: string,
     content: string | AgentContentItem[],
-    options?: {
-      preserveRuntimeOnTimeout?: boolean;
-      onLateInjected?: () => Promise<void>;
-      onLateNotInjected?: () => Promise<void>;
-    }
+    options?: AcpSteeringOptions
   ): Promise<{ outcome: 'injected' | 'promptRequired' }> {
     const generation = this.lifecycleGate.getGeneration(sessionId);
     if (this.eventAuthority) {
@@ -111,13 +108,16 @@ export class SessionService {
       typeof content === 'string'
         ? [{ type: 'text' as const, text: content }]
         : this.toContentBlocks(content, client?.supportsImages() ?? false);
-    return this.runtimeManager.steerSession(sessionId, prompt, ...(options ? [options] : []));
+    const steering = options?.observePrompt
+      ? { ...options, lifecycleGeneration: generation }
+      : options;
+    return this.runtimeManager.steerSession(sessionId, prompt, ...(steering ? [steering] : []));
   }
 
   async sendSessionMessage(
     sessionId: string,
     content: string | AgentContentItem[],
-    guard?: SessionCallerGuard
+    guard?: AcpPromptGuard
   ): Promise<void> {
     const generation = this.lifecycleGate.getGeneration(sessionId);
     if (this.eventAuthority) {
@@ -207,7 +207,7 @@ export class SessionService {
     sessionId: string,
     prompt: ContentBlock[],
     generation: number,
-    guard?: SessionCallerGuard
+    guard?: AcpPromptGuard
   ): Promise<string> {
     return this.withSerializedAcpPrompt(sessionId, async () => {
       if (this.eventAuthority) {
@@ -296,7 +296,7 @@ export class SessionService {
     sessionId: string,
     prompt: ContentBlock[],
     permit?: EventInitialPermit,
-    guard?: SessionCallerGuard
+    guard?: AcpPromptGuard
   ): Promise<string> {
     const stopGeneration = this.lifecycleGate.getGeneration(sessionId);
     const minutes = permit
@@ -324,7 +324,9 @@ export class SessionService {
     }
 
     try {
-      const observed = this.initialObservation(sessionId, stopGeneration, permit);
+      const observed = permit
+        ? this.initialObservation(sessionId, stopGeneration, permit)
+        : guard?.observePrompt?.(prompt, stopGeneration);
       const result = await this.sendRuntimePrompt(sessionId, prompt, timeoutMs, observed, guard);
       promptCompleted = true;
       completedReply = result.stopReason === 'end_turn';
@@ -404,7 +406,7 @@ export class SessionService {
     prompt: ContentBlock[],
     timeoutMs: number | undefined,
     observed?: import('@/backend/services/session/service/acp/acp-runtime-manager').ObservedAcpPrompt,
-    guard?: SessionCallerGuard
+    guard?: AcpPromptGuard
   ) {
     if (guard) {
       return this.runtimeManager.sendPrompt(sessionId, prompt, timeoutMs, observed, guard);

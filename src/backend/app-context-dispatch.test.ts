@@ -61,7 +61,19 @@ function setupInitialization(services: ReturnType<typeof createGraph>['services'
     worktreePath: '/tmp/existing-worktree',
     mode: 'MANUAL',
     project: { id: 'project', defaultBranch: 'main' },
-    creationMetadata: { initialPrompt: 'Implement the issue' },
+    creationMetadata: null,
+  });
+  // The initial admission already committed and was projected before this retry.
+  sessionDomainService.enqueue('session-init', {
+    id: 'initial-workspace-workspace-init',
+    text: 'Implement the issue',
+    timestamp: new Date().toISOString(),
+    settings: {
+      selectedModel: null,
+      reasoningEffort: null,
+      thinkingEnabled: false,
+      planModeEnabled: false,
+    },
   });
   vi.spyOn(services.workspaceDataService, 'findByIdWithProject').mockResolvedValue(workspace);
   vi.spyOn(services.workspaceDataService, 'findById').mockResolvedValue(unsafeCoerce(workspace));
@@ -278,7 +290,7 @@ describe('application queue producer composition', () => {
       forbidden
     );
     vi.spyOn(sessionDispatchService, 'tryDispatchNextMessage').mockImplementation(forbidden);
-    for (const method of ['finishLoad', 'emitDelta', 'consumeInitialMessage', 'enqueue'] as const) {
+    for (const method of ['finishLoad', 'emitDelta', 'enqueue'] as const) {
       vi.spyOn(sessionDomainService, method).mockImplementation(forbidden);
     }
     vi.spyOn(userSettingsService, 'get').mockResolvedValue(
@@ -325,7 +337,6 @@ describe('application queue producer composition', () => {
         shutdown: vi.fn(async () => undefined),
         tryDispatchNextMessage: dispatch,
       };
-      domain.storeInitialMessage('shared-load', `Initial ${label}`);
       return { label, services, domain, projection, emitted, delivered, dispatch };
     });
     for (const graph of graphs) {
@@ -352,8 +363,8 @@ describe('application queue producer composition', () => {
           }),
         ])
       );
-      expect(graph.delivered).toEqual([`Initial ${graph.label}`]);
-      expect(graph.dispatch).toHaveBeenCalledExactlyOnceWith('shared-load');
+      expect(graph.delivered).toEqual([]);
+      expect(graph.dispatch).not.toHaveBeenCalled();
     }
     expect(graphs[0]?.domain).not.toBe(graphs[1]?.domain);
     expect(graphs[0]?.services.sessionConfigService).not.toBe(

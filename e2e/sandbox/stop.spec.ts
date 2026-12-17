@@ -24,6 +24,13 @@ test('a user stops a turn mid-stream and the session accepts a new prompt', asyn
   await expect(chat.getByRole('tab', { name: /^Stopped\b/ })).toBeVisible();
   await expect(reply(conversation, 'Waiting at gate smoke-stop.')).toBeVisible();
 
+  // Killing the gated adapter gives no terminal receipt. Keep the interrupted
+  // prompt visible until the user chooses to proceed without issuing it again.
+  const review = page.getByRole('region', { name: 'Message delivery' });
+  await expect(review.getByText(prompt, { exact: true })).toBeVisible();
+  await review.getByRole('button', { name: 'Continue without resending' }).click();
+  await expect(review).toHaveCount(0);
+
   // The stopped session takes the next prompt, answers it, and shows the stopped turn as before.
   const next = 'Stopfinch speaks again after the stop';
   await sendMessage(page, next);

@@ -68,7 +68,7 @@ function summarize(session: UseChatWebSocketReturn): ChatSessionSummary {
     pendingRequestId:
       session.pendingRequest.type === 'none' ? undefined : session.pendingRequest.request.requestId,
     queuedMessageCount: session.queuedMessages.length,
-    loadingSession: session.sessionStatus.phase === 'loading',
+    loadingSession: session.sessionStatus.phase === 'loading' || session.deliveryReady === false,
     isRestartingSession: session.isRestartingSession,
   };
 }

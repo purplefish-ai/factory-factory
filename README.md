@@ -89,9 +89,10 @@ Then:
 
 ## Updating
 
-Before replacing a server that keeps queued prompts in memory, follow the
-[queue drain and upgrade procedure](CONTRIBUTING.md#upgrading-a-server-with-in-memory-prompt-queues)
-to avoid losing pending work.
+**Upgrading from 0.5.18 or earlier?** Pause new submissions and
+[drain the running server](CONTRIBUTING.md#upgrading-a-server-with-in-memory-prompt-queues)
+before updating. A database backup cannot recover messages that were still in
+memory when the old server stopped.
 
 When a newer stable release is available, the app shows a release notice.
 Supported installations include an **Update** button; other installations show a
@@ -159,6 +160,29 @@ Project (a local git repository)
     ├── Agent sessions (Claude or Codex over ACP)
     └── Terminal, files, changes, and pull request state
 ```
+
+### Queued messages and uncertain delivery
+
+These controls are part of the upcoming 0.6.0 release. In 0.5.18, queued
+messages stay in memory and are lost when the server exits.
+
+Once the server accepts a message, you can close the tab. The server keeps the
+message and its attachments across restarts and sends it when the session is
+ready.
+
+If you see **Delivery unknown**, check the agent's work before deciding. An
+interrupted request may already have changed files or run a command. When the
+server cannot confirm an earlier send, later messages in that session wait.
+Other sessions can continue.
+
+- **Continue without resending** leaves the earlier result unknown and lets the
+  queue proceed once all uncertainties are resolved.
+- **Send again** starts a new attempt. It can repeat the earlier action.
+- **Discard local copy** removes a draft whose acceptance the browser could not
+  confirm. It cannot cancel work the server already accepted.
+
+After restoring a backup, review the waiting messages and cancel any that
+already ran before choosing **Resume waiting messages**.
 
 ### Local Claude accounts
 

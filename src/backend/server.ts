@@ -53,7 +53,6 @@ import {
 import { createWorkspaceFileDownloadRouter } from './routers/workspace-file-download.router';
 import { appRouter, createContext } from './trpc/index';
 import type { ServerInstance } from './types/server-instance';
-
 const MAX_PORT = 65_535;
 
 export { createApplication, disposeApplication } from './app-context';
@@ -426,6 +425,7 @@ export function createServer(application: Application, requestedPort?: number): 
     periodicTaskService.start();
     services.worktreeTrashReclaimer.start();
     services.agentRuntime?.start();
+    services.humanPrompts?.start();
     // Provisioning (git, startup script, agent session) can take minutes, so it
     // must not hold back readiness. `stopPeriodicCleanup` drains it.
     reconciliationService.startNewWorkspaceInitialization();

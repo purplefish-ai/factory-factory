@@ -1,49 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { sessionCommandFactories } from '@/backend/services/session';
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
-import { deferred } from '@/test-utils/deferred';
 import { createChatCommandRegistry } from './chat-message-router';
 import { createChatRouterServices } from './chat-message-router.test-helpers';
-
-it('returns later provider failure to the per-request outcome callback', async () => {
-  const services = createChatRouterServices(sessionCommandFactories);
-  let fail!: (error: Error) => void;
-  const turn = new Promise<void>((_resolve, reject) => {
-    fail = reject;
-  });
-  const sendSessionMessage = vi.fn(() => turn);
-  const registry = createChatCommandRegistry({
-    ...services,
-    runtime: { isSessionRunning: () => true },
-    prompt: { sendSessionMessage },
-  });
-  const content = [
-    { type: 'text', text: 'original text' },
-    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'aGVsbG8=' } },
-  ];
-  const outcomeReported = deferred();
-  const onAsyncOutcome = vi.fn(() => outcomeReported.resolve());
-  expect(
-    await registry.user_input(
-      { sessionId: 'recovery-session', workingDir: '/tmp', onAsyncOutcome },
-      { type: 'user_input', content }
-    )
-  ).toEqual({ replies: [] });
-  expect(services.eventBus.publishToSession).not.toHaveBeenCalled();
-  const cause = new Error('provider disconnected');
-  fail(cause);
-  await outcomeReported.promise;
-  expect(onAsyncOutcome).toHaveBeenCalledExactlyOnceWith({
-    replies: [
-      {
-        type: 'error',
-        error: { kind: 'user_input_failed', sessionId: 'recovery-session', content, cause },
-      },
-    ],
-  });
-  expect(services.eventBus.publishToSession).not.toHaveBeenCalled();
-  expect(sendSessionMessage).toHaveBeenCalledTimes(1);
-});
 
 describe('socket-free command registry', () => {
   it('uses the supplied application capabilities for every migrated command', async () => {
@@ -104,32 +63,33 @@ it('routes execution commands using injected application capabilities and typed 
     userResume: vi.fn().mockResolvedValue(undefined),
   };
   const domain = {
-    existingSubmission: vi.fn(),
-    rejectQueuedAdmission: vi.fn(),
-    hasQueuedMessage: vi.fn(() => true),
-    holdMessageForAdmission: vi.fn(() => vi.fn()),
-    waitForMessageAdmission: vi.fn(),
     markError: vi.fn(),
-    rejectMessage: vi.fn(),
-    enqueue: vi.fn(() => ({ position: 0 })),
     emitDelta: vi.fn(),
-    removeQueuedMessage: vi.fn(() => true),
   };
   const lifecycle = {
     getSessionOptions: vi.fn().mockResolvedValue({ workspaceStatus: 'READY' }),
     stopSession: vi.fn().mockResolvedValue(undefined),
   };
   const clearPendingRequest = vi.fn();
-  const humanMessageAccepted = vi.fn().mockResolvedValue(undefined);
+  const submitHuman = vi.fn().mockResolvedValue({
+    result: 'inserted',
+    position: 0,
+    current: { message: { id: 'queued', text: 'human', settings: {} } },
+  });
+  const cancelHuman = vi.fn().mockResolvedValue('cancelled');
   const tryDispatchNextMessage = vi.fn().mockResolvedValue(undefined);
   const setManualDispatchResume = vi.fn();
-  const sendSessionMessage = vi.fn().mockResolvedValue(undefined);
   const getOrCreateSessionClient = vi.fn().mockResolvedValue(undefined);
   const registry = createChatCommandRegistry({
     ...createChatRouterServices(sessionCommandFactories),
-    execution: { backgroundDelivery, domain, lifecycle, clearPendingRequest, humanMessageAccepted },
-    runtime: { isSessionRunning: () => true },
-    prompt: { sendSessionMessage },
+    execution: {
+      backgroundDelivery,
+      domain,
+      lifecycle,
+      clearPendingRequest,
+      submitHuman,
+      cancelHuman,
+    },
     startup: { getSessionClient: vi.fn(), getOrCreateSessionClient },
     permission: { respondToPermission: vi.fn() },
     dispatch: {
@@ -143,13 +103,27 @@ it('routes execution commands using injected application capabilities and typed 
     replies: [],
   });
   expect(await registry.user_input(context, { type: 'user_input', text: 'direct' })).toEqual({
-    replies: [],
+    replies: [
+      {
+        type: 'error',
+        error: { kind: 'queue_input_invalid', reason: expect.stringMatching(/upgrade/i) },
+      },
+    ],
   });
   expect(
-    await registry.queue_message(context, { type: 'queue_message', id: 'queued', text: 'human' })
+    await registry.queue_message(context, {
+      type: 'queue_message',
+      capability: 'durable-human-prompts-v1',
+      generation: 'generation',
+      id: 'queued',
+      text: 'human',
+    })
   ).toEqual({ replies: [] });
   expect(
-    registry.remove_queued_message(context, { type: 'remove_queued_message', messageId: 'queued' })
+    await registry.remove_queued_message(context, {
+      type: 'remove_queued_message',
+      messageId: 'queued',
+    })
   ).toEqual({ replies: [] });
   expect(
     await registry.resume_queued_messages(context, { type: 'resume_queued_messages' })
@@ -159,20 +133,18 @@ it('routes execution commands using injected application capabilities and typed 
     'injected-execution',
     expect.objectContaining({ model: 'requested' })
   );
-  expect(sendSessionMessage).toHaveBeenCalledWith('injected-execution', 'direct');
-  expect(humanMessageAccepted).toHaveBeenCalledTimes(2);
-  expect(humanMessageAccepted).toHaveBeenNthCalledWith(1, 'injected-execution', expect.any(Date));
-  expect(humanMessageAccepted).toHaveBeenNthCalledWith(2, 'injected-execution', expect.any(Date));
-  expect(domain.enqueue).toHaveBeenCalledWith(
-    'injected-execution',
-    expect.objectContaining({ id: 'queued', text: 'human' })
+  expect(submitHuman).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      sessionId: 'injected-execution',
+      message: expect.objectContaining({ id: 'queued', text: 'human' }),
+    })
   );
-  expect(domain.removeQueuedMessage).toHaveBeenCalledWith('injected-execution', 'queued');
+  expect(cancelHuman).toHaveBeenCalledWith('injected-execution', 'queued');
   expect(domain.emitDelta).toHaveBeenCalledTimes(2);
   expect(setManualDispatchResume).toHaveBeenCalledWith('injected-execution', true);
   expect(lifecycle.stopSession).toHaveBeenCalledWith('injected-execution', { reason: 'USER_STOP' });
   expect(clearPendingRequest).toHaveBeenCalledWith('injected-execution');
   expect(tryDispatchNextMessage).toHaveBeenCalledTimes(3);
-  expect(backgroundDelivery.userResume).toHaveBeenCalledTimes(4);
-  expect(backgroundDelivery.userResume).toHaveBeenNthCalledWith(4, 'injected-execution', guard);
+  expect(backgroundDelivery.userResume).toHaveBeenCalledTimes(3);
+  expect(backgroundDelivery.userResume).toHaveBeenNthCalledWith(3, 'injected-execution', guard);
 });

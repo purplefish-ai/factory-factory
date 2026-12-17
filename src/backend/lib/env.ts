@@ -114,3 +114,8 @@ export function consumeDataOwnerHandoff(): string | undefined {
   delete process.env.FF_DATA_OWNER;
   return token || undefined;
 }
+
+/** Windows ownership checks run in both the CLI and the backend. */
+export function windowsSystemRoot() {
+  return process.env.SystemRoot;
+}

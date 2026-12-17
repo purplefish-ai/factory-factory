@@ -31,7 +31,13 @@ import type { SessionUpdate } from '@/shared/acp-protocol/sdk-types';
 import { withAutoStubs } from '@/test-utils/auto-stub';
 
 const sid = 'session';
-const submission = { type: 'queue_message', id: 'original', text: 'read the file' } as const;
+const submission = {
+  type: 'queue_message',
+  generation: 'generation',
+  capability: 'durable-human-prompts-v1',
+  id: 'original',
+  text: 'read the file',
+} as const;
 
 function receive(state: ChatState, frame: unknown) {
   const parsed = parseChatServerMessage(JSON.parse(JSON.stringify(frame)));
@@ -150,6 +156,28 @@ it.each([
       }
     };
     const submit = createQueueMessageHandler({
+      submitHuman: async ({ sessionId, message }) => {
+        const duplicate = domain.hasQueuedMessage(sessionId, message.id);
+        if (!duplicate) {
+          domain.enqueue(sessionId, message);
+        }
+        return {
+          result: duplicate ? 'duplicate' : 'inserted',
+          position: 0,
+          current: {
+            sessionId,
+            messageId: message.id,
+            message,
+            revision: 0,
+            attemptId: null,
+            sequence: 1,
+            position: 1,
+            retryAt: null,
+            groupId: null,
+            disposition: 'queued',
+          },
+        };
+      },
       domain,
       backgroundDelivery: {
         captureResumeGuard: () => () => true,

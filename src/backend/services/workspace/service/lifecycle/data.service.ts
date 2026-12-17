@@ -59,6 +59,8 @@ class WorkspaceDataService {
   }
 
   readonly findById = (id: string) => workspaceAccessor.findById(id);
+  readonly bindInitialInstruction: typeof workspaceAccessor.bindInitialInstruction = (...args) =>
+    workspaceAccessor.bindInitialInstruction(...args);
   readonly findInitialMessageContext = (id: string) =>
     workspaceDetailReadAccessor.findInitialMessageContext(id);
   readonly findMetadataContext = (id: string) => workspaceMetadataAccessor.findContext(id);

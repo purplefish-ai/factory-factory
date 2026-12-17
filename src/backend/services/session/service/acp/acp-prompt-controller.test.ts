@@ -170,6 +170,63 @@ describe('AcpPromptController', () => {
     }
   });
 
+  it('escalates an observed timeout and accepts a late terminal response', async () => {
+    vi.useFakeTimers();
+    const result = Promise.withResolvers<{ stopReason: 'cancelled' }>();
+    const connection = {
+      prompt: vi.fn(() => result.promise),
+      cancel: vi.fn().mockResolvedValue(undefined),
+    };
+    const handle = createTestProcessHandle({ connection });
+    const observation = {
+      assertCurrent: vi.fn(),
+      beforeSend: vi.fn().mockResolvedValue(undefined),
+      ambiguous: vi.fn().mockResolvedValue(undefined),
+      outcome: vi.fn().mockResolvedValue(undefined),
+      unsent: vi.fn(),
+    };
+    try {
+      const sending = controller
+        .sendPrompt(sessionId, handle, prompt, 100, observation)
+        .catch((error) => error);
+      await vi.advanceTimersByTimeAsync(100);
+      await expect(sending).resolves.toBeInstanceOf(PromptTimeoutError);
+      expect(connection.cancel).toHaveBeenCalledOnce();
+      expect(observation.ambiguous).toHaveBeenCalledOnce();
+      result.resolve({ stopReason: 'cancelled' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(observation.outcome).toHaveBeenCalledWith({
+        result: 'CANCELLED',
+        stopReason: 'cancelled',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('distinguishes stale authority after arming from a possibly sent prompt', async () => {
+    const connection = { prompt: vi.fn() };
+    const handle = createTestProcessHandle({ connection });
+    const observation = {
+      assertCurrent: vi
+        .fn()
+        .mockImplementationOnce(() => undefined)
+        .mockImplementation(() => {
+          throw new Error('stale');
+        }),
+      beforeSend: vi.fn().mockResolvedValue(undefined),
+      ambiguous: vi.fn().mockResolvedValue(undefined),
+      outcome: vi.fn(),
+      unsent: vi.fn().mockResolvedValue(undefined),
+    };
+    await expect(
+      controller.sendPrompt(sessionId, handle, prompt, 100, observation)
+    ).rejects.toThrow('stale');
+    expect(connection.prompt).not.toHaveBeenCalled();
+    expect(observation.unsent).toHaveBeenCalledOnce();
+    expect(observation.ambiguous).not.toHaveBeenCalled();
+  });
+
   it('stops the runtime after timed-out prompt cancellation fails', async () => {
     const connection = {
       prompt: vi.fn().mockReturnValue(new Promise(() => undefined)),

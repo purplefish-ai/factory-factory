@@ -24,10 +24,9 @@ const mocks = vi.hoisted(() => ({
   clearHistoryRetryCooldown: vi.fn(),
   markHistoryHydrated: vi.fn(),
   replaceTranscript: vi.fn(),
-  consumeInitialMessage: vi.fn(),
   enqueue: vi.fn(),
   getCachedCommands: vi.fn(),
-  tryDispatchNextMessage: vi.fn(),
+  projectQueue: vi.fn(),
 }));
 
 vi.mock('@/backend/services/session/resources/agent-session.accessor', () => ({
@@ -75,7 +74,6 @@ vi.mock('@/backend/services/session/service/store/session-domain.service', () =>
     clearHistoryRetryCooldown: mocks.clearHistoryRetryCooldown,
     markHistoryHydrated: mocks.markHistoryHydrated,
     replaceTranscript: mocks.replaceTranscript,
-    consumeInitialMessage: mocks.consumeInitialMessage,
     enqueue: mocks.enqueue,
   },
 }));
@@ -269,7 +267,7 @@ describe('load application history hydration', () => {
     vi.useRealTimers();
     vi.clearAllMocks();
     handler = createLoadSessionTestHandler({
-      tryDispatchNextMessage: mocks.tryDispatchNextMessage,
+      projectQueue: mocks.projectQueue,
     });
     const registry = new SessionStoreRegistry();
     mocks.canAttemptHistoryHydration.mockImplementation(
@@ -299,7 +297,6 @@ describe('load application history hydration', () => {
     mocks.getTranscriptSnapshot.mockReturnValue([]);
     mocks.isHistoryHydrated.mockReturnValue(true);
     mocks.getHistoryHydrationSource.mockReturnValue(undefined);
-    mocks.consumeInitialMessage.mockReturnValue(null);
     mocks.enqueue.mockReturnValue({ position: 0 });
     mocks.loadClaudeSessionHistory.mockResolvedValue({ status: 'not_found' });
     mocks.loadCodexSessionHistory.mockResolvedValue({ status: 'not_found' });
@@ -954,23 +951,5 @@ describe('load application history hydration', () => {
         { name: '/global-only', description: 'Global only' },
       ],
     });
-  });
-
-  it('auto-enqueues and dispatches initial message when present', async () => {
-    mockNewClaudeSession();
-    mocks.consumeInitialMessage.mockReturnValue('Take a screenshot of the app');
-
-    await loadSession('session-1', 'load-1');
-
-    expect(mocks.consumeInitialMessage).toHaveBeenCalledWith('session-1');
-    expect(mocks.enqueue).toHaveBeenCalledWith(
-      'session-1',
-      expect.objectContaining({ text: 'Take a screenshot of the app' })
-    );
-    expect(mocks.emitDelta).toHaveBeenCalledWith(
-      'session-1',
-      expect.objectContaining({ type: 'message_state_changed' })
-    );
-    expect(mocks.tryDispatchNextMessage).toHaveBeenCalledWith('session-1');
   });
 });

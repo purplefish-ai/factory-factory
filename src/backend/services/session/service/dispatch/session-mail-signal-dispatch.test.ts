@@ -61,6 +61,7 @@ function harness(
     complete: vi.fn().mockResolvedValue(undefined),
   };
   const dispatcher = new SessionDispatchService({
+    hasHumanHold: async () => false,
     eventAuthority,
     runtimeManager,
     configService: {

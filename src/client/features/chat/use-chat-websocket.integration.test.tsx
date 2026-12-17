@@ -2,12 +2,13 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getMutationKey } from '@trpc/react-query';
+import { observable } from '@trpc/server/observable';
 import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { createTrpcClient, trpc } from '@/client/data/trpc';
+import { trpc } from '@/client/data/trpc';
 import { LeftControls } from '@/client/features/chat/chat-input/components/input-controls';
 import { loadSettings, persistSettings } from '@/client/features/chat/chat-persistence';
 import type { AcpConfigOption } from '@/client/features/chat/reducer';
@@ -23,8 +24,12 @@ import {
   lastSocket,
 } from '@/hooks/fake-websocket.test-helpers';
 import { type ChatBarCapabilities, EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
+import { pendingStore } from './pending-submission-storage';
 import { SessionActivityIndicator } from './session-activity-indicator';
 
+vi.mock('./pending-submission-storage', () => ({
+  pendingStore: { list: vi.fn(async () => []), write: vi.fn(), remove: vi.fn() },
+}));
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
 
 const capabilities: ChatBarCapabilities = {
@@ -144,7 +149,33 @@ async function mount(initialCapabilities = capabilities) {
   document.body.appendChild(container);
   const root = createRoot(container);
   const queryClient = new QueryClient();
-  const client = createTrpcClient();
+  const client = trpc.createClient({
+    links: [
+      () =>
+        ({ op }) =>
+          observable((observer) => {
+            if (op.path !== 'session.promptStatus') {
+              observer.next({ result: { data: [] } });
+              observer.complete();
+              return;
+            }
+            observer.next({
+              result: {
+                data: {
+                  generation: 'generation',
+                  storageScope: 'local',
+                  capability: 'durable-human-prompts-v1',
+                  revision: 1,
+                  hold: null,
+                  attempts: [],
+                  submissions: [],
+                },
+              },
+            });
+            observer.complete();
+          }),
+    ],
+  });
   const render = (sessionId: string) =>
     root.render(
       <QueryClientProvider client={queryClient}>
@@ -828,4 +859,28 @@ describe('invalid chat frames', () => {
       consoleError.mockRestore();
     }
   });
+});
+
+it('does not send or clear the composer when saving a pending copy fails', async () => {
+  const harness = await mount();
+  const failed = new DOMException('Full', 'QuotaExceededError');
+  vi.mocked(pendingStore.write).mockRejectedValueOnce(failed);
+  await act(() => harness.chat.setInputDraft('draft with no space'));
+  await act(() => harness.chat.sendMessage('draft with no space'));
+  expect(harness.chat.inputDraft).toBe('draft with no space');
+  expect(harness.chat.pendingMessages.size).toBe(0);
+  expect(harness.socket.sent.map((raw) => JSON.parse(raw).type)).not.toContain('queue_message');
+});
+
+it('does not send a late storage completion on a replacement socket', async () => {
+  const harness = await mount();
+  const storage = Promise.withResolvers<void>();
+  vi.mocked(pendingStore.write).mockReturnValueOnce(storage.promise);
+  await act(() => harness.chat.setInputDraft('earlier connection'));
+  await act(() => harness.chat.sendMessage('earlier connection'));
+  await act(() => harness.socket.close());
+  const next = await harness.reconnect();
+  await act(() => storage.resolve());
+  expect(harness.chat.inputDraft).toBe('earlier connection');
+  expect(next.sent.map((raw) => JSON.parse(raw).type)).not.toContain('queue_message');
 });

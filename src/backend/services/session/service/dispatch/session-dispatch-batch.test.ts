@@ -1,10 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { createQueueMessageHandler } from '@/backend/services/session/service/chat/chat-message-handlers/handlers/queue-message.handler';
 import { sessionEventBus } from '@/backend/services/session/service/event-bus/session-event-bus';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import type { QueuedMessage } from '@/shared/acp-protocol';
-import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
-import { collectDispatchBatch } from './session-dispatch-batch';
+import { collectDispatchBatch, dispatchCollectedBatch } from './session-dispatch-batch';
 import { enqueue, harness, pendingCall } from './session-dispatch-harness.test-helpers';
 import { visibleIdsAfterEachEvent } from './session-dispatch-visibility.test-helpers';
 import type { SessionDispatchNotificationDeliveryService } from './session-dispatch.types';
@@ -12,44 +10,6 @@ import type { SessionDispatchNotificationDeliveryService } from './session-dispa
 afterEach(() => {
   sessionDomainService.clearAllSessions();
   vi.restoreAllMocks();
-});
-
-it('stops a ready batch before a message with pending human admission', async () => {
-  const first: QueuedMessage = {
-    id: 'first',
-    text: 'ready',
-    timestamp: '2026-11-04T00:00:00Z',
-    settings: {
-      selectedModel: null,
-      reasoningEffort: null,
-      thinkingEnabled: false,
-      planModeEnabled: false,
-    },
-  };
-  const second = { ...first, id: 'second' };
-  const release = sessionDomainService.holdMessageForAdmission(second);
-  sessionDomainService.enqueue('session', first);
-  sessionDomainService.enqueue('session', second);
-  try {
-    const batch = await collectDispatchBatch({
-      sessionId: 'session',
-      first,
-      notifications: unsafeCoerce<SessionDispatchNotificationDeliveryService>({
-        isMailSignalQuarantined: () => false,
-      }),
-      prepareBackground: vi.fn().mockResolvedValue(true),
-      isCurrent: () => true,
-    });
-    expect(batch.messages).toEqual([first]);
-    expect(sessionDomainService.takeQueuedPrefix('session', [first, second])).toBe(false);
-    expect(sessionDomainService.takeQueuedMessages('session', [second])).toBe(false);
-    expect(sessionDomainService.getQueueSnapshot('session')).toEqual([first, second]);
-    release();
-    expect(sessionDomainService.takeQueuedPrefix('session', [first, second])).toBe(true);
-    batch.release();
-  } finally {
-    release();
-  }
 });
 
 it.each(['hello', '/compact'])(
@@ -101,48 +61,6 @@ it.each(['hello', '/compact'])(
     batch.release();
   }
 );
-
-it('sends the original prompt once across queued, claimed, and committed retries', async () => {
-  const h = harness();
-  const context = { sessionId: 'session', workingDir: '/tmp' };
-  const message = { type: 'queue_message', id: 'original', text: 'only once' } as const;
-  const run = createQueueMessageHandler({
-    domain: sessionDomainService,
-    backgroundDelivery: {
-      captureResumeGuard: () => () => true,
-      userResume: async () => undefined,
-    },
-    tryDispatchNextMessage: async () => undefined,
-  });
-  await run(context, message);
-  await run(context, message);
-  const gate = pendingCall<QueuedMessage['settings']>();
-  h.configureQueuedMessage.mockImplementationOnce(gate.invoke);
-  const dispatch = h.dispatcher.tryDispatchNextMessage('session');
-  await gate.started;
-  try {
-    expect((await run(context, message)).replies).toMatchObject([
-      { newState: 'ACCEPTED', id: 'original' },
-    ]);
-  } finally {
-    gate.resolve({
-      selectedModel: 'effective',
-      reasoningEffort: null,
-      thinkingEnabled: false,
-      planModeEnabled: false,
-    });
-    await dispatch;
-  }
-  await run(context, message);
-  expect((await run(context, { ...message, voiceMode: true })).replies).toMatchObject([
-    { type: 'error', error: { kind: 'queue_input_invalid' } },
-  ]);
-  await h.dispatcher.tryDispatchNextMessage('session');
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'only once');
-  expect(sessionDomainService.getTranscriptSnapshot('session').map(({ text }) => text)).toEqual([
-    'only once',
-  ]);
-});
 
 it('shows the claimed batch in replay and queue updates while provider configuration is pending', async () => {
   const h = harness();
@@ -213,4 +131,43 @@ it('keeps both preparing batches visible when a stopped generation overlaps its 
     await Promise.all([oldRun, newRun]);
   }
   expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'new');
+});
+
+it('does not enter the provider after a durable selection disappears before claim', async () => {
+  const h = harness();
+  const message = enqueue('human');
+  message.durable = { generation: 'g', revision: 0, groupId: null };
+  const entered = vi.fn();
+  h.sendSessionMessage.mockImplementationOnce(async (id, _content, guard) => {
+    sessionDomainService.takeQueuedMessages(id, [message]);
+    guard?.onBeforePromptSend?.();
+    entered();
+  });
+  await h.dispatcher.tryDispatchNextMessage('session');
+  expect(h.sendSessionMessage).toHaveBeenCalledOnce();
+  expect(entered).not.toHaveBeenCalled();
+  expect(sessionDomainService.getTranscriptSnapshot('session')).toEqual([]);
+});
+
+it('cancels prepared PR delivery when a mixed durable send stops', async () => {
+  const h = harness();
+  const human = enqueue('human');
+  human.durable = { generation: 'g', revision: 0, groupId: null };
+  const pr = enqueue('pr');
+  pr.source = { type: 'pr_event', request: { workspaceId: 'w', prId: 'p', bindingRevision: 1 } };
+  let current = true;
+  const error = new Error('stopped');
+  await dispatchCollectedBatch({
+    sessionId: 'session',
+    batch: { messages: [human, pr], status: 'ready', release: vi.fn() },
+    backgroundDelivery: h.backgroundDelivery,
+    isCurrent: () => current,
+    send: async () => {
+      current = false;
+      throw error;
+    },
+    onError: vi.fn(),
+    onSuccess: vi.fn(),
+  });
+  expect(h.backgroundDelivery.fail).toHaveBeenCalledWith(pr, error, 'cancelled');
 });

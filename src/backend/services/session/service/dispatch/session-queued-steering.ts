@@ -1,4 +1,5 @@
 import { createLogger } from '@/backend/services/logger.service';
+import type { AcpSteeringOptions } from '@/backend/services/session/service/acp/acp-steering';
 import {
   AcpSteeringNotSentError,
   AcpSteeringTimeoutError,
@@ -6,6 +7,7 @@ import {
 import type { MailSignalReceipt } from '@/backend/services/session/service/delivery/session-notification-delivery.service';
 import { sessionDomainService as domain } from '@/backend/services/session/service/store/session-domain.service';
 import { MessageState, type QueuedMessage, type AgentContentItem } from '@/shared/acp-protocol';
+import { humanDispatchGuard } from './human-attempt';
 import { buildMessageContent } from './session-message-content';
 import { QueuedMessageNotFoundError } from './session-steering-errors';
 
@@ -18,17 +20,14 @@ interface SteeringPorts {
   send(
     sessionId: string,
     content: string | AgentContentItem[],
-    options?: {
-      preserveRuntimeOnTimeout?: boolean;
-      onLateInjected?: () => Promise<void>;
-      onLateNotInjected?: () => Promise<void>;
-    }
+    options?: AcpSteeringOptions
   ): Promise<{ outcome: 'injected' | 'promptRequired' }>;
   dispatch(sessionId: string): Promise<void>;
 }
 
 function assertSteerableMessage(message: QueuedMessage, allowMail: boolean): void {
   if (
+    message.durable?.groupId ||
     message.source ||
     /^(pr-event-|workspace-notification-)/.test(message.id) ||
     (message.id.startsWith('workspace-mail-wake-') && !allowMail) ||
@@ -108,9 +107,6 @@ export class SessionQueuedSteering {
       throw new QueuedMessageNotFoundError();
     }
     assertSteerableMessage(message, Boolean(mail));
-    if (domain.isMessageAdmissionPending(message)) {
-      throw new Error('Message admission is still pending. The selected message remains queued.');
-    }
     if (!this.ports.isPromptInFlight(sessionId)) {
       if (domain.peekNextMessage(sessionId) !== message) {
         throw new Error('No active turn to steer. The selected message remains queued.');
@@ -169,6 +165,38 @@ export class SessionQueuedSteering {
     isCurrent: () => boolean,
     mail?: MailSteering
   ): Promise<{ outcome: 'injected' | 'promptRequired' }> {
+    if (message.durable) {
+      const commitLateMessage = domain.captureLateMessageCommit(sessionId, message);
+      const { observePrompt } = humanDispatchGuard({
+        sessionId,
+        messages: [message],
+        settings: message.settings,
+        isCurrent,
+        mode: 'steering',
+      });
+      return this.ports.send(sessionId, content, {
+        preserveRuntimeOnTimeout: true,
+        observePrompt,
+        onLateInjected: async () => {
+          if (!commitLateMessage()) {
+            return;
+          }
+          domain.emitDelta(sessionId, {
+            type: 'message_state_changed',
+            id: message.id,
+            newState: MessageState.COMMITTED,
+          });
+          if (isCurrent()) {
+            await this.requestLateDispatch(sessionId);
+          }
+        },
+        onLateNotInjected: async () => {
+          if (isCurrent()) {
+            await this.requestLateDispatch(sessionId);
+          }
+        },
+      });
+    }
     if (!mail) {
       return this.ports.send(sessionId, content);
     }

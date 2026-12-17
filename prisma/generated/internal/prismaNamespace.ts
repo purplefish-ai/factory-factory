@@ -441,7 +441,10 @@ export const ModelName = {
   WorkspaceMailState: 'WorkspaceMailState',
   WorkspaceLaunchOrigin: 'WorkspaceLaunchOrigin',
   AgentSessionLaunchOrigin: 'AgentSessionLaunchOrigin',
-  WorkspaceChildOrigin: 'WorkspaceChildOrigin'
+  WorkspaceChildOrigin: 'WorkspaceChildOrigin',
+  PromptAuthority: 'PromptAuthority',
+  HumanSubmission: 'HumanSubmission',
+  PromptAttempt: 'PromptAttempt'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -457,7 +460,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "claudeAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentBatch" | "agentBatchEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin"
+    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "claudeAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentBatch" | "agentBatchEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin" | "promptAuthority" | "humanSubmission" | "promptAttempt"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -3791,6 +3794,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    PromptAuthority: {
+      payload: Prisma.$PromptAuthorityPayload<ExtArgs>
+      fields: Prisma.PromptAuthorityFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PromptAuthorityFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAuthorityPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PromptAuthorityFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAuthorityPayload>
+        }
+        findFirst: {
+          args: Prisma.PromptAuthorityFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAuthorityPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PromptAuthorityFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAuthorityPayload>
+        }
+        findMany: {
+          args: Prisma.PromptAuthorityFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAuthorityPayload>[]
+        }
+        create: {
+          args: Prisma.PromptAuthorityCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAuthorityPayload>
+        }
+        createMany: {
+          args: Prisma.PromptAuthorityCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PromptAuthorityCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAuthorityPayload>[]
+        }
+        delete: {
+          args: Prisma.PromptAuthorityDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAuthorityPayload>
+        }
+        update: {
+          args: Prisma.PromptAuthorityUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAuthorityPayload>
+        }
+        deleteMany: {
+          args: Prisma.PromptAuthorityDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PromptAuthorityUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PromptAuthorityUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAuthorityPayload>[]
+        }
+        upsert: {
+          args: Prisma.PromptAuthorityUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAuthorityPayload>
+        }
+        aggregate: {
+          args: Prisma.PromptAuthorityAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePromptAuthority>
+        }
+        groupBy: {
+          args: Prisma.PromptAuthorityGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PromptAuthorityGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PromptAuthorityCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PromptAuthorityCountAggregateOutputType> | number
+        }
+      }
+    }
+    HumanSubmission: {
+      payload: Prisma.$HumanSubmissionPayload<ExtArgs>
+      fields: Prisma.HumanSubmissionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.HumanSubmissionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HumanSubmissionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.HumanSubmissionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HumanSubmissionPayload>
+        }
+        findFirst: {
+          args: Prisma.HumanSubmissionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HumanSubmissionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.HumanSubmissionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HumanSubmissionPayload>
+        }
+        findMany: {
+          args: Prisma.HumanSubmissionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HumanSubmissionPayload>[]
+        }
+        create: {
+          args: Prisma.HumanSubmissionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HumanSubmissionPayload>
+        }
+        createMany: {
+          args: Prisma.HumanSubmissionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.HumanSubmissionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HumanSubmissionPayload>[]
+        }
+        delete: {
+          args: Prisma.HumanSubmissionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HumanSubmissionPayload>
+        }
+        update: {
+          args: Prisma.HumanSubmissionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HumanSubmissionPayload>
+        }
+        deleteMany: {
+          args: Prisma.HumanSubmissionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.HumanSubmissionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.HumanSubmissionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HumanSubmissionPayload>[]
+        }
+        upsert: {
+          args: Prisma.HumanSubmissionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HumanSubmissionPayload>
+        }
+        aggregate: {
+          args: Prisma.HumanSubmissionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateHumanSubmission>
+        }
+        groupBy: {
+          args: Prisma.HumanSubmissionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.HumanSubmissionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.HumanSubmissionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.HumanSubmissionCountAggregateOutputType> | number
+        }
+      }
+    }
+    PromptAttempt: {
+      payload: Prisma.$PromptAttemptPayload<ExtArgs>
+      fields: Prisma.PromptAttemptFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PromptAttemptFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAttemptPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PromptAttemptFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAttemptPayload>
+        }
+        findFirst: {
+          args: Prisma.PromptAttemptFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAttemptPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PromptAttemptFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAttemptPayload>
+        }
+        findMany: {
+          args: Prisma.PromptAttemptFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAttemptPayload>[]
+        }
+        create: {
+          args: Prisma.PromptAttemptCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAttemptPayload>
+        }
+        createMany: {
+          args: Prisma.PromptAttemptCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PromptAttemptCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAttemptPayload>[]
+        }
+        delete: {
+          args: Prisma.PromptAttemptDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAttemptPayload>
+        }
+        update: {
+          args: Prisma.PromptAttemptUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAttemptPayload>
+        }
+        deleteMany: {
+          args: Prisma.PromptAttemptDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PromptAttemptUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PromptAttemptUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAttemptPayload>[]
+        }
+        upsert: {
+          args: Prisma.PromptAttemptUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PromptAttemptPayload>
+        }
+        aggregate: {
+          args: Prisma.PromptAttemptAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePromptAttempt>
+        }
+        groupBy: {
+          args: Prisma.PromptAttemptGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PromptAttemptGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PromptAttemptCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PromptAttemptCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -4674,6 +4899,58 @@ export const WorkspaceChildOriginScalarFieldEnum = {
 export type WorkspaceChildOriginScalarFieldEnum = (typeof WorkspaceChildOriginScalarFieldEnum)[keyof typeof WorkspaceChildOriginScalarFieldEnum]
 
 
+export const PromptAuthorityScalarFieldEnum = {
+  sessionId: 'sessionId',
+  generation: 'generation',
+  revision: 'revision',
+  hold: 'hold'
+} as const
+
+export type PromptAuthorityScalarFieldEnum = (typeof PromptAuthorityScalarFieldEnum)[keyof typeof PromptAuthorityScalarFieldEnum]
+
+
+export const HumanSubmissionScalarFieldEnum = {
+  sequence: 'sequence',
+  sessionId: 'sessionId',
+  messageId: 'messageId',
+  acceptedAt: 'acceptedAt',
+  fingerprint: 'fingerprint',
+  submitted: 'submitted',
+  desired: 'desired',
+  binding: 'binding',
+  generation: 'generation',
+  revision: 'revision',
+  position: 'position',
+  retryAt: 'retryAt',
+  replaces: 'replaces',
+  groupId: 'groupId',
+  disposition: 'disposition',
+  attemptId: 'attemptId'
+} as const
+
+export type HumanSubmissionScalarFieldEnum = (typeof HumanSubmissionScalarFieldEnum)[keyof typeof HumanSubmissionScalarFieldEnum]
+
+
+export const PromptAttemptScalarFieldEnum = {
+  sessionId: 'sessionId',
+  id: 'id',
+  createdAt: 'createdAt',
+  members: 'members',
+  mode: 'mode',
+  settings: 'settings',
+  digest: 'digest',
+  binding: 'binding',
+  runtimeId: 'runtimeId',
+  generation: 'generation',
+  evidence: 'evidence',
+  outcome: 'outcome',
+  decision: 'decision',
+  revision: 'revision'
+} as const
+
+export type PromptAttemptScalarFieldEnum = (typeof PromptAttemptScalarFieldEnum)[keyof typeof PromptAttemptScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -5161,6 +5438,9 @@ export type GlobalOmitConfig = {
   workspaceLaunchOrigin?: Prisma.WorkspaceLaunchOriginOmit
   agentSessionLaunchOrigin?: Prisma.AgentSessionLaunchOriginOmit
   workspaceChildOrigin?: Prisma.WorkspaceChildOriginOmit
+  promptAuthority?: Prisma.PromptAuthorityOmit
+  humanSubmission?: Prisma.HumanSubmissionOmit
+  promptAttempt?: Prisma.PromptAttemptOmit
 }
 
 /* Types for Logging */

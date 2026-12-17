@@ -3,7 +3,7 @@ import type { SessionConfigReader } from '@/backend/services/session/service/con
 import type { SessionBackgroundDeliveryService } from '@/backend/services/session/service/delivery/session-background-delivery.service';
 import type { SessionLifecycleService } from '@/backend/services/session/service/lifecycle/session.lifecycle.service';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
-import type { AgentContentItem, WebSocketMessage } from '@/shared/acp-protocol';
+import type { WebSocketMessage } from '@/shared/acp-protocol';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import type { ChatMessageInput } from '@/shared/websocket';
 
@@ -80,30 +80,16 @@ export interface SessionCommandConfigService {
 }
 
 /** Execution capabilities; leaf commands neither own the runtime graph nor its transports. */
+type SubmitHuman =
+  typeof import('@/backend/services/session/service/store/human-submission.service').submitHuman;
 export interface SessionExecutionCommandServices {
-  humanMessageAccepted?: (sessionId: string, acceptedAt: Date) => Promise<void>;
-  domain: Pick<
-    SessionDomainService,
-    | 'markError'
-    | 'existingSubmission'
-    | 'rejectQueuedAdmission'
-    | 'rejectMessage'
-    | 'enqueue'
-    | 'emitDelta'
-    | 'removeQueuedMessage'
-    | 'holdMessageForAdmission'
-    | 'waitForMessageAdmission'
-    | 'hasQueuedMessage'
-  >;
+  submitHuman: (input: Parameters<SubmitHuman>[0]) => ReturnType<SubmitHuman>;
+
+  cancelHuman: (sessionId: string, messageId: string) => Promise<string>;
+  domain: Pick<SessionDomainService, 'markError' | 'emitDelta'>;
   lifecycle: Pick<SessionLifecycleService, 'getSessionOptions' | 'stopSession'>;
   backgroundDelivery: Pick<SessionBackgroundDeliveryService, 'captureResumeGuard' | 'userResume'>;
   clearPendingRequest(sessionId: string): void;
 }
 
-export interface SessionCommandRuntimeManager {
-  isSessionRunning(sessionId: string): boolean;
-}
-export interface SessionCommandPromptService {
-  sendSessionMessage(sessionId: string, content: string | AgentContentItem[]): Promise<void>;
-}
 export type { SessionDispatchStartupService as SessionCommandStartupService } from '@/backend/services/session/service/dispatch/session-dispatch.types';

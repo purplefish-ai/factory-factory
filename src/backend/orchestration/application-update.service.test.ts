@@ -142,7 +142,7 @@ it('rechecks work accepted by the last concurrent admission', async () => {
   const admission = Promise.withResolvers<void>();
   const pending = gate.run(async () => {
     await admission.promise;
-    domain.storeInitialMessage('s', 'First');
+    domain.projectHumanQueue('s', 1, [message]);
   });
   await service.pollIdle();
   expect(gate.isClosed()).toBe(false);
@@ -150,7 +150,7 @@ it('rechecks work accepted by the last concurrent admission', async () => {
   await pending;
   await service.pollIdle();
   expect(updateReady).not.toHaveBeenCalled();
-  expect(domain.consumeInitialMessage('s')).toBe('First');
+  expect(domain.getQueueSnapshot('s')).toEqual([message]);
 });
 
 it('discards a stale successful check when the supervisor cancels and another update starts', async () => {

@@ -95,7 +95,10 @@ export const ModelName = {
   WorkspaceMailState: 'WorkspaceMailState',
   WorkspaceLaunchOrigin: 'WorkspaceLaunchOrigin',
   AgentSessionLaunchOrigin: 'AgentSessionLaunchOrigin',
-  WorkspaceChildOrigin: 'WorkspaceChildOrigin'
+  WorkspaceChildOrigin: 'WorkspaceChildOrigin',
+  PromptAuthority: 'PromptAuthority',
+  HumanSubmission: 'HumanSubmission',
+  PromptAttempt: 'PromptAttempt'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -956,6 +959,58 @@ export const WorkspaceChildOriginScalarFieldEnum = {
 } as const
 
 export type WorkspaceChildOriginScalarFieldEnum = (typeof WorkspaceChildOriginScalarFieldEnum)[keyof typeof WorkspaceChildOriginScalarFieldEnum]
+
+
+export const PromptAuthorityScalarFieldEnum = {
+  sessionId: 'sessionId',
+  generation: 'generation',
+  revision: 'revision',
+  hold: 'hold'
+} as const
+
+export type PromptAuthorityScalarFieldEnum = (typeof PromptAuthorityScalarFieldEnum)[keyof typeof PromptAuthorityScalarFieldEnum]
+
+
+export const HumanSubmissionScalarFieldEnum = {
+  sequence: 'sequence',
+  sessionId: 'sessionId',
+  messageId: 'messageId',
+  acceptedAt: 'acceptedAt',
+  fingerprint: 'fingerprint',
+  submitted: 'submitted',
+  desired: 'desired',
+  binding: 'binding',
+  generation: 'generation',
+  revision: 'revision',
+  position: 'position',
+  retryAt: 'retryAt',
+  replaces: 'replaces',
+  groupId: 'groupId',
+  disposition: 'disposition',
+  attemptId: 'attemptId'
+} as const
+
+export type HumanSubmissionScalarFieldEnum = (typeof HumanSubmissionScalarFieldEnum)[keyof typeof HumanSubmissionScalarFieldEnum]
+
+
+export const PromptAttemptScalarFieldEnum = {
+  sessionId: 'sessionId',
+  id: 'id',
+  createdAt: 'createdAt',
+  members: 'members',
+  mode: 'mode',
+  settings: 'settings',
+  digest: 'digest',
+  binding: 'binding',
+  runtimeId: 'runtimeId',
+  generation: 'generation',
+  evidence: 'evidence',
+  outcome: 'outcome',
+  decision: 'decision',
+  revision: 'revision'
+} as const
+
+export type PromptAttemptScalarFieldEnum = (typeof PromptAttemptScalarFieldEnum)[keyof typeof PromptAttemptScalarFieldEnum]
 
 
 export const SortOrder = {

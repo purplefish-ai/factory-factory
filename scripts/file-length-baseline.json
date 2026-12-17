@@ -1,7 +1,7 @@
 {
   "src/backend/interceptors/branch-naming.interceptor.test.ts": 1060,
   "src/backend/orchestration/snapshots/event-collector.orchestrator.test.ts": 1333,
-  "src/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator.test.ts": 1584,
+  "src/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator.test.ts": 1515,
   "src/backend/services/github/service/github-cli.service.test.ts": 1241,
   "src/backend/services/session/service/lifecycle/session.service.test.ts": 1779,
   "src/backend/services/workspace/service/lifecycle/state-machine.service.test.ts": 1046,

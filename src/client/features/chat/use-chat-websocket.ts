@@ -14,6 +14,7 @@ import type {
   TokenStats,
   WebSocketMessage,
 } from '@/lib/chat-protocol';
+import { PROMPT_CAPABILITY } from '@/lib/chat-protocol';
 import { buildWebSocketUrl } from '@/lib/websocket-config';
 import { SessionReplayAssembler } from '@/shared/acp-protocol/protocol/replay-framing';
 import type { AcpPlanCollection } from '@/shared/acp-protocol/task-plan';
@@ -21,6 +22,7 @@ import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { chatCachedMetadata, type OfferedMetadata } from './chat-cached-metadata';
 import { readChatFrame, reportInvalidReplayFrame } from './chat-frame-diagnostics';
+import type { PromptReview } from './pending-submissions';
 import type {
   AcpConfigOption,
   AcpPlanState,
@@ -37,6 +39,7 @@ import {
   parseHydrationLoadError,
   scheduleConnectLoadingStart,
 } from './use-chat-websocket-hydration';
+import { usePromptDelivery } from './use-prompt-delivery';
 import { useTranscriptHistory, type TranscriptHistoryControls } from './use-transcript-history';
 
 const LOAD_SESSION_RETRY_TIMEOUT_MS = 10_000;
@@ -48,7 +51,12 @@ const LOAD_SESSION_RETRY_TIMEOUT_MS = 10_000;
 function sendLoadSession(send: WebSocketSend, loadRequestId: string, offered: OfferedMetadata) {
   const cachedMetadata = offered.offer;
   send(
-    { type: 'load_session', loadRequestId, ...(cachedMetadata ? { cachedMetadata } : {}) },
+    {
+      type: 'load_session',
+      capability: PROMPT_CAPABILITY,
+      loadRequestId,
+      ...(cachedMetadata ? { cachedMetadata } : {}),
+    },
     { queuePolicy: 'drop' }
   );
 }
@@ -103,6 +111,8 @@ export interface UseChatWebSocketReturn {
   queuedMessages: QueuedMessage[];
   // Latest thinking content from extended thinking mode
   latestThinking: string | null;
+  promptReview?: PromptReview;
+  deliveryReady?: boolean;
   // Pending messages awaiting backend confirmation (Map from ID to content for recovery)
   pendingMessages: Map<string, PendingMessageContent>;
   // Context compaction state
@@ -203,7 +213,17 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     cancelConnectLoadingRef.current = null;
   }, []);
 
+  const {
+    handoffRef,
+    connect: connectDelivery,
+    disconnect: disconnectDelivery,
+    refresh,
+    review: promptReview,
+    ready: deliveryReady,
+  } = usePromptDelivery(dbSessionId, sendRef);
   const chat = useChatState({
+    handoffRef,
+    onPromptChange: refresh,
     dbSessionId,
     send: useCallback<WebSocketSend>((message, options) => sendRef.current(message, options), []),
   });
@@ -329,6 +349,7 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
   const handleConnected = useCallback(() => {
     replayAssembler.current.reset();
     chat.dispatch({ type: 'CONNECTION_CHANGED' });
+    connectDelivery(chat.dispatch);
     const hasHydratedSession = dbSessionId !== null && hydratedSessionIdRef.current === dbSessionId;
     clearConnectLoadingTimeout();
     cancelConnectLoadingRef.current = scheduleConnectLoadingStart({
@@ -346,13 +367,14 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     offeredMetadataRef.current = offered;
     scheduleLoadRetry(loadGeneration, loadRequestId, offered);
     sendLoadSession(sendRef.current, loadRequestId, offered); // Hydrates via snapshot or replay batch
-  }, [chat.dispatch, clearConnectLoadingTimeout, dbSessionId, scheduleLoadRetry]);
+  }, [chat.dispatch, clearConnectLoadingTimeout, dbSessionId, scheduleLoadRetry, connectDelivery]);
 
   // Handle disconnection - clear loading state to avoid stuck spinner
   const handleDisconnected = useCallback(() => {
     replayAssembler.current.reset();
     offeredMetadataRef.current = null;
     chat.dispatch({ type: 'CONNECTION_CHANGED' });
+    disconnectDelivery();
     chat.handleDisconnected();
     currentLoadRequestIdRef.current = null;
     exhaustedLoadRequestIdRef.current = null;
@@ -360,7 +382,13 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     clearLoadTimeout();
     clearConnectLoadingTimeout();
     chat.dispatch({ type: 'SESSION_LOADING_END' });
-  }, [chat.dispatch, chat.handleDisconnected, clearConnectLoadingTimeout, clearLoadTimeout]);
+  }, [
+    chat.dispatch,
+    chat.handleDisconnected,
+    clearConnectLoadingTimeout,
+    clearLoadTimeout,
+    disconnectDelivery,
+  ]);
 
   // Ensure pending load timers cannot fire after unmount.
   useEffect(() => {
@@ -441,6 +469,8 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     queuedMessages: chat.queuedMessages,
     latestThinking: chat.latestThinking,
     pendingMessages: chat.pendingMessages,
+    promptReview,
+    deliveryReady,
     isCompacting: chat.isCompacting,
     slashCommands: chat.slashCommands,
     slashCommandsLoaded: chat.slashCommandsLoaded,

@@ -30,6 +30,7 @@ it.each(['policy', 'unavailable'] as const)(
     const send = vi.fn();
     const start = vi.fn();
     const dispatcher = new SessionDispatchService({
+      hasHumanHold: async () => false,
       eventAuthority: {
         assertOrdinary: () =>
           Promise.reject(

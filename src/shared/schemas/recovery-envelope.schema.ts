@@ -4,6 +4,7 @@ import {
   periodicConfigRecoverySchema,
   periodicHistoryRecoverySchema,
 } from './periodic-recovery.schema';
+import { promptRecoveryProfile, promptRecoverySchema } from './prompt-recovery.schema';
 import {
   questionResponsesRecoveryProfile,
   questionResponsesRecoverySchema,
@@ -186,6 +187,7 @@ export const recoverySectionsSchema = z.strictObject({
   periodicHistory: periodicHistoryRecoverySchema.optional(),
   automationDefinitions: automationDefinitionsRecoverySchema.optional(),
   slackConnections: slackConnectionsRecoverySchema.optional(),
+  prompts: promptRecoverySchema.optional(),
   questionResponses: questionResponsesRecoverySchema.optional(),
 });
 
@@ -224,6 +226,15 @@ const periodicLinksProfiles = {
     capabilities: slackConnections,
     coverage: slackConnectionsModelCoverage,
   },
+  [promptRecoveryProfile]: {
+    capabilities: { ...slackConnections, questionResponses: 1, prompts: 1 },
+    coverage: {
+      ...questionResponsesModelCoverage,
+      PromptAuthority: partial('permission is rotated on restore.'),
+      HumanSubmission: partial('restored work requires explicit review.'),
+      PromptAttempt: partial('evidence without live runtime ownership.'),
+    },
+  },
   [questionResponsesRecoveryProfile]: {
     capabilities: { ...slackConnections, questionResponses: 1 },
     coverage: questionResponsesModelCoverage,
@@ -231,7 +242,7 @@ const periodicLinksProfiles = {
 } as const;
 const profiles = { ...historicalProfiles, ...fullJsonProfiles, ...periodicLinksProfiles };
 type Profile = keyof typeof profiles;
-export const currentRecoveryProfile = profiles[questionResponsesRecoveryProfile];
+export const currentRecoveryProfile = profiles[promptRecoveryProfile];
 
 function profileSchema<T extends object>(group: T) {
   return z.enum(Object.keys(group) as (keyof T & string)[]);
@@ -254,6 +265,7 @@ const sectionLabels = {
   periodicHistory: 'History profile',
   automationDefinitions: 'Automation profile',
   slackConnections: 'Slack profile',
+  prompts: 'Prompt profile',
   questionResponses: 'Question response profile',
 } satisfies Record<keyof RecoverySections, string>;
 
@@ -285,6 +297,7 @@ export const recoveryMetadataSchema = z
       periodicHistory: z.literal(1).optional(),
       automationDefinitions: z.literal(1).optional(),
       slackConnections: z.literal(1).optional(),
+      prompts: z.literal(1).optional(),
       questionResponses: z.literal(1).optional(),
     }),
     coverage: z.array(coverageEntrySchema),

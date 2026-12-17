@@ -352,7 +352,7 @@ it('keeps physical SQL NULL and JSON null distinct for all three full-base catal
   ];
   expect(await read(source.prisma)).toEqual({ workspaces: states, prs: states, sessions: states });
   const backup = await dataBackupService.exportData('physical-null');
-  expect(backup.meta).toHaveProperty('recovery.profile', 'base-json-question-responses-1');
+  expect(backup.meta).toHaveProperty('recovery.profile', 'base-json-prompts-1');
   for (const kind of ['missing', 'undefined']) {
     const invalid = structuredClone(backup);
     const pr = invalid.data.workspaces[0]!.prs[0]!;

@@ -15,6 +15,15 @@ import { PENDING_REPLY_LABEL } from '@/shared/workspace-conversation-summary';
 import { type AgentSession, Prisma, type SessionProvider } from '@prisma-gen/client';
 import { agentSessionLaunchOriginAccessor } from './agent-session-launch-origin.accessor';
 import { findEventSessionForCreation } from './event-session-creation';
+import {
+  admitInitial,
+  findInitialSession,
+  initialSessionMessageId,
+  type InitialRequest,
+  pinFirstConversation,
+  reviewPromptBindings,
+  promptBinding,
+} from './human-prompt.accessor';
 
 export type AgentSessionRecord = AgentSession;
 
@@ -120,6 +129,10 @@ const toAgentSessionUpdateData = (
 };
 
 export interface CreateLimitedAgentSessionInput extends CreateAgentSessionInput {
+  initialMessage?: string;
+  initialRequest?: InitialRequest;
+  reasoningEffort?: string | null;
+  planModeEnabled?: boolean;
   maxSessions: number;
 }
 
@@ -131,7 +144,7 @@ export interface BusiestWorkspaceSlots {
 
 export type LimitedAgentSessionCreation =
   | { outcome: 'limit_reached' }
-  | { outcome: 'created'; session: AgentSessionRecord };
+  | { outcome: 'created'; session: AgentSessionRecord; duplicate?: true };
 
 type ProviderHistorySessionInput = CreateLimitedAgentSessionInput & {
   providerSessionId: string;
@@ -690,7 +703,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
   }
 
   update(id: string, data: UpdateAgentSessionInput): Promise<AgentSessionRecord> {
-    return prisma.agentSession.update({
+    const update = {
       where: {
         id,
         ...(data.workflow !== undefined
@@ -698,6 +711,21 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
           : {}),
       },
       data: toAgentSessionUpdateData(data),
+    };
+    if (data.providerSessionId === undefined && data.provider === undefined) {
+      return prisma.agentSession.update(update);
+    }
+    return prisma.$transaction(async (tx) => {
+      const previous = await tx.agentSession.findUniqueOrThrow({
+        where: { id },
+        select: { providerSessionId: true },
+      });
+      const session = await tx.agentSession.update(update);
+      if (previous.providerSessionId === null && session.providerSessionId) {
+        await pinFirstConversation(tx, session);
+      }
+      await reviewPromptBindings(tx, id, promptBinding(session));
+      return session;
     });
   }
 
@@ -742,24 +770,29 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     id: string,
     input: ProviderIdentityRolloverInput
   ): Promise<number> {
-    const result = await prisma.agentSession.updateMany({
-      where: {
-        id,
-        providerSessionId: input.previousProviderSessionId,
-        updatedAt: input.expectedUpdatedAt,
-        providerMetadata: { equals: input.expectedProviderMetadata ?? Prisma.AnyNull },
-      },
-      data: {
-        providerSessionId: input.providerSessionId,
-        providerMetadata: input.providerMetadata,
-        actionTurnId: null,
-        actionSourceHash: null,
-        attentionDismissal: Prisma.DbNull,
-        actionContext: Prisma.DbNull,
-        inferredAction: Prisma.DbNull,
-      },
+    return prisma.$transaction(async (tx) => {
+      const result = await tx.agentSession.updateMany({
+        where: {
+          id,
+          providerSessionId: input.previousProviderSessionId,
+          updatedAt: input.expectedUpdatedAt,
+          providerMetadata: { equals: input.expectedProviderMetadata ?? Prisma.AnyNull },
+        },
+        data: {
+          providerSessionId: input.providerSessionId,
+          providerMetadata: input.providerMetadata,
+          actionTurnId: null,
+          actionSourceHash: null,
+          attentionDismissal: Prisma.DbNull,
+          actionContext: Prisma.DbNull,
+          inferredAction: Prisma.DbNull,
+        },
+      });
+      if (result.count) {
+        await reviewPromptBindings(tx, id);
+      }
+      return result.count;
     });
-    return result.count;
   }
 
   delete(id: string): Promise<AgentSessionRecord> {
@@ -864,87 +897,45 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
   private async doCreateWithinWorkspaceLimit(
     data: CreateLimitedAgentSessionInput
   ): Promise<LimitedAgentSessionCreation> {
+    const text = data.initialMessage?.trim();
+    if (text) {
+      return prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`UPDATE "AgentSession" SET "id" = "id" WHERE 0`;
+        if (data.initialRequest) {
+          const prior = await findInitialSession(data.workspaceId, data.initialRequest, tx);
+          if (prior) {
+            return { outcome: 'created' as const, session: prior, duplicate: true as const };
+          }
+        }
+        if (await this.isWorkspaceAtCapacity(data, tx)) {
+          return { outcome: 'limit_reached' as const };
+        }
+        const session = await this.create(data, tx);
+        await admitInitial(tx, {
+          sessionId: session.id,
+          workspaceId: data.workspaceId,
+          initialRequest: data.initialRequest,
+          message: {
+            id: initialSessionMessageId(session.id, data.initialRequest),
+            text,
+            timestamp: new Date().toISOString(),
+            settings: {
+              selectedModel: data.model,
+              reasoningEffort: data.reasoningEffort ?? null,
+              thinkingEnabled: false,
+              planModeEnabled: data.planModeEnabled ?? false,
+            },
+          },
+        });
+        return { outcome: 'created' as const, session };
+      });
+    }
     if (await this.isWorkspaceAtCapacity(data, prisma)) {
       return { outcome: 'limit_reached' };
     }
-
     const session = await this.create(data);
     return { outcome: 'created', session };
   }
 }
 
 export const agentSessionAccessor: AgentSessionAccessor = new PrismaAgentSessionAccessor();
-
-const runtimeSelect = {
-  providerProcessPid: true,
-  runtimeOwnerId: true,
-  runtimeIncarnationId: true,
-  runtimeGroupId: true,
-  runtimeStartedAt: true,
-  runtimeBlockReason: true,
-} satisfies Prisma.AgentSessionSelect;
-
-type RuntimeRecord = Prisma.AgentSessionGetPayload<{ select: typeof runtimeSelect }>;
-const vacant: RuntimeRecord = {
-  providerProcessPid: null,
-  runtimeOwnerId: null,
-  runtimeIncarnationId: null,
-  runtimeGroupId: null,
-  runtimeStartedAt: null,
-  runtimeBlockReason: null,
-};
-
-/** Every transition is conditional, including an exit arriving after a replacement. */
-export const runtimeOwnerAccessor = {
-  list() {
-    return prisma.agentSession.findMany({
-      where: {
-        OR: [
-          { providerProcessPid: { not: null } },
-          { runtimeOwnerId: { not: null } },
-          { runtimeIncarnationId: { not: null } },
-          { runtimeGroupId: { not: null } },
-          { runtimeStartedAt: { not: null } },
-          { runtimeBlockReason: { not: null } },
-        ],
-      },
-      select: { id: true },
-    });
-  },
-  read(id: string) {
-    return prisma.agentSession.findUniqueOrThrow({ where: { id }, select: runtimeSelect });
-  },
-  async reserve(id: string, runtimeOwnerId: string, runtimeIncarnationId: string) {
-    const change = await prisma.agentSession.updateMany({
-      where: { id, ...vacant },
-      data: { runtimeOwnerId, runtimeIncarnationId },
-    });
-    return change.count === 1;
-  },
-  async register(
-    id: string,
-    runtimeOwnerId: string,
-    runtimeIncarnationId: string,
-    runtimeGroupId: number | null,
-    runtimeStartedAt: string | null
-  ) {
-    const change = await prisma.agentSession.updateMany({
-      where: { id, ...vacant, runtimeOwnerId, runtimeIncarnationId },
-      data: { runtimeGroupId, runtimeStartedAt },
-    });
-    return change.count === 1;
-  },
-  async release(id: string, runtimeOwnerId: string, runtimeIncarnationId: string) {
-    const change = await prisma.agentSession.updateMany({
-      where: { id, runtimeOwnerId, runtimeIncarnationId },
-      data: vacant,
-    });
-    return change.count === 1;
-  },
-  async block(id: string, expected: RuntimeRecord, reason: string) {
-    await prisma.agentSession.updateMany({
-      where: { id, ...expected },
-      data: { runtimeBlockReason: reason, status: SessionStatus.FAILED },
-    });
-  },
-};

@@ -21,6 +21,7 @@ const stream = vi.hoisted(() => {
   const initial = {
     messages: [] as string[],
     connected: true,
+    deliveryReady: true,
     controlsHydrated: true,
     runtimeSessionId: 'session-a' as string | null,
     sessionRuntime: { phase: 'idle' },
@@ -115,6 +116,13 @@ it('re-renders the summary subscriber when the summary changes', async () => {
   );
   expect(summary).toMatchObject({ queuedMessageCount: 1, pendingRequestType: 'user_question' });
   expect(renders.owner).toBe(before.owner + 1);
+});
+
+it('waits for delivery readiness before the layout focuses the composer', async () => {
+  await act(() => stream.update({ deliveryReady: false }));
+  expect(summary?.loadingSession).toBe(true);
+  await act(() => stream.update({ deliveryReady: true }));
+  expect(summary?.loadingSession).toBe(false);
 });
 
 it('acts on the session the provider currently owns', async () => {

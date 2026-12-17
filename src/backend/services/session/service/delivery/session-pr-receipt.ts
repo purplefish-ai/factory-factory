@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { closedSessionAccessor } from '@/backend/services/session/resources/closed-session.accessor';
+import { hasMixedPRReceipt } from '@/backend/services/session/resources/human-prompt.accessor';
 import { codexSessionHistoryLoaderService } from '@/backend/services/session/service/data/codex-session-history-loader.service';
 import { sessionDataService } from '@/backend/services/session/service/data/session-data.service';
 import { claudeSessionHistoryLoaderService } from '@/backend/services/session/service/data/session-history-loader.service';
@@ -10,6 +11,9 @@ export async function findPRDeliveryReceipt(
   deliveryId: string
 ): Promise<'delivered' | 'absent' | 'unavailable'> {
   try {
+    if (await hasMixedPRReceipt(sessionId, deliveryId)) {
+      return 'delivered';
+    }
     const session = await sessionDataService.findAgentSessionById(sessionId);
     const live = session ? await findLiveReceipt(session, deliveryId) : 'absent';
     if (live === 'delivered') {

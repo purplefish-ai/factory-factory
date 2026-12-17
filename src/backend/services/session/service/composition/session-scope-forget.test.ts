@@ -25,14 +25,12 @@ it('clears every per-session collaborator when a deleted session is reported', (
   const delivery = vi.spyOn(sessionBackgroundDeliveryService, 'forgetSession');
   const finalizer = vi.spyOn(SessionWorkflowFinalizer.prototype, 'forgetSession');
   for (const id of [sessionId, kept]) {
-    sessionDomainService.storeInitialMessage(id, 'Start the task');
     sessionDomainService.enqueue(id, { id: `${id}-q`, text: 'next', timestamp: '', settings });
   }
 
   sessionDomainService.forgetProviderHistoryIdentity(sessionId);
 
   expect(sessionDomainService.getQueueLength(sessionId)).toBe(0);
-  expect(sessionDomainService.consumeInitialMessage(sessionId)).toBeNull();
   expect(sessionDomainService.getQueueLength(kept)).toBe(1);
   expect(config).toHaveBeenCalledExactlyOnceWith(sessionId);
   expect(dispatch).toHaveBeenCalledExactlyOnceWith(sessionId);
