@@ -27,8 +27,8 @@ cd factory-factory
 # Install dependencies
 pnpm install
 
-# Start development server
-pnpm dev
+# Start an isolated development server
+pnpm dev:sandbox
 ```
 
 ## Development Workflow
@@ -47,23 +47,47 @@ pnpm build
 pnpm start
 ```
 
+The workspace Run script uses `pnpm dev:sandbox --workspace`. This writes
+`.factory-factory-port` in the checkout, allows the script's explicit
+`DISABLE_CORS_CHECKS=true` and keeps running until stopped. Killing the launcher
+also stops its detached server. Use `pnpm dev:sandbox --clean` to remove
+leftover sandbox directories.
+
 ### Database
 
 The app stores its database at `~/factory-factory/data.db` by default;
 `DATABASE_PATH` and `BASE_DIR` override that location. Use `pnpm db:studio` to
 inspect it in Prisma Studio.
 
-Worktrees on different branches often share that database, so one branch can
-apply migrations another branch does not have. Production launches refuse such a
-database (`FF_ALLOW_UNKNOWN_MIGRATIONS=1` continues with a warning), and
-`pnpm dev` warns and starts. Use a separate `DATABASE_PATH` when branch schemas
-diverge in ways the other branch's code cannot tolerate.
+Only one server at a time can own either the database or the worktree root. This
+includes `pnpm dev` and standalone backends. Use `pnpm dev:sandbox` to run
+alongside another checkout, or choose an isolated `BASE_DIR` and unset
+`DATABASE_PATH` and `WORKTREE_BASE_DIR`. The small SQLite files ending in
+`.ff-owner` record the launcher and backend. Leave these files in place even
+after a crash. A new launch checks both processes before taking over.
+
+When switching branches, one branch may have applied migrations another branch
+does not have. Production launches refuse such a database
+(`FF_ALLOW_UNKNOWN_MIGRATIONS=1` continues with a warning), and `pnpm dev` warns
+and starts. Use a separate `BASE_DIR` when branch schemas diverge in ways the
+other branch's code cannot tolerate.
 
 Users upgrade in place and migrations are one-way, so
 `src/backend/upgrade-from-last-release.integration.test.ts` migrates a seeded
 database from the last published release. When it fails, fix the code, not the
 seed. Maintainers re-pin the seed after each release
 ([npm release security](docs/npm-release-security.md#after-a-release-is-published)).
+
+### Checking an update with disposable data
+
+Use a disposable installation and a fresh `BASE_DIR`. Start the previous
+release, request the candidate update and wait for the new server on the same
+port. Check the installed version and `/health`. A second `ff db:migrate`
+against this directory must be refused while the new backend is up. Repeat with
+a candidate containing a deliberately failing migration in the disposable
+installation. Check that the original version and database are restored and the
+server answers on its old port. Repeat both cases from a build with data
+ownership enabled to check the supervised handoff during replacement.
 
 ## Verification
 

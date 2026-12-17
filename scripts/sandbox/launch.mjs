@@ -6,6 +6,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { startEgressRecorder } from './egress.mjs';
 import { buildServerEnv } from './env.mjs';
 import { assertInsideTempDir, sandboxPaths, sandboxRoot } from './paths.mjs';
@@ -47,12 +48,12 @@ const message = (error) => (error instanceof Error ? error.message : String(erro
  * Runs one sandbox until it stops; resolves with the launcher's exit code.
  * Every effect on the outside world is injectable for tests.
  *
- * @param {{ scenario: string, keep: boolean, ownerPid?: number | null, ttlMinutes?: number, restartable?: boolean }} options
+ * @param {{ scenario: string, keep: boolean, ownerPid?: number | null, ttlMinutes?: number, restartable?: boolean, workspace?: boolean }} options
  * @param {LaunchDependencies} [dependencies]
  * @returns {Promise<number>}
  */
 export async function run(
-  { scenario, keep, ownerPid = null, ttlMinutes = 0, restartable = false },
+  { scenario, keep, ownerPid = null, ttlMinutes = 0, restartable = false, workspace = false },
   {
     root = sandboxRoot(),
     tempDir = tmpdir(),
@@ -186,6 +187,9 @@ export async function run(
     state.baseDir = createSandboxDirectory(root, launcher, scenario);
     assertInsideTempDir(state.baseDir, tempDir);
     const paths = sandboxPaths(state.baseDir);
+    if (workspace) {
+      paths.portFile = join(process.cwd(), '.factory-factory-port');
+    }
     const record = readSandboxRecord(paths.sandboxJson);
     const save = () => writeSandboxRecord(paths.sandboxJson, record);
     stopWatchdog = startWatchdog({
@@ -205,6 +209,7 @@ export async function run(
     }
     const env = buildServerEnv({
       parentEnv,
+      workspace,
       baseDir: state.baseDir,
       scenario,
       egressPort: state.recorder.port,

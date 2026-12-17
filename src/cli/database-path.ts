@@ -1,4 +1,5 @@
 import { join, resolve } from 'node:path';
+import { acquireDataOwner } from '@/backend/lib/data-directory-lock';
 import { expandEnvVars, getDefaultBaseDir } from '@/backend/lib/env';
 
 interface ResolveDatabasePathOptions {
@@ -26,4 +27,15 @@ export function resolveDatabasePath({
 /** The data directory: `BASE_DIR` with variables expanded, else `~/factory-factory`. */
 export function getBaseDir(env: Record<string, string | undefined> = process.env): string {
   return env.BASE_DIR ? expandEnvVars(env.BASE_DIR, env) : getDefaultBaseDir();
+}
+
+/** Resolve before switching the child's cwd to the installed package. */
+export function acquireCliOwner(databasePath: string, handoff?: string) {
+  const baseDir = getBaseDir();
+  const root = process.env.WORKTREE_BASE_DIR?.trim();
+  return acquireDataOwner(
+    databasePath,
+    root ? expandEnvVars(root, { ...process.env, BASE_DIR: baseDir }) : join(baseDir, 'worktrees'),
+    handoff
+  );
 }

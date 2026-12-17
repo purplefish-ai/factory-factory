@@ -133,10 +133,12 @@ export async function runServeSession(options: ServeSessionOptions): Promise<voi
       if (env.FF_SANDBOX_SCENARIO) {
         frontendArgs.push('--bypass-lock');
       }
+      const frontendEnv = { ...env };
+      delete frontendEnv.FF_DATA_OWNER;
       track(
         spawn(join(projectRoot, 'node_modules', '.bin', `vite${suffix}`), frontendArgs, {
           cwd: projectRoot,
-          env: { ...env, BACKEND_URL: buildHttpOrigin(options.host, backendPort) },
+          env: { ...frontendEnv, BACKEND_URL: buildHttpOrigin(options.host, backendPort) },
           stdio,
         }),
         'Frontend'

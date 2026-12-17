@@ -96,3 +96,10 @@ export function getDatabasePath(): string {
 export function getDatabaseUrl(): string {
   return `file:${getDatabasePath()}`;
 }
+
+/** The data-owner credential is for this child alone, never user commands or adapters. */
+export function consumeDataOwnerHandoff(): string | undefined {
+  const token = process.env.FF_DATA_OWNER;
+  delete process.env.FF_DATA_OWNER;
+  return token;
+}

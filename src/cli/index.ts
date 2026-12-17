@@ -7,7 +7,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import open from 'open';
-import { loadEnvFile } from '@/backend/lib/env';
+import type { DataOwner } from '@/backend/lib/data-directory-lock';
+import { consumeDataOwnerHandoff, loadEnvFile } from '@/backend/lib/env';
 import { runMigrationsWithBackup } from '@/backend/migrate-with-backup';
 import { getCurrentProcessEnv, getLogFilePath } from '@/backend/services/logger.service';
 import { registerApplicationServerMarker } from './application-server-marker';
@@ -17,7 +18,7 @@ import { registerBackupCommand } from './backup';
 import { registerBuildCommand } from './build-command';
 import { registerClaudeCommand } from './claude';
 import { registerCodexCommand } from './codex';
-import { resolveDatabasePath } from './database-path';
+import { acquireCliOwner, resolveDatabasePath } from './database-path';
 import { describeMigrationFailure, resolveUnknownMigrationPolicy } from './migration-policy';
 import { bindingRecovery } from './native-binding-recovery.mjs';
 import { runProxyCommand } from './proxy';
@@ -257,9 +258,16 @@ program
         join(dirname(PROJECT_ROOT), `.factory-factory-running-${process.pid}`)
       );
     }
+    let owner: DataOwner | undefined;
     let ports: Awaited<ReturnType<typeof resolvePortsOrExit>>;
     try {
-      if (!options.dev && (await recoverInterruptedApplicationUpdate(PROJECT_ROOT, databasePath))) {
+      owner = await acquireCliOwner(databasePath);
+      if (
+        !options.dev &&
+        (await recoverInterruptedApplicationUpdate(PROJECT_ROOT, databasePath, owner))
+      ) {
+        // The restored launcher starts from scratch and must win its own acquisition.
+        await owner.release();
         releaseRunningMarker?.();
         const restarted = spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit' });
         process.exit(restarted.status ?? 1);
@@ -275,6 +283,7 @@ program
       await runMigrationsOrExit(databasePath, verbose, !!options.dev);
     } catch (error) {
       releaseRunningMarker?.();
+      await owner?.release();
       reportServeStartupError(error);
       process.exitCode = 1;
       return;
@@ -317,6 +326,7 @@ program
 
     try {
       await runSupervisedServeSession({
+        owner,
         databasePath,
         projectRoot: PROJECT_ROOT,
         env,
@@ -334,6 +344,7 @@ program
     } finally {
       unregisterShutdownHandlers();
       removeServePortFile(portFilePath);
+      await owner.release();
       releaseRunningMarker?.();
     }
   });
@@ -349,9 +360,10 @@ program
   .action(async (options: MigrateOptions) => {
     const effectivePath = resolveDatabasePath({ databasePath: options.databasePath });
 
-    console.log(styleOut('blue', `Running database migrations on ${effectivePath}...`));
-
+    let owner: DataOwner | undefined;
     try {
+      owner = await acquireCliOwner(effectivePath, consumeDataOwnerHandoff());
+      console.log(styleOut('blue', `Running database migrations on ${effectivePath}...`));
       const migrationsPath = join(PROJECT_ROOT, 'prisma', 'migrations');
       await runMigrationsWithBackup({
         databasePath: effectivePath,
@@ -363,7 +375,9 @@ program
       console.log(styleOut('green', 'Migrations completed successfully'));
     } catch (error) {
       console.error(styleErr('red', describeMigrationFailure(error)));
-      process.exit(1);
+      process.exitCode = 1;
+    } finally {
+      await owner?.release();
     }
   });
 

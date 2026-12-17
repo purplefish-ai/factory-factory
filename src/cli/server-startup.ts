@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import type { DataOwner } from '@/backend/lib/data-directory-lock';
 import { buildFactoryRuntimeEnv, type FactoryRuntimeEnv } from '@/backend/lib/user-process-env';
 import { getBuildRecoveryGuidance } from './build-command';
 import { stopChild } from './child-lifecycle';
@@ -51,6 +52,7 @@ export function buildServerStartupEnv(
 
 export async function startFactoryFactoryServer(params: {
   projectRoot: string;
+  owner?: DataOwner;
   databasePath: string;
   requestedPort: number;
   /** `ff tailscale` access; trusts its reverse proxy and enables port sharing. */
@@ -67,6 +69,10 @@ export async function startFactoryFactoryServer(params: {
   }
 
   const env = buildServerStartupEnv({ ...params, frontendDist });
+  if (params.owner) {
+    env.WORKTREE_BASE_DIR = params.owner.worktreeRoot;
+    env.FF_DATA_OWNER = params.owner.handoff();
+  }
   const backend = spawn('node', [backendDist], {
     cwd: params.projectRoot,
     env,

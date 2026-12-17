@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFile, lstat, open, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
+import type { DataOwner } from '@/backend/lib/data-directory-lock';
 import {
   applicationUpdateStatusSchema,
   type ApplicationUpdateStatus,
@@ -145,7 +146,7 @@ async function requireDirectory(path: string) {
 async function readPackage(path: string) {
   return packageSchema.parse(JSON.parse(await readFile(join(path, 'package.json'), 'utf8')));
 }
-async function restoreDatabase(state: Journal) {
+async function restoreDatabase(state: Journal, owner: DataOwner) {
   const backup = state.databaseBackup;
   const snapshot = backup ? await entry(backup) : undefined;
   if (!(backup && snapshot?.isFile()) || snapshot.isSymbolicLink()) {
@@ -157,6 +158,7 @@ async function restoreDatabase(state: Journal) {
   if (database && (!database.isFile() || database.isSymbolicLink())) {
     throw new Error('The database recovery path is symbolic or is not a regular file.');
   }
+  owner.assertExclusive(state.databasePath);
   await copyFile(backup, state.databasePath);
   await Promise.all(
     ['-wal', '-shm', '-journal'].map((suffix) =>
@@ -210,7 +212,12 @@ async function inspectActivePackage(state: Journal, previousPath: string | undef
   return current !== undefined;
 }
 
-async function rollbackPackage(state: Journal, previousPath: string, currentExists: boolean) {
+async function rollbackPackage(
+  state: Journal,
+  previousPath: string,
+  currentExists: boolean,
+  owner: DataOwner
+) {
   await readPackage(previousPath);
   if (state.status.phase === 'waiting' || state.status.phase === 'preparing') {
     throw new Error(
@@ -223,7 +230,7 @@ async function rollbackPackage(state: Journal, previousPath: string, currentExis
       `A failed replacement already exists at ${displaced}. Recovery files have been retained for manual inspection.`
     );
   }
-  await restoreDatabase(state);
+  await restoreDatabase(state, owner);
   if (currentExists) {
     await rename(state.packageRoot, displaced);
   }
@@ -260,7 +267,8 @@ async function finishRecovery(state: Journal, stage: string | undefined, rolledB
 /** Returns true when the caller must relaunch the restored CLI before migrations. */
 export async function recoverInterruptedApplicationUpdate(
   packageRoot: string,
-  databasePath: string
+  databasePath: string,
+  owner: DataOwner
 ): Promise<boolean> {
   const state = await readJournal(packageRoot);
   if (!state || state.status.phase === 'idle') {
@@ -284,10 +292,10 @@ export async function recoverInterruptedApplicationUpdate(
   const currentExists = await inspectActivePackage(state, previousPath);
   const rolledBack = previousPath !== undefined;
   if (previousPath) {
-    await rollbackPackage(state, previousPath, currentExists);
+    await rollbackPackage(state, previousPath, currentExists, owner);
   } else if (state.status.phase === 'restarting' && state.databaseBackup) {
     // Crash after the snapshot but before the package was moved.
-    await restoreDatabase(state);
+    await restoreDatabase(state, owner);
   }
   if (!(currentExists || rolledBack)) {
     throw new Error(

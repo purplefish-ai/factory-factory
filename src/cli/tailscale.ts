@@ -1,10 +1,11 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import type { Command } from 'commander';
+import type { DataOwner } from '@/backend/lib/data-directory-lock';
 import { runMigrationsWithBackup } from '@/backend/migrate-with-backup';
 import { getCurrentProcessEnv } from '@/backend/services/logger.service';
 import { stopChild, watchChild } from './child-lifecycle';
-import { resolveDatabasePath } from './database-path';
+import { acquireCliOwner, resolveDatabasePath } from './database-path';
 import { forwardDiagnosticOutput } from './diagnostic-output';
 import { describeMigrationFailure, resolveUnknownMigrationPolicy } from './migration-policy';
 import { ensureDataDir, findAvailablePort } from './runtime-utils';
@@ -25,6 +26,7 @@ export async function runTailscaleSession(params: {
   signal: AbortSignal;
 }): Promise<void> {
   const { projectRoot, options, signal } = params;
+  let owner: DataOwner | undefined;
   const children: ChildProcess[] = [];
   const watchers: ReturnType<typeof watchChild>[] = [];
   const outputDisposers: (() => void)[] = [];
@@ -36,6 +38,7 @@ export async function runTailscaleSession(params: {
     const origin = await discoverTailscale(options.httpsPort, signal);
     signal.throwIfAborted();
     const databasePath = resolveDatabasePath({ databasePath: options.databasePath });
+    owner = await acquireCliOwner(databasePath);
     ensureDataDir(databasePath);
     try {
       await runMigrationsWithBackup({
@@ -53,6 +56,7 @@ export async function runTailscaleSession(params: {
     const backend = await startFactoryFactoryServer({
       projectRoot,
       databasePath,
+      owner,
       requestedPort,
       tailscale: { origin, httpsPort: options.httpsPort },
       signal,
@@ -101,6 +105,7 @@ export async function runTailscaleSession(params: {
   } finally {
     signal.removeEventListener('abort', onAbort);
     await Promise.all(children.map(stopChild));
+    await owner?.release();
     for (const dispose of outputDisposers) {
       dispose();
     }

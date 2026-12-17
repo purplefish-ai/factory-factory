@@ -15,10 +15,20 @@ import './load-env';
 import type { UpdateSupervisorMessage } from '@/shared/application-updates';
 import { createApplication } from './app-context';
 import { registerFatalErrorHandlers } from './fatal-error-handlers';
+import { acquireDataOwner } from './lib/data-directory-lock';
+import { consumeDataOwnerHandoff } from './lib/env';
 import { toError } from './lib/error-utils';
 import { createServer } from './server';
+import { configService } from './services/config.service';
 import { registerShutdownSignalHandlers } from './shutdown-signal-handlers';
 
+// Standalone backends (including launches by pre-lock CLIs) claim both paths
+// themselves. Keep the claim through shutdown, until the process really exits.
+const owner = await acquireDataOwner(
+  configService.getDatabasePath(),
+  configService.getWorktreeBaseDir(),
+  consumeDataOwnerHandoff()
+);
 const application = createApplication();
 const logger = application.services.createLogger('server');
 
@@ -30,7 +40,8 @@ application.services.serverInstanceService.setInstance(serverInstance);
 
 serverInstance
   .start()
-  .then(() => {
+  .then((url) => {
+    owner.publish(url);
     if (process.connected && process.send) {
       process.send({ type: 'update-backend-ready' } satisfies UpdateSupervisorMessage, (error) => {
         if (error) {

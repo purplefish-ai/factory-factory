@@ -1,5 +1,8 @@
 import { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,7 +44,12 @@ function exit(proc: ChildProcess, code = 0) {
   Object.defineProperty(proc, 'exitCode', { value: code, configurable: true });
   proc.emit('exit', code, null);
 }
+let baseDir: string;
 beforeEach(() => {
+  baseDir = mkdtempSync(join(tmpdir(), 'ff-tailscale-'));
+  vi.stubEnv('BASE_DIR', baseDir);
+  vi.stubEnv('DATABASE_PATH', join(baseDir, 'data.db'));
+  vi.stubEnv('WORKTREE_BASE_DIR', join(baseDir, 'worktrees'));
   backend = child(1234);
   serve = child(1235);
   vi.mocked(discoverTailscale).mockResolvedValue('https://mac.tail123.ts.net');
@@ -61,6 +69,8 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(baseDir, { recursive: true, force: true });
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
@@ -165,7 +175,7 @@ describe('tailscale command', () => {
     const previousExitCode = process.exitCode;
 
     try {
-      await program.parseAsync(['tailscale', '--database-path', '/nonexistent/ff/data.db'], {
+      await program.parseAsync(['tailscale', '--database-path', join(baseDir, 'data.db')], {
         from: 'user',
       });
       expect(process.exitCode).toBe(1);

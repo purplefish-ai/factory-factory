@@ -266,3 +266,17 @@ describe('git in the sandbox environment', () => {
     }
   }, 120_000);
 });
+
+it('only passes the workspace CORS opt-in when requested', () => {
+  const options = {
+    parentEnv: { DISABLE_CORS_CHECKS: 'true' },
+    baseDir: '/tmp/ff-sandbox/test',
+    scenario: 'echo',
+    egressPort: 1234,
+  };
+  expect(buildServerEnv(options)).not.toHaveProperty('DISABLE_CORS_CHECKS');
+  expect(buildServerEnv({ ...options, workspace: true })).toHaveProperty(
+    'DISABLE_CORS_CHECKS',
+    'true'
+  );
+});

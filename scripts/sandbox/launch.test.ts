@@ -117,7 +117,9 @@ describe('launcher setup and shutdown', () => {
     );
     const [serve, restartable] = h.spawned;
     expect(serve).toEqual(expect.arrayContaining(['serve', '--dev']));
-    expect(restartable?.[0]).toMatch(/scripts\/sandbox\/restartable-server\.mjs$/);
+    expect(restartable).toContainEqual(
+      expect.stringMatching(/scripts\/sandbox\/restartable-server\.mjs$/)
+    );
     expect(restartable).toEqual(expect.arrayContaining(['--frontend-port', '--backend-port']));
     expect(h.sandboxDirs()).toEqual([]);
   }, 60_000);

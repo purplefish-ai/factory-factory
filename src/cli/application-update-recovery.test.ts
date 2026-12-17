@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { acquireDataOwner } from '@/backend/lib/data-directory-lock';
 import {
   getUpdateStatePath,
   persistApplicationUpdateState,
@@ -52,6 +53,7 @@ async function fixture() {
   };
   return {
     prefix,
+    owner: await acquireDataOwner(databasePath, join(prefix, 'trees')),
     packageRoot,
     databasePath,
     stage,
@@ -100,7 +102,9 @@ describe('application update recovery journal', () => {
       await writeFile(`${f.databasePath}${suffix}`, 'stale');
     }
     await mkdir(join(dirname(f.packageRoot), '.factory-factory-update-lock'));
-    expect(await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)).toBe(true);
+    expect(await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)).toBe(
+      true
+    );
     expect(await readFile(f.databasePath, 'utf8')).toBe('original database');
     expect(
       z
@@ -125,7 +129,7 @@ describe('application update recovery journal', () => {
     await f.previousPackage();
     await f.writeState({ pid: process.pid });
     await expect(
-      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)
     ).rejects.toThrow(/running|alive/i);
     expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
     await expect(access(f.recoveryPath)).resolves.toBeUndefined();
@@ -138,7 +142,7 @@ describe('application update recovery journal', () => {
     // PID 1 always lives; probing it may return EPERM and must still count as alive.
     await mkdir(join(dirname(f.packageRoot), '.factory-factory-running-1'));
     await expect(
-      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)
     ).rejects.toThrow(/running|alive/i);
     expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
   });
@@ -155,7 +159,7 @@ describe('application update recovery journal', () => {
       await f.previousPackage();
       await f.writeState({ [field]: join(f.prefix, 'unrelated') });
       await expect(
-        recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+        recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)
       ).rejects.toThrow(expectedMessage);
       expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
       await expect(access(f.recoveryPath)).resolves.toBeUndefined();
@@ -169,7 +173,7 @@ describe('application update recovery journal', () => {
     await symlink(f.databasePath, f.databaseBackup);
     await f.writeState();
     await expect(
-      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)
     ).rejects.toThrow(/symbolic|symlink|snapshot|backup/i);
     await expect(access(f.recoveryPath)).resolves.toBeUndefined();
     expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
@@ -181,7 +185,7 @@ describe('application update recovery journal', () => {
     await rm(f.databaseBackup);
     await f.writeState();
     await expect(
-      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)
     ).rejects.toThrow(/snapshot|backup/i);
     await expect(access(f.recoveryPath)).resolves.toBeUndefined();
   });
@@ -194,7 +198,7 @@ describe('application update recovery journal', () => {
     });
     await mkdir(join(f.stage, 'lib'), { recursive: true });
     await mkdir(join(dirname(f.packageRoot), '.factory-factory-update-lock'));
-    await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath);
+    await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner);
     expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
     await expect(access(f.stage)).rejects.toThrow();
     await expect(access(join(f.packageRoot, 'package.json'))).resolves.toBeUndefined();
@@ -204,9 +208,13 @@ describe('application update recovery journal', () => {
     const f = await fixture();
     await f.previousPackage();
     await f.writeState();
-    expect(await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)).toBe(true);
+    expect(await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)).toBe(
+      true
+    );
     await writeFile(f.databasePath, 'new application data');
-    expect(await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)).toBe(false);
+    expect(await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)).toBe(
+      false
+    );
     expect(await readFile(f.databasePath, 'utf8')).toBe('new application data');
   });
 
@@ -216,7 +224,7 @@ describe('application update recovery journal', () => {
     await rm(f.recoveryPath, { recursive: true });
     await f.writeState();
     await expect(
-      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)
     ).rejects.toThrow(/previous|prior|recover/i);
     expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
     await expect(access(f.databaseBackup)).resolves.toBeUndefined();
@@ -226,7 +234,7 @@ describe('application update recovery journal', () => {
     const f = await fixture();
     await writeFile(f.statePath, '{');
     await expect(
-      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+      recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)
     ).rejects.toThrow(/journal/i);
     expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
   });
@@ -235,7 +243,7 @@ describe('application update recovery journal', () => {
     const f = await fixture();
     await mkdir(join(dirname(f.packageRoot), '.factory-factory-running-1'));
     expect(
-      await recoverInterruptedApplicationUpdate(f.packageRoot, join(f.prefix, 'other.db'))
+      await recoverInterruptedApplicationUpdate(f.packageRoot, join(f.prefix, 'other.db'), f.owner)
     ).toBe(false);
   });
 
@@ -246,14 +254,18 @@ describe('application update recovery journal', () => {
       await f.writeState({ status: { phase }, recoveryPath: undefined, databaseBackup: undefined });
       await mkdir(join(dirname(f.packageRoot), '.factory-factory-running-1'));
       expect(
-        await recoverInterruptedApplicationUpdate(f.packageRoot, join(f.prefix, 'other.db'))
+        await recoverInterruptedApplicationUpdate(
+          f.packageRoot,
+          join(f.prefix, 'other.db'),
+          f.owner
+        )
       ).toBe(false);
     }
   );
 
   it('does nothing on a first launch with no journal', async () => {
     const f = await fixture();
-    await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath);
+    await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner);
     expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
   });
 });
@@ -267,7 +279,35 @@ it('removes the installation lock after interrupted preparation before a stage w
     recoveryPath: undefined,
     databaseBackup: undefined,
   });
-  expect(await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)).toBe(false);
+  expect(await recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)).toBe(
+    false
+  );
   await expect(access(lock)).rejects.toMatchObject({ code: 'ENOENT' });
   expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+});
+
+it('keeps the replacement intact when the data owner has changed', async () => {
+  const f = await fixture();
+  await f.previousPackage();
+  await f.writeState();
+  await f.owner.release();
+  const next = await acquireDataOwner(f.databasePath, join(f.prefix, 'trees'));
+  await expect(
+    recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, f.owner)
+  ).rejects.toThrow(/owns/);
+  expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+  next.assertCurrent();
+  await next.release();
+});
+
+it('refuses to restore a database under an unrelated owner', async () => {
+  const f = await fixture();
+  await f.previousPackage();
+  await f.writeState();
+  const other = await acquireDataOwner(join(f.prefix, 'other.db'), join(f.prefix, 'other-trees'));
+  await expect(
+    recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath, other)
+  ).rejects.toThrow(/database/);
+  expect(await readFile(f.databasePath, 'utf8')).toBe('migrated database');
+  await other.release();
 });
