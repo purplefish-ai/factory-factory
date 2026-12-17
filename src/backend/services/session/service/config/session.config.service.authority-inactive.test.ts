@@ -15,7 +15,7 @@ describe('inactive and independent configuration acceptance', () => {
     };
     h.native('second');
     await reading.started;
-    await h.service.setSessionModel('other', 'third');
+    await h.service.mutations.setSessionModel('other', 'third');
     expect(h.row('other').model).toBe('third');
     reading.release();
     await settleConfig();
@@ -43,7 +43,7 @@ describe('inactive and independent configuration acceptance', () => {
           return update(id, data, assertCurrent);
         });
       try {
-        await h.service.setSessionConfigOption('session', 'model', 'second');
+        await h.service.mutations.setSessionConfigOption('session', 'model', 'second');
         await settleConfig();
         expect(h.runtime.setSessionModel).toHaveBeenCalledOnce();
         expect(h.row().model).toBe('second');

@@ -55,7 +55,7 @@ describe('chat message routing at the transport boundary', () => {
       '/tmp/work',
       { type: 'set_model', model: 'chosen' }
     );
-    expect(services.config.setSessionModel).toHaveBeenCalledWith(
+    expect(services.config.mutations.setSessionModel).toHaveBeenCalledWith(
       'session-command',
       'chosen',
       'user'

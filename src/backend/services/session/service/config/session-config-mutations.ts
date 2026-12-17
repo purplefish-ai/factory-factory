@@ -270,6 +270,7 @@ export class SessionConfigMutations {
     );
   }
 
+  /** Completes configuration publication, including rejection corrections, before settling. */
   async setSessionConfigOption(sessionId: string, configId: string, value: string): Promise<void> {
     await this.queuedSettings.capture(sessionId, configId, () =>
       this.setSessionConfigOptionUnserialized(sessionId, configId, value)

@@ -55,7 +55,7 @@ vi.mock('@/backend/services/session/service/composition/session-core-services', 
     hydrate: mocks.hydrateLifecycleEvents,
   },
   sessionConfigService: {
-    getSessionConfigProjection: mocks.getSessionConfigProjection,
+    reader: { getSessionConfigProjection: mocks.getSessionConfigProjection },
   },
 }));
 

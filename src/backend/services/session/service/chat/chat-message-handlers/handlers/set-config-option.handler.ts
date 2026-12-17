@@ -8,13 +8,12 @@ import type { SetConfigOptionMessage } from '@/shared/websocket';
 
 const logger = createLogger('chat-message-handlers');
 
-export function createSetConfigOptionHandler(deps: {
-  sessionConfigService: Pick<SessionCommandConfigService, 'setSessionConfigOption'>;
-}): SessionCommandHandler<SetConfigOptionMessage> {
-  const { sessionConfigService } = deps;
+export function createSetConfigOptionHandler(
+  mutations: Pick<SessionCommandConfigService['mutations'], 'setSessionConfigOption'>
+): SessionCommandHandler<SetConfigOptionMessage> {
   return async ({ sessionId }, message) => {
     try {
-      await sessionConfigService.setSessionConfigOption(sessionId, message.configId, message.value);
+      await mutations.setSessionConfigOption(sessionId, message.configId, message.value);
       if (DEBUG_CHAT_WS) {
         logger.info('[Chat WS] Set config option', {
           sessionId,

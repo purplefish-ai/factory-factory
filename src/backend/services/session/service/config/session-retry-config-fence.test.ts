@@ -64,7 +64,7 @@ it.each([
         option.id === configId ? { ...option, currentValue: value } : option
       ),
     }));
-    const setting = h.service
+    const setting = h.service.mutations
       .configureQueuedMessage(
         'session',
         {
@@ -126,12 +126,12 @@ it.each(['plan', 'reasoning'] as const)(
       },
     };
     await expect(
-      h.service.configureQueuedMessage('session', message, {
+      h.service.mutations.configureQueuedMessage('session', message, {
         check: async () => undefined,
         assertCurrent: () => undefined,
       })
     ).rejects.toThrow('Retry runtime is unavailable');
-    await expect(h.service.configureQueuedMessage('session', message)).resolves.toEqual(
+    await expect(h.service.mutations.configureQueuedMessage('session', message)).resolves.toEqual(
       message.settings
     );
   }

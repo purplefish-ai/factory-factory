@@ -11,7 +11,7 @@ describe('server review configuration contracts', () => {
   it('rejects public storage failure after native confirmation and publishes only the current correction', async () => {
     const h = setupAuthority();
     h.hooks.cas = () => Promise.reject(new Error('database unavailable'));
-    await expect(h.service.setSessionModel('session', 'second')).rejects.toThrow(
+    await expect(h.service.mutations.setSessionModel('session', 'second')).rejects.toThrow(
       'database unavailable'
     );
     expect(h.handle.configOptions.find((option) => option.id === 'model')?.currentValue).toBe(
@@ -92,7 +92,7 @@ describe('server review configuration contracts', () => {
       }),
     });
     h.runtime.getClient.mockReturnValue(undefined);
-    await h.service.setSessionConfigOption('session', 'reasoning_effort', 'high');
+    await h.service.mutations.setSessionConfigOption('session', 'reasoning_effort', 'high');
     expect(readSessionLaunchSettings(h.row().providerMetadata)).toEqual({
       reasoningEffort: 'low',
       planModeEnabled: false,

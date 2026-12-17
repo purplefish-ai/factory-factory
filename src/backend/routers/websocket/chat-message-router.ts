@@ -103,9 +103,9 @@ export function createChatCommandRegistry(
     permission_response: createPermissionResponseHandler({
       sessionPermissionService: services.permission,
     }),
-    set_model: createSetModelHandler({ sessionConfigService: services.config }),
-    set_thinking_budget: createSetThinkingBudgetHandler({ sessionConfigService: services.config }),
-    set_config_option: createSetConfigOptionHandler({ sessionConfigService: services.config }),
+    set_model: createSetModelHandler(services.config),
+    set_thinking_budget: createSetThinkingBudgetHandler(services.config.mutations),
+    set_config_option: createSetConfigOptionHandler(services.config.mutations),
   };
   return registry;
 }

@@ -27,7 +27,7 @@ describe('accepted configuration commit authority', () => {
     };
     h.native('second');
     await retry.started;
-    await h.service.setSessionModel('session', 'third');
+    await h.service.mutations.setSessionModel('session', 'third');
     retry.release();
     await settleConfig();
     expect(h.row().model).toBe('third');
@@ -47,7 +47,7 @@ describe('accepted configuration commit authority', () => {
     };
     h.native('second');
     await read.started;
-    await h.service.setSessionModel('session', 'third');
+    await h.service.mutations.setSessionModel('session', 'third');
     read.release();
     await settleConfig();
     expect(h.casModels).toEqual(['third']);
@@ -64,7 +64,7 @@ describe('accepted configuration commit authority', () => {
     };
     h.native('second');
     await oldSql.started;
-    const setting = h.service.setSessionModel('session', 'third');
+    const setting = h.service.mutations.setSessionModel('session', 'third');
     await settleConfig();
     expect(h.casModels).toEqual(['second']);
     oldSql.release();
@@ -103,8 +103,8 @@ describe('accepted configuration commit authority', () => {
       }
       const setting =
         kind === 'reasoning'
-          ? h.service.setSessionReasoningEffort('session', 'high')
-          : h.service.setSessionConfigOption(
+          ? h.service.mutations.setSessionReasoningEffort('session', 'high')
+          : h.service.mutations.setSessionConfigOption(
               'session',
               kind,
               kind === 'mode' ? 'read-only' : 'second'
@@ -128,7 +128,7 @@ describe('accepted configuration commit authority', () => {
       await reconcile(...args);
       await reread.wait();
     });
-    const setting = h.service.setSessionModel('session', 'second');
+    const setting = h.service.mutations.setSessionModel('session', 'second');
     await reread.started;
     h.native('third');
     await settleConfig();
@@ -152,7 +152,7 @@ describe('accepted configuration commit authority', () => {
       h.native('second');
       await read.started;
       if (kind === 'unsupported') {
-        await expect(h.service.setSessionModel('session', 'unavailable')).rejects.toThrow(
+        await expect(h.service.mutations.setSessionModel('session', 'unavailable')).rejects.toThrow(
           'Unsupported model "unavailable" for CODEX'
         );
       } else {
@@ -160,7 +160,9 @@ describe('accepted configuration commit authority', () => {
           await response.wait();
           throw new Error('provider rejected');
         });
-        const setting = h.service.setSessionModel('session', 'first').catch((error) => error);
+        const setting = h.service.mutations
+          .setSessionModel('session', 'first')
+          .catch((error) => error);
         await response.started;
         h.native('third');
         response.release();
@@ -181,7 +183,7 @@ describe('accepted configuration commit authority', () => {
       await response.wait();
       throw new Error('mode rejected');
     });
-    const setting = h.service
+    const setting = h.service.mutations
       .setSessionConfigOption('session', 'mode', 'read-only')
       .catch((error) => error);
     await response.started;
@@ -214,7 +216,7 @@ describe('accepted configuration commit authority', () => {
     retry.release();
     await settleConfig();
     expect(h.row().model).toBe('third');
-    await h.service.setSessionModel('session', 'second');
+    await h.service.mutations.setSessionModel('session', 'second');
     h.native('first');
     await settleConfig();
     expect(h.row().model).toBe('first');
@@ -245,7 +247,7 @@ describe('accepted configuration commit authority', () => {
   it('persists startup outside the public readiness queue and supports synchronous RPC notifications', async () => {
     const h = setupAuthority();
     h.handle.deferPromptReadiness();
-    const setting = h.service.setSessionModel('session', 'second');
+    const setting = h.service.mutations.setSessionModel('session', 'second');
     h.native('third');
     await h.service.persistAcpConfigSnapshot('session', {
       provider: 'CODEX',

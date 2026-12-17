@@ -41,7 +41,7 @@ vi.mock('@/backend/services/session/service/composition/session-core-services', 
   sessionLifecycleService: { getRuntimeSnapshot: mocks.getRuntimeSnapshot },
   sessionLifecycleEventService: { hydrate: mocks.hydrateLifecycleEvents },
   sessionConfigService: {
-    getSessionConfigProjection: mocks.getSessionConfigProjection,
+    reader: { getSessionConfigProjection: mocks.getSessionConfigProjection },
   },
 }));
 

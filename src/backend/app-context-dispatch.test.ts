@@ -274,7 +274,9 @@ describe('application queue producer composition', () => {
     const forbidden = () => {
       throw new Error('Load crossed into the global graph');
     };
-    vi.spyOn(sessionConfigService, 'getSessionConfigProjection').mockImplementation(forbidden);
+    vi.spyOn(sessionConfigService.reader, 'getSessionConfigProjection').mockImplementation(
+      forbidden
+    );
     vi.spyOn(sessionDispatchService, 'tryDispatchNextMessage').mockImplementation(forbidden);
     for (const method of ['finishLoad', 'emitDelta', 'consumeInitialMessage', 'enqueue'] as const) {
       vi.spyOn(sessionDomainService, method).mockImplementation(forbidden);
@@ -302,7 +304,10 @@ describe('application queue producer composition', () => {
         codexModelCatalogService: { getModels: forbidden },
         sessionDomainService: domain,
       });
-      const projection = vi.spyOn(services.sessionConfigService, 'getSessionConfigProjection');
+      const projection = vi.spyOn(
+        services.sessionConfigService.reader,
+        'getSessionConfigProjection'
+      );
       const emitted = vi.spyOn(domain, 'emitDelta');
       const delivered: string[] = [];
       const dispatch = vi.fn((id: string) => {

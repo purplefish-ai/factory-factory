@@ -83,7 +83,7 @@ describe('SessionConfigService', () => {
           },
         ],
       });
-      expect((await service.getChatBarCapabilities('session-1')).attachments).toEqual({
+      expect((await service.reader.getChatBarCapabilities('session-1')).attachments).toEqual({
         enabled: true,
         kinds: ['image', 'text'],
       });
@@ -167,7 +167,7 @@ describe('SessionConfigService', () => {
       })
     );
 
-    await expect(service.getSessionConfigOptionsWithFallback('session-1')).resolves.toEqual([
+    await expect(service.reader.getSessionConfigOptionsWithFallback('session-1')).resolves.toEqual([
       {
         id: 'model',
         name: 'Model',
@@ -184,7 +184,7 @@ describe('SessionConfigService', () => {
       },
     ]);
 
-    const capabilities = await service.getChatBarCapabilities('session-1');
+    const capabilities = await service.reader.getChatBarCapabilities('session-1');
     expect(capabilities.model.options).toEqual([{ value: 'sonnet', label: 'Sonnet 5' }]);
   });
 
@@ -197,7 +197,9 @@ describe('SessionConfigService', () => {
       })
     );
 
-    await expect(service.getSessionConfigOptionsWithFallback('session-1')).resolves.toEqual([]);
+    await expect(service.reader.getSessionConfigOptionsWithFallback('session-1')).resolves.toEqual(
+      []
+    );
   });
 
   it('returns empty Claude capabilities when no ACP handle or cached snapshot exists', async () => {
@@ -210,7 +212,7 @@ describe('SessionConfigService', () => {
       })
     );
 
-    const capabilities = await service.getChatBarCapabilities('session-claude');
+    const capabilities = await service.reader.getChatBarCapabilities('session-claude');
 
     expect(capabilities.provider).toBe('CLAUDE');
     expect(capabilities.model.enabled).toBe(false);
@@ -226,7 +228,7 @@ describe('SessionConfigService', () => {
       })
     );
 
-    const capabilities = await service.getChatBarCapabilities('session-codex');
+    const capabilities = await service.reader.getChatBarCapabilities('session-codex');
 
     expect(capabilities.provider).toBe('CODEX');
     expect(capabilities.model.enabled).toBe(false);
@@ -289,7 +291,7 @@ describe('SessionConfigService', () => {
       })
     );
 
-    const configOptions = await service.getSessionConfigOptionsWithFallback('session-codex');
+    const configOptions = await service.reader.getSessionConfigOptionsWithFallback('session-codex');
     const modelOption = configOptions.find((option) => option.category === 'model');
     const reasoningOption = configOptions.find((option) => option.id === 'reasoning_effort');
 
@@ -328,7 +330,7 @@ describe('SessionConfigService', () => {
       })
     );
 
-    const capabilities = await service.getChatBarCapabilities('session-codex');
+    const capabilities = await service.reader.getChatBarCapabilities('session-codex');
 
     expect(codexModelCatalogService.getModels).toHaveBeenCalledTimes(1);
     expect(capabilities.provider).toBe('CODEX');
@@ -390,7 +392,7 @@ describe('SessionConfigService', () => {
       })
     );
 
-    const capabilities = await service.getChatBarCapabilities('session-codex');
+    const capabilities = await service.reader.getChatBarCapabilities('session-codex');
 
     expect(capabilities.provider).toBe('CODEX');
     expect(capabilities.model.options).toEqual([
@@ -432,7 +434,7 @@ describe('SessionConfigService', () => {
       })
     );
 
-    const capabilities = await service.getChatBarCapabilities('session-codex');
+    const capabilities = await service.reader.getChatBarCapabilities('session-codex');
 
     expect(capabilities.planMode.enabled).toBe(false);
   });
@@ -457,7 +459,7 @@ describe('SessionConfigService', () => {
         ],
       })
     );
-    await expect(service.setSessionModel('session-codex', 'opus')).rejects.toThrow(
+    await expect(service.mutations.setSessionModel('session-codex', 'opus')).rejects.toThrow(
       'Unsupported model'
     );
     expect(runtimeManager.setConfigOption).not.toHaveBeenCalled();
@@ -489,7 +491,7 @@ describe('SessionConfigService', () => {
       })
     );
 
-    await service.setSessionThinkingBudget('session-1', 10_000);
+    await service.mutations.setSessionThinkingBudget('session-1', 10_000);
 
     expect(runtimeManager.setConfigOption).not.toHaveBeenCalled();
     expect(mockLogger.debug).toHaveBeenCalledWith(
@@ -531,7 +533,7 @@ describe('SessionConfigService', () => {
       return Promise.resolve(handle.configOptions);
     });
 
-    await service.setSessionThinkingBudget('session-1', 10_000);
+    await service.mutations.setSessionThinkingBudget('session-1', 10_000);
 
     expect(runtimeManager.setConfigOption).toHaveBeenCalledWith(
       'session-1',
@@ -579,7 +581,7 @@ describe('SessionConfigService', () => {
       return Promise.resolve(handle.configOptions);
     });
 
-    await service.setSessionConfigOption('session-1', 'model', 'claude-sonnet-4-5');
+    await service.mutations.setSessionConfigOption('session-1', 'model', 'claude-sonnet-4-5');
 
     expect(runtimeManager.setSessionModel).toHaveBeenCalledWith('session-1', 'claude-sonnet-4-5');
     expect(runtimeManager.setConfigOption).not.toHaveBeenCalled();
@@ -624,7 +626,7 @@ describe('SessionConfigService', () => {
       return Promise.resolve(handle.configOptions);
     });
 
-    await service.setSessionConfigOption('session-1', 'mode', 'acceptEdits');
+    await service.mutations.setSessionConfigOption('session-1', 'mode', 'acceptEdits');
 
     expect(runtimeManager.setSessionMode).toHaveBeenCalledWith('session-1', 'acceptEdits');
     expect(runtimeManager.setConfigOption).not.toHaveBeenCalled();
@@ -656,7 +658,7 @@ describe('SessionConfigService', () => {
       return Promise.resolve(handle.configOptions);
     });
 
-    await service.setSessionCollaborationMode('session-1', 'plan');
+    await service.mutations.setSessionCollaborationMode('session-1', 'plan');
 
     expect(runtimeManager.setConfigOption).toHaveBeenCalledWith(
       'session-1',
@@ -687,7 +689,7 @@ describe('SessionConfigService', () => {
       })
     );
 
-    await service.setSessionCollaborationMode('session-1', 'plan');
+    await service.mutations.setSessionCollaborationMode('session-1', 'plan');
 
     expect(runtimeManager.setSessionMode).not.toHaveBeenCalled();
   });
@@ -716,7 +718,7 @@ describe('SessionConfigService', () => {
       })
     );
 
-    await service.setSessionReasoningEffort('session-1', '   ');
+    await service.mutations.setSessionReasoningEffort('session-1', '   ');
 
     expect(runtimeManager.setConfigOption).not.toHaveBeenCalled();
     expect(mockLogger.debug).toHaveBeenCalledWith(
@@ -763,7 +765,7 @@ describe('SessionConfigService', () => {
       })
     );
 
-    await service.setSessionConfigOption('session-1', 'mode', 'agent');
+    await service.mutations.setSessionConfigOption('session-1', 'mode', 'agent');
     expect(runtimeManager.setConfigOption).not.toHaveBeenCalled();
     expect(runtimeManager.setSessionMode).not.toHaveBeenCalled();
     expect(runtimeManager.setSessionModel).not.toHaveBeenCalled();
@@ -817,7 +819,7 @@ describe('SessionConfigService', () => {
     );
 
     await expect(
-      service.setSessionConfigOption('session-1', 'mode', 'agent-full-access')
+      service.mutations.setSessionConfigOption('session-1', 'mode', 'agent-full-access')
     ).rejects.toThrow('Unsupported value');
   });
 

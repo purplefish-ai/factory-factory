@@ -469,7 +469,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
       },
       config: {
         getSessionConfigProjection: (id) =>
-          services.sessionConfigService.getSessionConfigProjection(id),
+          services.sessionConfigService.reader.getSessionConfigProjection(id),
       },
       hydrateLifecycleEvents: async (id) => {
         await services.sessionLifecycleEventService.hydrate(id);

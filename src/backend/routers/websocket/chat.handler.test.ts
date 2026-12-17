@@ -72,10 +72,11 @@ function createTestContext(worktreeBaseDir: string, eventBus: SessionEventBus = 
       sessionService: {},
       sessionPermissionService: {},
       sessionConfigService: {
-        setSessionModel: vi.fn(async () => undefined),
-        getChatBarCapabilities: vi.fn(async () => EMPTY_CHAT_BAR_CAPABILITIES),
-        setSessionConfigOption: vi.fn(async () => undefined),
-        getSessionConfigOptions: vi.fn(() => []),
+        reader: { getChatBarCapabilities: vi.fn(async () => EMPTY_CHAT_BAR_CAPABILITIES) },
+        mutations: {
+          setSessionModel: vi.fn(async () => undefined),
+          setSessionConfigOption: vi.fn(async () => undefined),
+        },
       },
       configService: {
         getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
@@ -452,7 +453,7 @@ describe('createChatUpgradeHandler', () => {
         { id: 'model', name: 'Model', type: 'select', currentValue: 'old', options: [] },
       ];
       vi.mocked(
-        appContext.services.sessionConfigService.setSessionConfigOption
+        appContext.services.sessionConfigService.mutations.setSessionConfigOption
       ).mockImplementationOnce(() => {
         sessionDomainService.emitDelta('session-1', {
           type: 'config_options_update',

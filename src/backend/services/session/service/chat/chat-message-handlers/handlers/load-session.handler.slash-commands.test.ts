@@ -19,9 +19,11 @@ vi.mock('@/backend/services/session/service/composition/session-core-services', 
   sessionLifecycleService: { getRuntimeSnapshot: () => ({ processState: 'stopped' }) },
   sessionLifecycleEventService: { hydrate: vi.fn() },
   sessionConfigService: {
-    getSessionConfigProjection: async () => ({
-      currentProjection: () => ({ capabilities: EMPTY_CHAT_BAR_CAPABILITIES, configOptions: [] }),
-    }),
+    reader: {
+      getSessionConfigProjection: async () => ({
+        currentProjection: () => ({ capabilities: EMPTY_CHAT_BAR_CAPABILITIES, configOptions: [] }),
+      }),
+    },
   },
 }));
 vi.mock('@/backend/services/session/service/store/session-domain.service', () => ({

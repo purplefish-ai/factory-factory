@@ -35,7 +35,7 @@ function createConsumers(
       },
     })
   );
-  return { sessionConfig, admin };
+  return { sessionConfig: sessionConfig.reader, admin };
 }
 
 const models = [
