@@ -653,14 +653,19 @@ describe('check-single-writer', () => {
     });
   });
 
-  it('allows the run-script capability its own compare-and-swap writes', () => {
+  it.each([
+    ['resources/workspace-run-script.accessor.ts', 0],
+    ['service/lifecycle/workspace-run-script.service.ts', 1],
+  ] as const)('checks run-script compare-and-swap ownership in %s', (file, status) => {
     const tempRoot = createTempBackend([
       {
-        relPath: 'src/backend/services/workspace/service/lifecycle/workspace-run-script.service.ts',
+        relPath: `src/backend/services/workspace/${file}`,
         content: `
-          async function markRunning(workspaceAccessor) {
-            await workspaceAccessor.casRunScriptStatusUpdate('ws', 'STARTING', {
-              runScriptStatus: 'RUNNING',
+          import { prisma } from '@/backend/db';
+          async function markRunning() {
+            return prisma.workspaceRunScript.updateMany({
+              where: { workspaceId: 'ws', status: 'STARTING' },
+              data: { status: 'RUNNING' },
             });
           }
         `,
@@ -668,8 +673,10 @@ describe('check-single-writer', () => {
     ]);
 
     const result = runChecker(tempRoot);
-
-    expect(result.status).toBe(0);
+    expect(result.status).toBe(status);
+    if (status === 1) {
+      expect(result.output).toContain('unauthorized write to workspaceRunScript via updateMany()');
+    }
   });
 
   it('checks ownership for updateMany payload mutators', () => {

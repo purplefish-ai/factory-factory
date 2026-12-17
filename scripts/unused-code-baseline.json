@@ -215,10 +215,6 @@
       "disposition": "test-support",
       "reason": "Test-support export visibility candidate; inspect fixture consumers before narrowing this helper API."
     },
-    "src/backend/services/terminal/service/terminal-session.service.ts::types::TerminalSession": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
     "src/backend/services/terminal/service/terminal.service.ts::types::TerminalOutput": {
       "disposition": "review-required",
       "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
