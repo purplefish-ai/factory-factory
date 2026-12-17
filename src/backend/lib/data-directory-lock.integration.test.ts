@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, expect, it, vi } from 'vitest';
 import { acquireDataOwner } from './data-directory-lock';
 
@@ -199,6 +200,35 @@ it('leaves an orphaned backend in charge until it too is dead', async () => {
   await next.release();
 });
 
+it('uses Windows PID liveness to guard the data owner without relying on ps', async () => {
+  const root = fixture();
+  const path = join(root, 'data.db');
+  const trees = join(root, 'trees');
+  const platform = process.platform;
+  try {
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    const owner = await acquireDataOwner(path, trees);
+    try {
+      const sidecar = new DatabaseSync(`${path}.ff-owner`);
+      try {
+        expect(
+          sidecar
+            .prepare("SELECT json_extract(data,'$.holder.startedAt') AS marker FROM ownership")
+            .get()?.marker
+        ).toBe('win32-live');
+      } finally {
+        sidecar.close();
+      }
+      await expect(acquireDataOwner(path, trees)).rejects.toThrow(/already running/);
+    } finally {
+      await owner.release();
+    }
+    const next = await acquireDataOwner(path, trees);
+    await next.release();
+  } finally {
+    Object.defineProperty(process, 'platform', { value: platform });
+  }
+});
 it.each(['db:migrate', 'proxy'])(
   'reports %s ownership conflicts before migration',
   async (command) => {

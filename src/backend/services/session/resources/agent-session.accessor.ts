@@ -830,10 +830,8 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
         runtimeOwnerId: null,
         runtimeBlockReason: null,
       },
-      data: {
-        status: SessionStatus.IDLE,
-        providerProcessPid: null,
-      },
+      // A legacy PID is still ownership evidence even after repairing the status.
+      data: { status: SessionStatus.IDLE },
     });
 
     return result.count;
@@ -929,6 +927,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
 export const agentSessionAccessor: AgentSessionAccessor = new PrismaAgentSessionAccessor();
 
 const runtimeSelect = {
+  providerProcessPid: true,
   runtimeOwnerId: true,
   runtimeIncarnationId: true,
   runtimeGroupId: true,
@@ -938,6 +937,7 @@ const runtimeSelect = {
 
 type RuntimeRecord = Prisma.AgentSessionGetPayload<{ select: typeof runtimeSelect }>;
 const vacant: RuntimeRecord = {
+  providerProcessPid: null,
   runtimeOwnerId: null,
   runtimeIncarnationId: null,
   runtimeGroupId: null,
@@ -951,6 +951,7 @@ export const runtimeOwnerAccessor = {
     return prisma.agentSession.findMany({
       where: {
         OR: [
+          { providerProcessPid: { not: null } },
           { runtimeOwnerId: { not: null } },
           { runtimeIncarnationId: { not: null } },
           { runtimeGroupId: { not: null } },
@@ -975,8 +976,8 @@ export const runtimeOwnerAccessor = {
     id: string,
     runtimeOwnerId: string,
     runtimeIncarnationId: string,
-    runtimeGroupId: number,
-    runtimeStartedAt: string
+    runtimeGroupId: number | null,
+    runtimeStartedAt: string | null
   ) {
     const change = await prisma.agentSession.updateMany({
       where: { id, ...vacant, runtimeOwnerId, runtimeIncarnationId },

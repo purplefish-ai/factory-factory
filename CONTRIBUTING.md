@@ -67,12 +67,20 @@ alongside another checkout, or choose an isolated `BASE_DIR` and unset
 `.ff-owner` record the launcher and backend. Leave these files in place even
 after a crash. A new launch checks both processes before taking over.
 
-Each ACP adapter leads its own process group. Startup only signals a recorded
-group after matching its leader, start time and current or immediately preceding
-data owner. It waits for the whole group to exit. An incomplete or unverifiable
-record blocks a replacement in that session. Inspect the adapter and its group
-before recovery. A legacy provider PID alone never authorizes a signal. Logical
-backups omit the runtime ownership fields.
+On Linux and macOS, each ACP adapter leads its own process group. After a
+backend crash, the adapter normally exits when its input pipe closes. Startup
+waits up to five seconds for the recorded process groups to disappear. It never
+sends a termination signal using a saved PID or group ID. A live group,
+incomplete registration or legacy provider PID blocks replacement in that
+session. Inspect the adapter and its descendants before recovery.
+
+On Windows, new sessions can launch and stop normally. The backend releases the
+session when it observes its adapter exit. Windows adapters have no POSIX
+process group, so a crash that leaves an outstanding ownership record blocks
+replacement in that session. A live launcher or backend PID also prevents data
+directory takeover, even if Windows reused that PID.
+
+Logical backups omit the runtime ownership fields.
 
 When switching branches, one branch may have applied migrations another branch
 does not have. Production launches refuse such a database

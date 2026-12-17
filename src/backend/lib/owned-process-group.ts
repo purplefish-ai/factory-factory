@@ -14,22 +14,7 @@ export async function stopOwnedProcessGroup(
   } = {}
 ): Promise<'LOCAL_RUNTIME_GROUP_STOPPED' | 'UNKNOWN'> {
   const groupPid = ownedGroupPid(handle, options.platform ?? process.platform);
-  if (!groupPid) {
-    return 'UNKNOWN';
-  }
-  return stopVerifiedGroup(groupPid, options);
-}
-
-export async function stopVerifiedGroup(
-  groupPid: number,
-  options: {
-    signal?: (pid: number, signal: NodeJS.Signals | 0) => unknown;
-    timeoutMs?: number;
-    assertOwned?: () => void;
-    verifyLeader?: () => boolean;
-  }
-) {
-  if (!Number.isSafeInteger(groupPid) || groupPid <= 1) {
+  if (!groupPid || !Number.isSafeInteger(groupPid)) {
     return 'UNKNOWN';
   }
   const signal = options.signal ?? ((target, value) => process.kill(target, value));
@@ -49,17 +34,12 @@ export async function stopVerifiedGroup(
       return 'LOCAL_RUNTIME_GROUP_STOPPED';
     }
     options.assertOwned?.();
-    if (options.verifyLeader && !options.verifyLeader()) {
-      return 'UNKNOWN';
-    }
     signal(-groupPid, 'SIGTERM');
     return await waitForGroupDisappearance(
       probe,
       () => {
         options.assertOwned?.();
-        if (!options.verifyLeader || options.verifyLeader()) {
-          signal(-groupPid, 'SIGKILL');
-        }
+        signal(-groupPid, 'SIGKILL');
       },
       deadline,
       timeout
@@ -117,7 +97,7 @@ async function waitForGroupDisappearance(
   }
 }
 
-/** Observe a live group leader, never just another member with a matching PID. */
+/** Verify the child leads its own group on registration. The start label is diagnostic only. */
 export function readGroupIdentity(pid: number): string | undefined {
   if (!Number.isSafeInteger(pid) || pid <= 1) {
     return undefined;
@@ -146,7 +126,7 @@ export function readGroupIdentity(pid: number): string | undefined {
       }
     }
   } catch {
-    // A vanished or unreadable leader gives no authority to signal its group.
+    // A vanished or unreadable leader cannot be registered.
   }
   return undefined;
 }

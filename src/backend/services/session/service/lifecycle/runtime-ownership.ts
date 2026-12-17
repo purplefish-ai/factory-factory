@@ -1,7 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { DataOwner } from '@/backend/lib/data-directory-lock';
-import { readGroupIdentity, stopVerifiedGroup } from '@/backend/lib/owned-process-group';
+import { readGroupIdentity } from '@/backend/lib/owned-process-group';
 import { createLogger } from '@/backend/services/logger.service';
 import { runtimeOwnerAccessor as records } from '@/backend/services/session/resources/agent-session.accessor';
 import {
@@ -17,12 +17,17 @@ const logger = createLogger('acp-runtime-ownership');
 const unverified =
   'Cannot verify the previous agent process. Check the adapter and its process group before restarting this session.';
 type RuntimeAvailability = 'available' | 'busy' | 'unverified';
-type Signal = (target: number, signal: NodeJS.Signals | 0) => unknown;
-type RecoveryOptions = { platform?: NodeJS.Platform; signal?: Signal; startup?: boolean };
+type Probe = (target: number, signal: 0) => unknown;
+type RecoveryOptions = {
+  platform?: NodeJS.Platform;
+  signal?: Probe;
+  startup?: boolean;
+  deadline?: number;
+};
 
 function groupAbsent(
   pid: number,
-  signal: Signal = (target, value) => process.kill(target, value)
+  signal: Probe = (target, value) => process.kill(target, value)
 ): boolean {
   try {
     signal(-pid, 0);
@@ -32,7 +37,11 @@ function groupAbsent(
   }
 }
 
-/** Only startup may retire an adapter from a prior backend under the same supervisor. */
+// All adapters lose their stdin together. Bound startup by one grace period,
+// even if several sessions still have descendants in their process groups.
+const EXIT_GRACE_MS = 5000;
+
+/** A historical group number never grants permission to signal a process. */
 export async function ensureExclusiveRuntime(
   sessionId: string,
   owner: DataOwner,
@@ -53,43 +62,46 @@ export async function ensureExclusiveRuntime(
   };
   owner.assertCurrent();
   const platform = options.platform ?? process.platform;
-  if (platform !== 'linux' && platform !== 'darwin') {
+  if (platform !== 'linux' && platform !== 'darwin' && platform !== 'win32') {
     return block();
   }
   if (Object.values(row).every((value) => value === null)) {
     return 'available';
   }
+  if (row.providerProcessPid !== null) {
+    return block();
+  }
   const current = prior === owner.id;
   if (!prior || !incarnation || !(current || prior === owner.predecessorId)) {
     return block();
   }
-  if (!pid || pid <= 1 || !start) {
+  // Windows leases have an incarnation but no POSIX group. Only the backend
+  // that observed the child exit can release one. Never infer exit on takeover.
+  if (platform === 'win32' || !pid || pid <= 1 || !Number.isSafeInteger(pid) || !start) {
     return current && !options.startup && !row.runtimeBlockReason ? 'busy' : block();
   }
-  if (!groupAbsent(pid, options.signal)) {
-    const verifyLeader = () => readGroupIdentity(pid) === start;
-    if (!verifyLeader()) {
+  // Let the old adapter exit on EOF. A matching process start time cannot
+  // prevent PID reuse between a check and a signal, including on macOS.
+  const deadline = options.deadline ?? Date.now() + EXIT_GRACE_MS;
+  while (!groupAbsent(pid, options.signal)) {
+    if (!options.startup) {
+      return current && !row.runtimeBlockReason ? 'busy' : block();
+    }
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
       return block();
     }
-    if (current && !options.startup) {
-      return 'busy';
-    }
-    const stopped = await stopVerifiedGroup(pid, {
-      signal: options.signal,
-      assertOwned: () => owner.assertCurrent(),
-      verifyLeader,
-    });
-    if (stopped !== 'LOCAL_RUNTIME_GROUP_STOPPED') {
-      return block();
-    }
+    await sleep(Math.min(50, remaining));
+    owner.assertCurrent();
   }
   owner.assertCurrent();
   return (await records.release(sessionId, prior, incarnation)) ? 'available' : 'busy';
 }
 
 export async function prepareRuntimeOwnership(owner: DataOwner) {
+  const deadline = Date.now() + EXIT_GRACE_MS;
   for (const { id } of await records.list()) {
-    const result = await ensureExclusiveRuntime(id, owner, { startup: true });
+    const result = await ensureExclusiveRuntime(id, owner, { startup: true, deadline });
     if (result !== 'available') {
       logger.warn(unverified, { sessionId: id });
     }
@@ -144,9 +156,10 @@ export async function reserveRuntime(sessionId: string, owner: DataOwner, incarn
     throw new Error('An agent is already starting or running for this session.');
   }
   let groupId: number | undefined;
+  let awaitingChildExit = false;
   const release = async () => {
     owner.assertCurrent();
-    if (groupId && !groupAbsent(groupId)) {
+    if (awaitingChildExit || (groupId && !groupAbsent(groupId))) {
       return;
     }
     await records.release(sessionId, owner.id, incarnationId);
@@ -158,11 +171,14 @@ export async function reserveRuntime(sessionId: string, owner: DataOwner, incarn
       if (!pid) {
         throw new Error('Agent adapter failed to spawn.');
       }
-      groupId = pid;
+      const windows = process.platform === 'win32';
+      awaitingChildExit = windows;
+      groupId = windows ? undefined : pid;
       const exited = async () => {
+        awaitingChildExit = false;
         // Provider descendants may take a little longer to exit than the adapter.
         // If they remain, preserve the record for the next ownership check.
-        for (let i = 0; i < 50 && !groupAbsent(pid); i++) {
+        for (let i = 0; i < 50 && !windows && !groupAbsent(pid); i++) {
           await sleep(100);
         }
         await release();
@@ -173,8 +189,11 @@ export async function reserveRuntime(sessionId: string, owner: DataOwner, incarn
           void exited().catch(() => logger.warn('Could not clear agent ownership', { sessionId }))
       );
       owner.assertCurrent();
-      const start = readGroupIdentity(pid);
-      if (!start || !(await records.register(sessionId, owner.id, incarnationId, pid, start))) {
+      const start = windows ? null : readGroupIdentity(pid);
+      if (
+        start === undefined ||
+        !(await records.register(sessionId, owner.id, incarnationId, groupId ?? null, start))
+      ) {
         throw new Error(unverified);
       }
       owner.assertCurrent();

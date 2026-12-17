@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { acquireDataOwner, type DataOwner } from '@/backend/lib/data-directory-lock';
 import { readGroupIdentity } from '@/backend/lib/owned-process-group';
+import { agentSessionAccessor } from '@/backend/services/session/resources/agent-session.accessor';
 import {
   admit,
   sessionAuthority,
@@ -73,7 +74,7 @@ vi.mock('@/backend/db', () => ({
   },
 }));
 
-describe('persistent runtime ownership', () => {
+function useOwnershipFixture() {
   beforeEach(async () => {
     db = await createIntegrationDatabase();
     const root = join(db.tempDir, 'trees');
@@ -93,6 +94,66 @@ describe('persistent runtime ownership', () => {
     await owner.release();
     await destroyIntegrationDatabase(db);
   });
+}
+
+describe('Windows runtime ownership', () => {
+  useOwnershipFixture();
+
+  it('launches a clean session, holds its lease until child exit and allows a replacement', async () => {
+    const child = spawn(process.execPath, ['-e', 'process.stdin.resume()'], {
+      stdio: ['pipe', 'ignore', 'ignore'],
+    });
+    const platform = process.platform;
+    const kill = vi.spyOn(process, 'kill');
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      const runtime = await prepareRuntimeOwnership(owner);
+      expect(await runtime.ensureExclusive('s')).toBe('available');
+      const lease = await runtime.reserve('s', 'one');
+      await lease.register(child);
+      await lease.release();
+      expect(await runtime.ensureExclusive('s')).toBe('busy');
+      expect(await db.prisma.agentSession.findUniqueOrThrow({ where: { id: 's' } })).toMatchObject({
+        runtimeOwnerId: owner.id,
+        runtimeIncarnationId: 'one',
+        runtimeGroupId: null,
+        runtimeStartedAt: null,
+        runtimeBlockReason: null,
+        providerProcessPid: null,
+      });
+      const exited = once(child, 'exit');
+      child.stdin.end();
+      await exited;
+      await vi.waitFor(async () => expect(await runtime.ensureExclusive('s')).toBe('available'));
+      const next = await runtime.reserve('s', 'two');
+      await lease.release();
+      expect(await runtime.ensureExclusive('s')).toBe('busy');
+      await next.release();
+      expect(await runtime.ensureExclusive('s')).toBe('available');
+      expect(kill.mock.calls.some(([pid]) => pid < 0)).toBe(false);
+    } finally {
+      Object.defineProperty(process, 'platform', { value: platform });
+      kill.mockRestore();
+      if (child.exitCode === null) {
+        child.kill();
+      }
+    }
+  });
+
+  it('blocks startup over a Windows lease without a witnessed exit', async () => {
+    await db.prisma.agentSession.update({
+      where: { id: 's' },
+      data: { runtimeOwnerId: owner.id, runtimeIncarnationId: 'prior' },
+    });
+    expect(await ensureExclusiveRuntime('s', owner, { platform: 'win32', startup: true })).toBe(
+      'unverified'
+    );
+    expect(await ensureExclusiveRuntime('s', owner, { platform: 'win32' })).toBe('unverified');
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('persistent runtime ownership', () => {
+  useOwnershipFixture();
 
   it('holds every ordinary provider call but allows same-runtime steering of an active turn', async () => {
     const runtime = await prepareRuntimeOwnership(owner);
@@ -228,11 +289,40 @@ describe('persistent runtime ownership', () => {
     }
   });
 
-  it('stops the proven predecessor and clears its record only after the group is gone', async () => {
+  it('blocks a legacy provider PID before stale-session recovery or replacement', async () => {
+    await db.prisma.agentSession.update({
+      where: { id: 's' },
+      data: { status: 'RUNNING', providerProcessPid: process.pid },
+    });
+    await prepareRuntimeOwnership(owner);
+    await agentSessionAccessor.recoverStaleRunning();
+    expect(await db.prisma.agentSession.findUniqueOrThrow({ where: { id: 's' } })).toMatchObject({
+      status: 'FAILED',
+      providerProcessPid: process.pid,
+      runtimeBlockReason: expect.stringMatching(/verify/),
+    });
+    await expect(reserveRuntime('s', owner, 'next')).rejects.toThrow(/verify/);
+  });
+
+  it('preserves legacy PID evidence if status recovery runs before ownership setup', async () => {
+    await db.prisma.agentSession.update({
+      where: { id: 's' },
+      data: { status: 'RUNNING', providerProcessPid: process.pid },
+    });
+    await agentSessionAccessor.recoverStaleRunning();
+    await expect(reserveRuntime('s', owner, 'next')).rejects.toThrow(/verify/);
+    expect(await db.prisma.agentSession.findUniqueOrThrow({ where: { id: 's' } })).toMatchObject({
+      providerProcessPid: process.pid,
+      runtimeBlockReason: expect.stringMatching(/verify/),
+    });
+  });
+
+  it('never signals a live predecessor even with a matching Darwin start time', async () => {
     const child = spawn(process.execPath, ['-e', 'setTimeout(()=>{},30000)'], {
       detached: true,
       stdio: 'ignore',
     });
+    const signals: Array<NodeJS.Signals | 0> = [];
     try {
       const pid = child.pid!;
       await db.prisma.agentSession.update({
@@ -244,8 +334,61 @@ describe('persistent runtime ownership', () => {
           runtimeStartedAt: readGroupIdentity(pid),
         },
       });
-      expect(await ensureExclusiveRuntime('s', owner)).toBe('available');
-      expect(() => process.kill(-pid, 0)).toThrow();
+      const result = await ensureExclusiveRuntime('s', owner, {
+        platform: 'darwin',
+        startup: true,
+        deadline: Date.now() + 30,
+        signal: (target, signal) => {
+          signals.push(signal);
+          if (signal !== 0) {
+            throw new Error('a reused process group cannot be signalled');
+          }
+          return process.kill(target, 0);
+        },
+      });
+      expect(result).toBe('unverified');
+      expect(new Set(signals)).toEqual(new Set([0]));
+      expect(process.kill(-pid, 0)).toBe(true);
+      await expect(reserveRuntime('s', owner, 'next')).rejects.toThrow(/verify/);
+    } finally {
+      child.kill('SIGKILL');
+    }
+  });
+
+  it('waits for a predecessor to exit on stdin EOF and clears its record only after disappearance', async () => {
+    const child = spawn(process.execPath, ['-e', 'process.stdin.resume()'], {
+      detached: true,
+      stdio: ['pipe', 'ignore', 'ignore'],
+    });
+    const signals: Array<NodeJS.Signals | 0> = [];
+    try {
+      const pid = child.pid!;
+      await db.prisma.agentSession.update({
+        where: { id: 's' },
+        data: {
+          runtimeOwnerId: predecessorId,
+          runtimeIncarnationId: 'old',
+          runtimeGroupId: pid,
+          runtimeStartedAt: readGroupIdentity(pid),
+        },
+      });
+      const result = await ensureExclusiveRuntime('s', owner, {
+        startup: true,
+        signal: (target, signal) => {
+          signals.push(signal);
+          if (signal !== 0) {
+            throw new Error('expected passive recovery');
+          }
+          if (signals.length === 1) {
+            child.stdin.end();
+            throw Object.assign(new Error('reaping'), { code: 'EPERM' });
+          }
+          return process.kill(target, 0);
+        },
+      });
+      expect(result).toBe('available');
+      expect(new Set(signals)).toEqual(new Set([0]));
+      expect(() => process.kill(-pid, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' }));
       expect(
         (await db.prisma.agentSession.findUniqueOrThrow({ where: { id: 's' } })).runtimeOwnerId
       ).toBeNull();
@@ -262,6 +405,10 @@ describe('persistent runtime ownership', () => {
     });
     try {
       await claim.register(child);
+      expect(await db.prisma.agentSession.findUniqueOrThrow({ where: { id: 's' } })).toMatchObject({
+        runtimeGroupId: child.pid,
+        providerProcessPid: null,
+      });
       expect(await ensureExclusiveRuntime('s', owner)).toBe('busy');
       await expect(reserveRuntime('s', owner, 'b')).rejects.toThrow();
       child.kill('SIGKILL');
