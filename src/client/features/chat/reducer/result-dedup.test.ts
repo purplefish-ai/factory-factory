@@ -95,15 +95,12 @@ describe('result delivery token accounting', () => {
     expect(chatReducer(trimmed, resultAction).tokenStats).toEqual(once.tokenStats);
   });
 
-  it.each(['CLEAR_CHAT', 'RESET_FOR_SESSION_SWITCH', 'SESSION_SWITCH_START'] as const)(
-    'allows the same order to count after %s resets usage',
-    (type) => {
-      const once = chatReducer(createInitialChatState(), resultAction);
-      const reset = chatReducer(once, { type });
-      expect(reset.tokenStats.inputTokens).toBe(0);
-      expect(chatReducer(reset, resultAction).tokenStats).toEqual(once.tokenStats);
-    }
-  );
+  it('allows the same order to count after a session switch resets usage', () => {
+    const once = chatReducer(createInitialChatState(), resultAction);
+    const reset = chatReducer(once, { type: 'SESSION_SWITCH_START' });
+    expect(reset.tokenStats.inputTokens).toBe(0);
+    expect(chatReducer(reset, resultAction).tokenStats).toEqual(once.tokenStats);
+  });
 
   it('reconstructs counted results during replay hydration', () => {
     const once = chatReducer(createInitialChatState(), resultAction);
