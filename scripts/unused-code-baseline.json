@@ -1,10 +1,6 @@
 {
   "version": 1,
   "production": {
-    "src/backend/lib/file-lock-mutex.ts": {
-      "disposition": "review-required",
-      "reason": "Only mutex tests currently import this implementation; investigate lock ownership before removal."
-    },
     "src/backend/services/service-registry-check.helpers.ts": {
       "disposition": "build-input",
       "reason": "scripts/check-service-registry.ts consumes this verification helper outside production runtime."
@@ -13,17 +9,9 @@
       "disposition": "build-input",
       "reason": "Session module map read by scripts/check-service-registry.ts and the agent metrics script; the application never imports it."
     },
-    "src/backend/services/session/service/acp/codex-plan-usage-loader.ts": {
-      "disposition": "review-required",
-      "reason": "Only loader tests invoke fetchCodexPlanUsage; review provider usage ownership before removal."
-    },
-    "src/backend/services/session/service/acp/codex-plan-usage-spawn.ts": {
-      "disposition": "review-required",
-      "reason": "Spawn resolution is consumed by the test-only plan usage loader; verify provider runtime paths first."
-    },
     "src/backend/services/session/service/acp/disposable-process-cleanup.ts": {
-      "disposition": "review-required",
-      "reason": "Consumed by the test-only plan usage loader and cleanup tests; assess process cleanup contracts first."
+      "disposition": "test-support",
+      "reason": "The manual ACP compaction integration test uses this helper to terminate its disposable process tree."
     },
     "src/client/features/agents/event-dashboard-story.tsx": {
       "disposition": "test-support",
