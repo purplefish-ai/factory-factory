@@ -790,11 +790,14 @@ export async function runProxyCommand({
   ensureDataDir(databasePath);
   try {
     owner = await acquireCliOwner(databasePath);
+  } catch (error) {
+    await shutdown(1, error instanceof Error ? error.message : String(error));
+    return;
+  }
+  try {
     await runMigrations(projectRoot, databasePath);
   } catch (error) {
-    console.error(styleErr('red', `\n❌ ${describeMigrationFailure(error)}`));
-    detachSignalHandlers();
-    process.exit(1);
+    await shutdown(1, describeMigrationFailure(error));
     return;
   }
 

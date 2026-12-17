@@ -5,6 +5,7 @@ import type { DataOwner } from '@/backend/lib/data-directory-lock';
 import { buildFactoryRuntimeEnv, type FactoryRuntimeEnv } from '@/backend/lib/user-process-env';
 import { getBuildRecoveryGuidance } from './build-command';
 import { stopChild } from './child-lifecycle';
+import { withDataOwner } from './database-path';
 import { waitForPort } from './runtime-utils';
 import { styleErr } from './terminal-style';
 
@@ -69,13 +70,9 @@ export async function startFactoryFactoryServer(params: {
   }
 
   const env = buildServerStartupEnv({ ...params, frontendDist });
-  if (params.owner) {
-    env.WORKTREE_BASE_DIR = params.owner.worktreeRoot;
-    env.FF_DATA_OWNER = params.owner.handoff();
-  }
   const backend = spawn('node', [backendDist], {
     cwd: params.projectRoot,
-    env,
+    env: params.owner ? withDataOwner(env, params.owner) : env,
     stdio: ['ignore', 'pipe', 'pipe'],
     signal: params.signal,
   });

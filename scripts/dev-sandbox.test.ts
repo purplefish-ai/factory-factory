@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:f
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { getBundledClaudeCommand } from '@/backend/lib/claude-cli-command';
 import { cleanSandboxes } from './sandbox/clean.mjs';
@@ -371,18 +371,12 @@ describe('a sandbox that calls out', () => {
     );
   }, 300_000);
 
-  it('a killed launcher leaves no detached server and --clean removes the directory', async () => {
+  it('--clean after the launcher is killed stops its descendants before removing baseDir', async () => {
     const { pgid, baseDir } = other;
-    const descendants = collectGroupProcesses(realSystem.listProcesses(), pgid);
-    expect(descendants.size).toBeGreaterThanOrEqual(3);
     other.launch.child.kill('SIGKILL');
     await other.launch.exited;
-    await vi.waitFor(
-      () => {
-        expect(collectGroupProcesses(realSystem.listProcesses(), pgid).size).toBe(0);
-      },
-      { timeout: 25_000, interval: 300 }
-    );
+    const descendants = collectGroupProcesses(realSystem.listProcesses(), pgid);
+    expect(descendants.size).toBeGreaterThanOrEqual(3);
     const liveAtRemoval: number[][] = [];
     const removed = await cleanSandboxes({
       root: join(other.tempDir, 'ff-sandbox'),

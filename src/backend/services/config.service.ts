@@ -8,7 +8,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { readAppVersion } from '@/backend/lib/app-version';
-import { expandEnvVars, getDefaultBaseDir } from '@/backend/lib/env';
+import { expandEnvVars, getBaseDir, getWorktreeBaseDir } from '@/backend/lib/env';
 import { shouldAllowOwnLoopbackOrigin } from '@/backend/lib/request-trust';
 import { ConfigEnvSchema } from './env-schemas';
 import { createLogger } from './logger.service';
@@ -244,16 +244,9 @@ function resolveShellPath(env: ConfigEnv): string {
  */
 function loadSystemConfig(): SystemConfig {
   const env = ConfigEnvSchema.parse(process.env);
-  // Expand any environment variables in BASE_DIR (e.g., $USER, $HOME)
-  const rawBaseDir = env.BASE_DIR;
-  const baseDir = rawBaseDir ? expandEnvVars(rawBaseDir) : getDefaultBaseDir();
+  const baseDir = getBaseDir();
   const expandedEnv = { ...process.env, BASE_DIR: baseDir };
-
-  // Expand any environment variables in WORKTREE_BASE_DIR
-  const rawWorktreeDir = env.WORKTREE_BASE_DIR;
-  const worktreeBaseDir = rawWorktreeDir
-    ? expandEnvVars(rawWorktreeDir, expandedEnv)
-    : join(baseDir, 'worktrees');
+  const worktreeBaseDir = getWorktreeBaseDir();
 
   const nodeEnv = env.NODE_ENV;
   const debugLogDir = join(baseDir, 'debug');
@@ -627,8 +620,9 @@ class ConfigService {
    * Get a copy of the current process environment for child process spawning
    */
   getChildProcessEnv(): NodeJS.ProcessEnv {
+    const { WORKTREE_BASE_DIR: _root, FF_DATA_OWNER: _owner, ...env } = process.env;
     return {
-      ...process.env,
+      ...env,
       CODEX_HOME: this.config.codexHome,
       CODEX_SESSIONS_DIR: this.config.codexSessionsDir,
     };

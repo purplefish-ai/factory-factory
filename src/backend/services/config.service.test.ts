@@ -395,7 +395,10 @@ describe('configService environment accessors', () => {
     expect(configService.getFrontendStaticPath()).toBe('/tmp/frontend');
     expect(configService.getMigrationsPath()).toBe('/tmp/migrations');
 
+    process.env.WORKTREE_BASE_DIR = '/launcher/worktrees';
     const childEnv = configService.getChildProcessEnv();
+    expect(childEnv.WORKTREE_BASE_DIR).toBeUndefined();
+    expect(process.env.WORKTREE_BASE_DIR).toBe('/launcher/worktrees');
     childEnv.__TEST_CONFIG_COPY__ = 'mutated';
     expect(process.env.__TEST_CONFIG_COPY__).toBeUndefined();
 
