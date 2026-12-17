@@ -74,6 +74,7 @@ function readAttributes(source: string, escapedQuotes: boolean) {
       return;
     }
   }
+  return undefined;
 }
 
 export function scanFileCitations(source: string): FileCitation[] {

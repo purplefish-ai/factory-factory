@@ -197,3 +197,104 @@ describe('Streamdown Markdown adapter', () => {
     expect(container.textContent).toContain('Growing tail text');
   });
 });
+
+describe('assistant file citations', () => {
+  const resolve = (href: string) => resolveWorkspaceFileLink(href, '/repo');
+  const openFile = vi.fn();
+  const options = {
+    assistantFileCitations: true,
+    resolveWorkspaceFileLink: resolve,
+    onWorkspaceFileLink: openFile,
+  };
+  const path = '/repo/.tmp/performance pilot/Performance-Review.xlsx';
+  const token = `:codex-file-citation{path="${path}" artifact_kind="workbook" purpose="output" sheet="Budget" range="A1:D8"}`;
+
+  it('opens the exact workbook and keeps its location outside the link', async () => {
+    await render({ ...options, content: `| Output |\n| --- |\n| **${token}** |` });
+    const link = container.querySelector('td strong a');
+    if (!link) {
+      throw new Error('Missing workbook link');
+    }
+    expect(link?.textContent).toBe('Performance-Review.xlsx');
+    expect(link.getAttribute('title')).toBe(path);
+    expect(container.textContent).toContain('Budget!A1:D8');
+    for (const [event, button] of [
+      ['click', 0],
+      ['auxclick', 1],
+    ] as const) {
+      openFile.mockClear();
+      link.dispatchEvent(new MouseEvent(event, { button, bubbles: true, cancelable: true }));
+      expect(openFile).toHaveBeenCalledExactlyOnceWith(
+        '.tmp/performance pilot/Performance-Review.xlsx'
+      );
+    }
+  });
+
+  it.each([
+    ['src/file.ts', '/repo', 'src/file.ts'],
+    ['C:\\repo\\a.txt', 'C:/repo', 'a.txt'],
+    ['/tmp/data.csv', '/repo', '/tmp/data.csv'],
+    ['file:///repo/a%20b.txt', '/repo', 'a b.txt'],
+    ['/repo/a%20#?.txt', '/repo', 'a%20#?.txt'],
+  ])('opens %s without changing its filename', async (target, root, expected) => {
+    openFile.mockClear();
+    await render({
+      ...options,
+      content: `:codex-file-citation{path="${target}"}`,
+      resolveWorkspaceFileLink: (href) => resolveWorkspaceFileLink(href, root),
+    });
+    container.querySelector('a')?.click();
+    expect(openFile).toHaveBeenCalledExactlyOnceWith(expected);
+  });
+
+  it.each([
+    '/other/a.txt',
+    '/repo/../repo/a.txt',
+    'file://host/repo/file.txt',
+    '//host/repo/a.txt',
+    'javascript:bad',
+    'https://example.com/a.pdf',
+  ])('keeps rejected %s readable without navigation', async (target) => {
+    await render({ ...options, content: `:codex-file-citation{path="${target}"}` });
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.textContent).toBe(target);
+  });
+
+  it('rechecks destinations and uses the latest callback', async () => {
+    const next = vi.fn();
+    await render({ ...options, content: token });
+    const link = container.querySelector('a');
+    await render({ ...options, content: token, onWorkspaceFileLink: next });
+    expect(container.querySelector('a')).toBe(link);
+    link?.click();
+    expect(next).toHaveBeenCalledOnce();
+    await render({ ...options, content: token, resolveWorkspaceFileLink: () => null });
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.textContent).toContain(path);
+    await render({ ...options, content: token, onWorkspaceFileLink: undefined });
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.textContent).toContain(path);
+  });
+
+  it('leaves generic Markdown, code, escapes, HTML and existing links alone', async () => {
+    await render({ content: token });
+    expect(container.textContent).toBe(token);
+    const content = [
+      `\`${token}\``,
+      `~~~\n${token}\n~~~`,
+      `\\${token}`,
+      `&#58;${token.slice(1)}`,
+      `<span title='${token}'>Example</span>`,
+      `[${token}](/repo/a.txt)`,
+      `![${token}](image.png)`,
+      '[/repo/a.txt](/repo/a.txt)',
+    ].join('\n\n');
+    await render({ ...options, content });
+    expect([...container.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
+      token,
+      '/repo/a.txt',
+    ]);
+    expect(container.textContent?.split(token)).toHaveLength(7);
+    expect(container.querySelector('img')?.alt).toBe(token);
+  });
+});
