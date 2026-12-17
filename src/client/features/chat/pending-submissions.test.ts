@@ -135,18 +135,21 @@ it('uses the displayed revision in two tabs and refetches after the losing decis
   expect(b.view.attempts).toEqual([]);
 });
 
-it('reauthorizes only the hold revision and generation the user reviewed', async () => {
-  const { open, lookup, resume } = fixture([]);
-  const session = open();
-  lookup.mockResolvedValue({ ...status, hold: 'restore' });
-  await session.refresh();
-  const reviewed = session.view;
-  lookup.mockResolvedValue({ ...status, generation: 'changed', revision: 6, hold: 'authority' });
-  await session.refresh();
-  await reviewed.resume?.();
-  expect(resume).toHaveBeenCalledExactlyOnceWith({
-    sessionId: 'session',
-    generation: 'current',
-    revision: 4,
-  });
-});
+it.each(['restore', 'interrupted-stop'])(
+  'reauthorizes only the %s revision and generation the user reviewed',
+  async (hold) => {
+    const { open, lookup, resume } = fixture([]);
+    const session = open();
+    lookup.mockResolvedValue({ ...status, hold });
+    await session.refresh();
+    const reviewed = session.view;
+    lookup.mockResolvedValue({ ...status, generation: 'changed', revision: 6, hold: 'authority' });
+    await session.refresh();
+    await reviewed.resume?.();
+    expect(resume).toHaveBeenCalledExactlyOnceWith({
+      sessionId: 'session',
+      generation: 'current',
+      revision: 4,
+    });
+  }
+);

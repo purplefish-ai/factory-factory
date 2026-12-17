@@ -182,7 +182,10 @@ export class PendingSession {
       }
       const { hold, generation, revision } = status;
       const resume =
-        hold === 'restore' || hold === 'archive' || hold === 'authority'
+        hold === 'restore' ||
+        hold === 'archive' ||
+        hold === 'authority' ||
+        hold === 'interrupted-stop'
           ? () => this.act(() => this.options.resume({ sessionId, generation, revision }))
           : undefined;
       this.publish({

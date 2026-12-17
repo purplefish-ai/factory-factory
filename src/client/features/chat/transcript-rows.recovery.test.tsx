@@ -99,3 +99,29 @@ it('shows the duplicate warning and sends the displayed attempt revision', () =>
     harness.cleanup();
   }
 });
+
+it('offers to complete an interrupted stop without resending cancelled messages', () => {
+  const resume = vi.fn();
+  const harness = createHarness({
+    promptReview: {
+      attempts: [],
+      missing: [],
+      hold: 'interrupted-stop',
+      resume,
+      busy: false,
+      decide: vi.fn(),
+      replace: vi.fn(),
+      discard: vi.fn(),
+    },
+  });
+  try {
+    const button = Array.from(harness.container.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Finish stop'
+    );
+    button?.click();
+    expect(resume).toHaveBeenCalledOnce();
+    expect(harness.container.textContent).toContain('cancelled');
+  } finally {
+    harness.cleanup();
+  }
+});

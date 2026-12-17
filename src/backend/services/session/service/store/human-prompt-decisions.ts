@@ -17,7 +17,7 @@ import { isPromptAttemptActive } from './human-attempt-activity';
 import { projectQueue } from './human-submission.service';
 import { sessionDomainService as domain } from './session-domain.service';
 
-const stopping = new Set<string>();
+const stopping = new Map<string, symbol>();
 const epochs = new Map<string, string>();
 export function assertPromptAuthority(sessionId: string, generation: string) {
   const epoch = epochs.get(sessionId);
@@ -27,7 +27,8 @@ export function assertPromptAuthority(sessionId: string, generation: string) {
 }
 
 export async function stopPrompts(sessionId: string, reason: 'stop' | 'delete' | 'archive') {
-  stopping.add(sessionId);
+  const token = Symbol();
+  stopping.set(sessionId, token);
   const authority = await promptTransaction(async (tx) => {
     await revoke(tx, sessionId, reason);
     return tx.promptAuthority.findUnique({ where: { sessionId } });
@@ -35,11 +36,17 @@ export async function stopPrompts(sessionId: string, reason: 'stop' | 'delete' |
   if (authority) {
     epochs.set(sessionId, authority.generation);
   }
-  return async () => {
-    if (reason === 'stop') {
-      await finishPromptStop(sessionId);
+  return async (quiescent = true) => {
+    try {
+      if (quiescent && reason === 'stop' && authority) {
+        await finishPromptStop(sessionId, authority.generation);
+      }
+    } finally {
+      // A failed teardown leaves the durable hold for explicit recovery.
+      if (stopping.get(sessionId) === token) {
+        stopping.delete(sessionId);
+      }
     }
-    stopping.delete(sessionId);
   };
 }
 
@@ -110,7 +117,7 @@ export async function promptStatus({
       storageScope,
       capability: 'durable-human-prompts-v1' as const,
       revision,
-      hold,
+      hold: hold === 'stop' && !stopping.has(sessionId) ? 'interrupted-stop' : hold,
       submissions,
       attempts,
     };

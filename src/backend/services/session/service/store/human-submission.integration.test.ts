@@ -8,6 +8,7 @@ import {
   resolveAttempt,
 } from '@/backend/services/session/resources/human-prompt.accessor';
 import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
+import { decidePrompt, promptStatus, stopPrompts } from './human-prompt-decisions';
 import { submitHuman, projectQueue } from './human-submission.service';
 import { SessionDomainService } from './session-domain.service';
 
@@ -157,4 +158,82 @@ it('holds the waiting tail until all human uncertainty is resolved', async () =>
   expect(
     await db.prisma.humanSubmission.findFirst({ where: { messageId: 'steer' } })
   ).toMatchObject({ disposition: 'claimed' });
+});
+
+it('finishes an interrupted stop only after explicit review and runtime quiescence', async () => {
+  const { generation } = await sessionAuthority(db.prisma, sessionId);
+  await promptTransaction((tx) => admit(tx, { sessionId, message, generation }));
+  await promptTransaction((tx) => revoke(tx, sessionId, 'stop'));
+  const status = await promptStatus({ sessionId, messageIds: [message.id] });
+  expect(status.hold).toBe('interrupted-stop');
+  const input = { sessionId, generation: status.generation, revision: status.revision };
+  const ports = {
+    acpRuntimeManager: {
+      isSessionRunning: () => false,
+      getBrowseClient: () => undefined,
+      stopAndQuiesce: async () => undefined,
+      ensureExclusiveRuntime: vi.fn(async () => 'available' as const),
+    },
+    sessionDispatchService: { tryDispatchNextMessage: vi.fn(async () => undefined) },
+  };
+  await expect(
+    decidePrompt(
+      {
+        ...ports,
+        acpRuntimeManager: {
+          ...ports.acpRuntimeManager,
+          ensureExclusiveRuntime: async () => 'unverified' as const,
+        },
+      },
+      input
+    )
+  ).resolves.toBe('blocked');
+  await expect(decidePrompt(ports, { ...input, generation })).resolves.toBe('stale');
+  expect((await sessionAuthority(db.prisma, sessionId)).hold).toBe('stop');
+  await expect(decidePrompt(ports, input)).resolves.toBe('resolved');
+  expect(await db.prisma.humanSubmission.findFirst()).toMatchObject({ disposition: 'cancelled' });
+  expect(await db.prisma.humanSubmission.count({ where: { disposition: 'queued' } })).toBe(0);
+  expect(
+    await promptTransaction((tx) =>
+      admit(tx, { sessionId, message: { ...message, id: 'new' }, generation: input.generation })
+    )
+  ).toBe('inserted');
+});
+
+it.each(['stop', 'archive', 'delete'] as const)(
+  'persists %s before acknowledging it',
+  async (reason) => {
+    const { generation } = await sessionAuthority(db.prisma, sessionId);
+    await promptTransaction((tx) => admit(tx, { sessionId, message, generation }));
+    const finish = await stopPrompts(sessionId, reason);
+    const current = await promptStatus({ sessionId, messageIds: [message.id] });
+    expect(current.hold).toBe(reason);
+    expect(current.generation).not.toBe(generation);
+    await finish();
+    const authority = await sessionAuthority(db.prisma, sessionId);
+    expect(authority.hold).toBe(reason === 'stop' ? null : reason);
+    expect(
+      await promptTransaction((tx) =>
+        admit(tx, { sessionId, message: { ...message, id: 'stale' }, generation })
+      )
+    ).toBe('stale');
+    if (reason === 'delete') {
+      await db.prisma.agentSession.delete({ where: { id: sessionId } });
+      expect(await db.prisma.humanSubmission.count()).toBe(0);
+      expect(await db.prisma.promptAuthority.count()).toBe(0);
+    } else {
+      expect(await db.prisma.humanSubmission.findFirst()).toMatchObject({
+        disposition: reason === 'stop' ? 'cancelled' : 'queued',
+      });
+    }
+  }
+);
+
+it('does not allow a stale finish to clear a newer user stop', async () => {
+  const older = await stopPrompts(sessionId, 'stop');
+  const newer = await stopPrompts(sessionId, 'stop');
+  await older();
+  expect((await promptStatus({ sessionId, messageIds: [] })).hold).toBe('stop');
+  await newer(false);
+  expect((await promptStatus({ sessionId, messageIds: [] })).hold).toBe('interrupted-stop');
 });

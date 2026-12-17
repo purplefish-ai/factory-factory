@@ -100,7 +100,17 @@ function DeliveryReview({ review }: { review: PromptReview }) {
           {error}
         </StatusCallout>
       )}
-      {review.resume ? (
+      {review.resume && hold === 'interrupted-stop' ? (
+        <StatusCallout tone="warning" title="Stop interrupted">
+          <p>
+            Waiting messages were cancelled. Finish stopping to send new messages. Earlier actions
+            may have run.
+          </p>
+          <Button className="mt-2" size="sm" disabled={busy} onClick={() => void review.resume?.()}>
+            Finish stop
+          </Button>
+        </StatusCallout>
+      ) : review.resume ? (
         <StatusCallout tone="warning" title="Review paused messages">
           <p>
             {hold === 'restore'

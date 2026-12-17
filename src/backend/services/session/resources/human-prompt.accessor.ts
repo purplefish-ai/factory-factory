@@ -251,7 +251,9 @@ export async function resumeAuthority(
     return 'blocked';
   }
   const { count } = await tx.promptAuthority.updateMany({
-    where: { ...input, hold: { in: ['archive', 'restore', 'authority'] } },
+    // An interrupted stop already cancelled the waiting set. The explicit
+    // decision clears only its hold after the caller verifies runtime ownership.
+    where: { ...input, hold: { in: ['archive', 'restore', 'authority', 'stop'] } },
     data: { hold: null, revision: { increment: 1 } },
   });
   return count ? 'resolved' : 'stale';
@@ -293,9 +295,9 @@ export async function revoke(
   });
 }
 
-export async function finishPromptStop(sessionId: string) {
+export async function finishPromptStop(sessionId: string, generation: string) {
   await prisma.promptAuthority.updateMany({
-    where: { sessionId, hold: 'stop' },
+    where: { sessionId, generation, hold: 'stop' },
     data: { hold: null, revision: { increment: 1 } },
   });
 }
