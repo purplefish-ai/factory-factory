@@ -100,6 +100,7 @@
     "test:acp:manual:prompt": "RUN_REAL_CODEX_APP_SERVER_PROMPT_TESTS=1 pnpm test:acp:manual",
     "check:unused-code": "node --import tsx scripts/check-unused-code.ts",
     "check:unused-code:report": "node --import tsx scripts/check-unused-code.ts --report",
+    "check:unused-code:usage": "node --import tsx scripts/check-unused-code.ts --usage",
     "check:unused-code:update": "node --import tsx scripts/check-unused-code.ts --update",
     "check:production-artifact": "node scripts/check-production-artifact.mjs",
     "metrics:agents": "node --import tsx scripts/agent-metrics.ts"
