@@ -65,6 +65,33 @@ database from the last published release. When it fails, fix the code, not the
 seed. Maintainers re-pin the seed after each release
 ([npm release security](docs/npm-release-security.md#after-a-release-is-published)).
 
+### Upgrading a server with in-memory prompt queues
+
+Release the update guard on the old writer before enabling durable prompts. The
+guard waits for active work, closes admission and checks the queues again. If
+any prompt remains, the supervisor cancels the update and reopens admission. Let
+those prompts finish or deliberately cancel them, then retry the update.
+
+For installations that predate the guard, drain the running server before
+replacing it. Coordinate with everyone using it to pause new submissions,
+including automation. Visit each session with pending work, including new
+sessions waiting on workspace setup. Verify that initial messages have been
+processed, no queued items remain and all sends and steering requests have
+settled. An idle process alone cannot confirm this. If you cannot account for an
+instruction, keep the old server running and resolve it first. Once drained,
+stop the server, take a database backup and install the guarded release.
+
+Verify the transition on a disposable installation. Queue input behind a held
+turn, then request the update. Check that the old server still shows the input
+and accepts follow-ups. Let the turn and queue finish, retry if necessary and
+verify the target version after reconnecting.
+
+Automatic rollback on this release stops if the live database or update snapshot
+contains the durable prompt schema. Preserve both copies and recover with a
+release that supports that schema. A stale snapshot can predate successful
+sends. Neither `--dev` nor `FF_ALLOW_UNKNOWN_MIGRATIONS` establishes
+compatibility.
+
 ## Verification
 
 This is the shared verification policy for contributors and agents. Command

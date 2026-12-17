@@ -367,7 +367,7 @@ export class AcpRuntimeManager {
       throw new AcpSteeringNotSentError(`ACP session is not ready for steering: ${sessionId}`);
     }
     try {
-      return await steerAcpPrompt(handle, prompt, options);
+      return await this.admission.run(() => steerAcpPrompt(handle, prompt, options));
     } catch (error) {
       if (error instanceof AcpSteeringTimeoutError && options?.preserveRuntimeOnTimeout) {
         error.message =

@@ -410,6 +410,10 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     publishAcceptedName: (id, name, updatedAt) =>
       services.workspaceSnapshotStore.publishAcceptedName(id, name, updatedAt),
   });
+  const hasRuntimeWork = () =>
+    [...services.acpRuntimeManager.getAllClients()].some(([id]) =>
+      services.acpRuntimeManager.isSessionWorking(id)
+    ) || services.agentRuntime.hasWork();
   const applicationUpdateService = new ApplicationUpdateService({
     release: applicationReleaseService,
     admission: applicationUpdateAdmission,
@@ -418,12 +422,11 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     manualCommand: existsSync(join(applicationReleaseService.getPackageRoot(), 'src/cli/index.ts'))
       ? 'Update this checkout with git pull and pnpm install, then restart Factory Factory.'
       : 'npm install -g factory-factory@latest',
-    hasWork: () =>
-      services.sessionDomainService.hasPendingUpdateWork() ||
-      [...services.acpRuntimeManager.getAllClients()].some(([id]) =>
-        services.acpRuntimeManager.isSessionWorking(id)
-      ) ||
-      services.agentRuntime.hasWork(),
+    hasWork: hasRuntimeWork,
+    canSwitchWriter: () =>
+      applicationUpdateAdmission.canSwitchWriter(
+        () => services.sessionDomainService.hasPendingUpdateWork() || hasRuntimeWork()
+      ),
   });
   // Workspace startup binds the issue conversation inside this graph's PR
   // monitoring scope, read at call time so tests can replace the dispatcher.
@@ -654,7 +657,9 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     submitHuman: (input) =>
       submitHuman(input, services.sessionDomainService, stageWorkspaceFollowUp(services)),
     acceptWorkspaceFollowUp: (sessionId, acceptedAt) =>
-      createWorkspaceFollowUp(services)(sessionId, acceptedAt),
+      applicationUpdateAdmission.run(() =>
+        createWorkspaceFollowUp(services)(sessionId, acceptedAt)
+      ),
     workspaceMaintenanceService,
     workspaceGitStateService,
     workspaceNotificationService,

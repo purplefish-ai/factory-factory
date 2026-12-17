@@ -15,6 +15,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -200,8 +201,12 @@ it('restores and relaunches the previous package when the interrupted replacemen
   mkdirSync(previous, { recursive: true });
   writeFileSync(join(previous, 'package.json'), '{"name":"factory-factory","version":"0.9.0"}');
   writeFileSync(join(previous, 'index.js'), 'console.log("restored CLI");');
-  writeFileSync(databasePath, 'replacement database');
-  writeFileSync(databaseBackup, 'previous database');
+  const replacement = new DatabaseSync(databasePath);
+  replacement.exec('PRAGMA user_version = 2');
+  replacement.close();
+  const backup = new DatabaseSync(databaseBackup);
+  backup.exec('PRAGMA user_version = 1');
+  backup.close();
   writeFileSync(
     join(dirname(root), '.factory-factory-update-state.json'),
     JSON.stringify({
@@ -220,7 +225,7 @@ it('restores and relaunches the previous package when the interrupted replacemen
   );
   expect(result.status, result.stderr).toBe(0);
   expect(result.stdout).toContain('restored CLI');
-  expect(readFileSync(databasePath, 'utf8')).toBe('previous database');
+  expect(readFileSync(databasePath)).toEqual(readFileSync(databaseBackup));
 });
 it('probes SQLite from the bundled adapter in a published build', () => {
   const root = fixture('1.0.0');
@@ -350,7 +355,8 @@ it.skipIf(process.platform === 'win32').each([false, true])(
     );
     writeFileSync(
       join(root, 'index.js'),
-      `import { fileURLToPath } from 'node:url';
+      `import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
        import { createSetupIO, confirmFix } from './setup-prerequisites.mjs';
        const io = createSetupIO();
        io.interactive = true;
@@ -441,7 +447,8 @@ it.skipIf(process.platform === 'win32').each([
       parent === 'launcher'
         ? EXIT_ON_SIGTERM
         : `import './sigterm-after-spawn.mjs';
-           import { fileURLToPath } from 'node:url';
+           import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
            import { createSetupIO, confirmFix } from './setup-prerequisites.mjs';
            const io = createSetupIO();
            io.interactive = true;
@@ -518,7 +525,8 @@ it.skipIf(process.platform === 'win32')(
     writeFileSync(
       join(root, 'index.js'),
       `
-    import { fileURLToPath } from 'node:url';
+    import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
     import { createSetupIO, confirmFix } from './setup-prerequisites.mjs';
     const io = createSetupIO(); io.interactive = true; io.ask = async () => 'y';
     await confirmFix([process.execPath, fileURLToPath(new URL('./worker.mjs', import.meta.url))], io);
