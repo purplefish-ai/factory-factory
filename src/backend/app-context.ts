@@ -38,7 +38,10 @@ import {
   persistChildNotification,
   persistParentNotification,
 } from '@/backend/orchestration/workspace-lifecycle/workspace-children.orchestrator';
-import { createWorkspaceFollowUp } from '@/backend/orchestration/workspace-lifecycle/workspace-follow-up.orchestrator';
+import {
+  createWorkspaceFollowUp,
+  stageWorkspaceFollowUp,
+} from '@/backend/orchestration/workspace-lifecycle/workspace-follow-up.orchestrator';
 import { executeStartupScriptPipeline } from '@/backend/orchestration/workspace-lifecycle/workspace-init-script-pipeline';
 import {
   initializeWorkspaceWorktree,
@@ -138,6 +141,7 @@ import {
   chatEventForwarderService,
   createSessionLoadService,
   createSessionDataService,
+  submitHuman,
   createSessionProviderResolverService,
   sessionCommandFactories,
   sessionConfigService,
@@ -347,6 +351,7 @@ export type ApplicationServices = BridgeServices & {
     source: Parameters<typeof launchWorkspace>[0]
   ) => ReturnType<typeof launchWorkspace>;
   renameWorkspace: ReturnType<typeof createWorkspaceRename>['rename'];
+  submitHuman: (input: Parameters<typeof submitHuman>[0]) => ReturnType<typeof submitHuman>;
   acceptWorkspaceFollowUp: ReturnType<typeof createWorkspaceFollowUp>;
   fireLifecycleNotification: typeof fireLifecycleNotification;
   persistChildNotification: typeof persistChildNotification;
@@ -646,6 +651,8 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     workspaceCreationService,
     workspaceDataService,
     renameWorkspace: workspaceRename.rename,
+    submitHuman: (input) =>
+      submitHuman(input, services.sessionDomainService, stageWorkspaceFollowUp(services)),
     acceptWorkspaceFollowUp: (sessionId, acceptedAt) =>
       createWorkspaceFollowUp(services)(sessionId, acceptedAt),
     workspaceMaintenanceService,

@@ -80,7 +80,11 @@ export interface SessionCommandConfigService {
 }
 
 /** Execution capabilities; leaf commands neither own the runtime graph nor its transports. */
+type SubmitHuman =
+  typeof import('@/backend/services/session/service/store/human-submission.service').submitHuman;
 export interface SessionExecutionCommandServices {
+  submitHuman?: (input: Parameters<SubmitHuman>[0]) => ReturnType<SubmitHuman>;
+
   humanMessageAccepted?: (sessionId: string, acceptedAt: Date) => Promise<void>;
   domain: Pick<
     SessionDomainService,

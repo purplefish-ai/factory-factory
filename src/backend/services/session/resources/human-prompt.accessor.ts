@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { prisma } from '@/backend/db';
 import type { QueuedMessage } from '@/shared/acp-protocol';
 import { AttachmentSchema, ChatSettingsSchema } from '@/shared/websocket/chat-message.schema';
 import type { AgentSession, HumanSubmission, Prisma } from '@prisma-gen/client';
@@ -50,6 +51,7 @@ function view(row: HumanSubmission) {
     settings: ChatSettingsSchema.parse(row.desired),
     timestamp: row.acceptedAt.toISOString(),
     id: messageId,
+    durable: { revision, generation: row.generation, groupId },
   };
   return {
     sessionId,
@@ -70,6 +72,23 @@ export async function readSubmission(tx: Tx, key: Key) {
   return row && view(row);
 }
 
+export function promptTransaction<T>(operation: (tx: Tx) => Promise<T>) {
+  return prisma.$transaction(operation);
+}
+
+export async function readQueue(tx: Tx, sessionId: string) {
+  const authority = await tx.promptAuthority.findUnique({
+    where: { sessionId },
+    include: {
+      submissions: {
+        where: { disposition: 'queued' },
+        orderBy: [{ position: 'asc' }, { sequence: 'asc' }],
+      },
+    },
+  });
+  return authority && { revision: authority.revision, rows: authority.submissions.map(view) };
+}
+
 export async function admit(tx: Tx, input: Submission) {
   const { sessionId, generation, message, replaces } = input;
   const messageId = message.id;
@@ -82,6 +101,14 @@ export async function admit(tx: Tx, input: Submission) {
   });
   if (existing) {
     return existing.fingerprint === fingerprint ? 'duplicate' : 'conflict';
+  }
+  // A missing-ID replacement also reserves the missing original against late frames.
+  const reserved = await tx.humanSubmission.findFirst({
+    where: { sessionId, replaces: { in: replaces ? [messageId, replaces] : [messageId] } },
+    select: { messageId: true },
+  });
+  if (reserved || replaces === messageId) {
+    return 'conflict';
   }
   const authority = await sessionAuthority(tx, sessionId);
   if (authority.hold || authority.generation !== generation) {
@@ -99,7 +126,16 @@ export async function admit(tx: Tx, input: Submission) {
   if (waiting >= 100) {
     return 'full';
   }
-  const session = await tx.agentSession.findUniqueOrThrow({ where: { id: sessionId } });
+  const session = await tx.agentSession.findUniqueOrThrow({
+    where: { id: sessionId },
+    include: { workspace: { select: { status: true, archiveIncomplete: true } } },
+  });
+  if (
+    session.workspace.archiveIncomplete ||
+    ['ARCHIVED', 'ARCHIVING'].includes(session.workspace.status)
+  ) {
+    return 'stale';
+  }
   const { revision } = await tx.promptAuthority.update({
     where: { sessionId },
     data: { revision: { increment: 1 } },
@@ -110,6 +146,7 @@ export async function admit(tx: Tx, input: Submission) {
       messageId,
       generation,
       fingerprint,
+      acceptedAt: new Date(),
       submitted,
       desired: submitted.settings,
       binding: promptBinding(session),

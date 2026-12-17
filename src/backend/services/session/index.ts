@@ -22,6 +22,7 @@ export type { ArchivedProviderIdentity } from './service/archive/closed-session-
 // Bridge interfaces for orchestration layer wiring
 export type { SessionInitPolicyBridge, SessionWorkspaceBridge } from './service/bridges';
 
+export { submitHuman, projectQueue } from './service/store/human-submission.service';
 // Chat services
 export {
   chatEventForwarderService,

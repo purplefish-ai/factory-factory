@@ -70,6 +70,7 @@ export function createChatCommandRegistry(
       backgroundDelivery: services.execution.backgroundDelivery,
     }),
     queue_message: createQueueMessageHandler({
+      submitHuman: services.execution.submitHuman,
       humanMessageAccepted: services.execution.humanMessageAccepted,
       domain: services.execution.domain,
       backgroundDelivery: services.execution.backgroundDelivery,
@@ -187,6 +188,7 @@ export function createChatMessageRouterForApplication(
     | 'sessionLoadService'
     | 'sessionEventBus'
     | 'sessionFileLogger'
+    | 'submitHuman'
     | 'acceptWorkspaceFollowUp'
     | 'chatImageStore'
   >
@@ -194,6 +196,7 @@ export function createChatMessageRouterForApplication(
   return createChatMessageRouter({
     factories: services.sessionCommandFactories,
     execution: {
+      submitHuman: services.submitHuman,
       humanMessageAccepted: services.acceptWorkspaceFollowUp,
       domain: services.sessionDomainService,
       lifecycle: services.sessionLifecycleService,

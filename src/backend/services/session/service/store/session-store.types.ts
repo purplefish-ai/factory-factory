@@ -24,6 +24,7 @@ export interface HistoryFileIdentity {
 }
 
 export interface SessionStore {
+  promptRevision?: number;
   sessionId: string;
   initialized: boolean;
   historyHydrated?: boolean;

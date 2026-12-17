@@ -30,6 +30,7 @@ const message = {
   settings,
 };
 beforeEach(async () => {
+  await db.prisma.workspace.deleteMany();
   await db.prisma.project.deleteMany();
   await db.prisma.project.create({
     data: {

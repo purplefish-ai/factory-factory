@@ -109,7 +109,10 @@ function replyToPreviousSubmission(
 }
 
 export function createQueueMessageHandler(
-  deps: Pick<SessionExecutionCommandServices, 'backgroundDelivery' | 'humanMessageAccepted'> & {
+  deps: Pick<
+    SessionExecutionCommandServices,
+    'backgroundDelivery' | 'humanMessageAccepted' | 'submitHuman'
+  > & {
     domain: Pick<
       SessionExecutionCommandServices['domain'],
       | 'enqueue'
@@ -127,6 +130,67 @@ export function createQueueMessageHandler(
     const text = message.text?.trim();
     const messageId = message.id;
     const queuedMsg = buildQueuedMessage(messageId, message, text ?? '');
+    if (deps.submitHuman) {
+      const frame: QueueMessageInput & {
+        generation?: string;
+        capability?: string;
+        replaces?: string;
+      } = message;
+      const invalid = validateQueueMessageInput(message, text);
+      if (
+        invalid ||
+        !frame.generation ||
+        frame.capability !== 'durable-human-prompts-v1' ||
+        messageId.startsWith('initial-') ||
+        frame.replaces?.startsWith('initial-')
+      ) {
+        return {
+          replies: [
+            {
+              type: 'error',
+              error: {
+                kind: 'queue_input_invalid',
+                reason: invalid ?? 'Refresh this page to use durable messages.',
+              },
+            },
+          ],
+        };
+      }
+      const isCurrent = deps.backgroundDelivery.captureResumeGuard(sessionId);
+      const result = await deps.submitHuman({
+        sessionId,
+        generation: frame.generation,
+        replaces: frame.replaces,
+        message: queuedMsg,
+      });
+      if (!result.current) {
+        const reason = {
+          conflict: 'This message ID has already been used.',
+          full: 'The message queue is full.',
+          stale: 'The session has changed. Review this message before sending again.',
+        }[result.result];
+        return { replies: [{ type: 'error', error: { kind: 'queue_input_invalid', reason } }] };
+      }
+      if (result.position >= 0) {
+        const accepted = buildAcceptedMessageStateChange(
+          messageId,
+          result.current.message,
+          result.position
+        );
+        if (result.result === 'duplicate') {
+          return { replies: [{ type: 'session_delta', data: accepted }] };
+        }
+        deps.domain.emitDelta(sessionId, accepted);
+      }
+      if (result.result === 'inserted') {
+        crashAt('after-message-queued');
+        void deps.backgroundDelivery
+          .userResume(sessionId, isCurrent)
+          .catch(() => logger.warn('Background resume deferred', { sessionId }));
+        await deps.tryDispatchNextMessage(sessionId);
+      }
+      return { replies: [] };
+    }
     const existing = deps.domain.existingSubmission(sessionId, queuedMsg);
     if (existing) {
       return replyToPreviousSubmission(existing, isReservedSubmission(message));

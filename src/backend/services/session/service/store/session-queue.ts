@@ -100,3 +100,31 @@ export function clearQueuedWork(store: SessionStore): boolean {
   store.pendingInteractiveRequest = null;
   return hadQueuedWork;
 }
+
+export function projectHumanQueue(
+  store: SessionStore,
+  revision: number,
+  messages: QueuedMessage[]
+) {
+  if ((store.promptRevision ?? -1) > revision) {
+    return false;
+  }
+  store.promptRevision = revision;
+  const sending = new Set(Array.from(store.dispatching?.keys() ?? [], (message) => message.id));
+  const existing = new Map(store.queue.map((row) => [row.id, row]));
+  const next = messages
+    .filter((row) => !sending.has(row.id))
+    .map((row) => {
+      const prior = existing.get(row.id);
+      return prior?.durable && prior.durable.revision === row.durable?.revision ? prior : row;
+    });
+  next.push(...store.queue.filter((row) => !row.durable));
+  if (
+    next.length === store.queue.length &&
+    next.every((row, index) => store.queue[index] === row)
+  ) {
+    return false;
+  }
+  store.queue = next;
+  return true;
+}

@@ -31,6 +31,7 @@ import {
   clearQueuedWork,
   dequeueNext,
   enqueueMessage,
+  projectHumanQueue,
   isHumanQueuedMessage,
   peekNext,
   removeQueuedMessage,
@@ -839,6 +840,15 @@ export class SessionDomainService extends EventEmitter {
   captureStoreGuard(sessionId: string): () => boolean {
     const store = this.registry.getExisting(sessionId);
     return () => Boolean(store && this.registry.isCurrentStore(sessionId, store));
+  }
+
+  projectHumanQueue(sessionId: string, revision: number, messages: QueuedMessage[]) {
+    const store = this.registry.getOrCreateActive(sessionId);
+    if (!projectHumanQueue(store, revision, messages)) {
+      return;
+    }
+    this.emit('action_source_changed', { sessionId });
+    this.publisher.forwardQueue(store);
   }
 
   getQueueSnapshot(sessionId: string): QueuedMessage[] {
