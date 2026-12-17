@@ -551,6 +551,84 @@ describe('resource accessors integration', () => {
       expect(settings.defaultCodexModel).toBe('default');
     });
 
+    it('applies the same preferences on first write and after a default read', async () => {
+      const patch = {
+        childWorkspacesEnabled: false,
+        defaultWorkspacePermissions: 'YOLO',
+        notificationSoundPath: '/sounds/done.wav',
+        ticketDispatchPrompt: 'Custom prompt',
+        reviewerClaudeModel: 'OPUS',
+        defaultClaudeReasoningEffort: '  high  ',
+        deepgramApiKeyEncrypted: 'test-only',
+        idleSessionSuspendMinutes: null,
+        appearanceFontScale: 125,
+      } as const;
+      const first = await userSettingsService.update(patch);
+      expect(first).toMatchObject({
+        childWorkspacesEnabled: false,
+        defaultWorkspacePermissions: 'YOLO',
+        automationPermissions: 'RELAXED',
+        notificationSoundPath: patch.notificationSoundPath,
+        ticketDispatchPrompt: patch.ticketDispatchPrompt,
+        reviewerClaudeModel: 'opus',
+        defaultClaudeReasoningEffort: 'high',
+        idleSessionSuspendMinutes: null,
+        appearanceColorScheme: 'factory',
+        appearanceFontScale: 125,
+        ratchetEnabled: true,
+      });
+      expect(first).not.toHaveProperty('deepgramApiKeyEncrypted');
+      expect(first).not.toHaveProperty('cachedSlashCommands');
+      expect((await userSettingsService.getVoiceSettings()).deepgramApiKeyEncrypted).toBe(
+        'test-only'
+      );
+
+      await prisma.userSettings.delete({ where: { id: first.id } });
+      const defaults = await userSettingsService.get();
+      expect(defaults.childWorkspacesEnabled).toBe(true);
+      expect(defaults.idleSessionSuspendMinutes).toBe(30);
+      const updated = await userSettingsService.update(patch);
+      expect(updated).toEqual({
+        ...first,
+        id: defaults.id,
+        createdAt: defaults.createdAt,
+        updatedAt: updated.updatedAt,
+      });
+    });
+
+    it.each(['STRICT', 'RELAXED', 'YOLO'] as const)(
+      'preserves automation permission %s when clearing optional overrides',
+      async (automationPermissions) => {
+        await userSettingsService.update({
+          automationPermissions,
+          reviewerClaudeModel: 'opus',
+          ticketDispatchPrompt: 'Custom prompt',
+          ratchetEnabled: false,
+        });
+        const settings = await userSettingsService.update({
+          reviewerClaudeModel: null,
+          ticketDispatchPrompt: null,
+        });
+        expect(settings).toMatchObject({
+          automationPermissions,
+          reviewerClaudeModel: null,
+          ticketDispatchPrompt: null,
+          ratchetEnabled: false,
+        });
+      }
+    );
+
+    it.each([
+      [{ reviewerClaudeModel: 'gpt-4' }, 'Invalid reviewer Claude model'],
+      [{ reviewerCodexModel: 'claude-sonnet-5' }, 'Invalid reviewer Codex model'],
+    ] as const)(
+      'rejects cross-provider reviewer models before writing %o',
+      async (patch, message) => {
+        await expect(userSettingsService.update(patch)).rejects.toThrow(message);
+        expect(await prisma.userSettings.count()).toBe(0);
+      }
+    );
+
     it('returns one default row for concurrent first reads', async () => {
       const settings = await Promise.all(
         Array.from({ length: 10 }, () => userSettingsService.get())
