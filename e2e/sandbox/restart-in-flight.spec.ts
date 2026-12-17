@@ -27,7 +27,14 @@ import {
   workspaceIdOf,
   workspaceRow,
 } from './restart-support';
-import { launchWorkspace, openBoard, readSandbox, rolloutHolding } from './sandbox';
+import {
+  launchWorkspace,
+  openBoard,
+  readSandbox,
+  reply,
+  rolloutHolding,
+  turnStarts,
+} from './sandbox';
 
 // Characterises recovery: what the server does today when it is killed (SIGKILL) while work is in
 // flight, and what the restarted server makes of it. One kill covers five kinds of work, each in
@@ -156,6 +163,9 @@ test('work in flight when the server is killed, and what the restarted server ma
   await expect(conversation.getByText(`Waiting at gate ${GATES.queuedTurn}.`)).toBeVisible({
     timeout: 60_000,
   });
+  const ploverRollout = rolloutHolding(sandbox, 'Recoverplover');
+  const startedBeforeQueue = turnStarts(ploverRollout.file);
+  expect(startedBeforeQueue).toHaveLength(2);
   const queued = 'Recoverplover queued behind the turn';
   await send(page, queued, 'Queue message');
   await expect(conversation.getByRole('button', { name: 'Cancel queued message' })).toBeVisible();
@@ -201,6 +211,7 @@ test('work in flight when the server is killed, and what the restarted server ma
     ).map(([name, id]) => [name, workspaceRow(sandbox, id).worktreePath ?? ''])
   );
 
+  expect(turnStarts(ploverRollout.file)).toEqual(startedBeforeQueue);
   // The kill. Children are listed from the tree read just before it: once the backend is gone
   // they are reparented and no longer descend from it.
   tree = await readBackendTree();
@@ -255,10 +266,7 @@ test('work in flight when the server is killed, and what the restarted server ma
   };
 
   await step('a turn running when the server dies', async () => {
-    // KNOWN GAP: https://github.com/purplefish-ai/factory-factory/issues/3357
-    // The turn is cut off: the restarted server marks the session idle and shows the partial reply
-    // the adapter recorded as it exited, with no notice that the turn was interrupted; nothing
-    // resumes it.
+    // Interrupted turns retain both the partial reply and the unresolved delivery warning.
     expect(sessionRows(sandbox, heron)).toEqual([expect.objectContaining({ status: 'IDLE' })]);
     const rollout = rolloutHolding(sandbox, 'Recoverheron');
     expect(readFileSync(rollout.file, 'utf8')).toContain(`Waiting at gate ${GATES.turn}. `);
@@ -266,17 +274,13 @@ test('work in flight when the server is killed, and what the restarted server ma
     await expect(page.getByRole('tab', { name: 'Stopped Chat 1' })).toBeVisible({
       timeout: 60_000,
     });
-    await expect
-      .poll(() => conversation.ariaSnapshot(), { timeout: 60_000 })
-      .toBe(
-        [
-          '- log "Conversation":',
-          '  - text: Recoverheron runs everything',
-          '  - paragraph: Recoverheron runs everything',
-          `  - text: ${heronTurn}`,
-          `  - paragraph: Waiting at gate ${GATES.turn}.`,
-        ].join('\n')
-      );
+    await expect(reply(conversation, 'Recoverheron runs everything')).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(reply(conversation, `Waiting at gate ${GATES.turn}.`)).toBeVisible();
+    const review = page.getByRole('region', { name: 'Message delivery' });
+    await expect(review.getByText('Delivery unknown')).toBeVisible();
+    await expect(review.getByText(heronTurn, { exact: true })).toBeVisible();
   });
 
   await step('a run script', async () => {
@@ -326,27 +330,6 @@ test('work in flight when the server is killed, and what the restarted server ma
       ]);
   });
 
-  await step('a prompt queued behind a running turn', async () => {
-    // KNOWN GAP: https://github.com/purplefish-ai/factory-factory/issues/3358
-    // The queued message is lost: neither queued nor sent after the restart, and absent from the
-    // conversation (plan task 3.4 makes accepted prompts durable).
-    await page.goto(ploverUrl);
-    await expect(page.getByRole('tab', { name: 'Stopped Chat 1' })).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(
-      conversation.getByText(`Waiting at gate ${GATES.queuedTurn}.`, { exact: true })
-    ).toBeVisible({ timeout: 60_000 });
-    // The restarted server served the turn above; the session stays idle and the message absent.
-    await expectHolds(1000, async () => {
-      expect(sessionRows(sandbox, plover)).toEqual([expect.objectContaining({ status: 'IDLE' })]);
-      await expect(conversation.getByText(queued)).toHaveCount(0);
-      await expect(conversation.getByRole('button', { name: 'Cancel queued message' })).toHaveCount(
-        0
-      );
-    });
-  });
-
   await step('a workspace provisioning with its setup script alive', async () => {
     // Startup recovery looks only at PROVISIONING rows older than ten minutes (and would skip
     // this one while its script runs): the restarted server leaves it as it was.
@@ -390,6 +373,41 @@ test('work in flight when the server is killed, and what the restarted server ma
       'Type a message to start the agent…'
     );
   });
+
+  await step(
+    'a prompt queued behind an interrupted turn stays held across two restarts',
+    async () => {
+      // #3358. A partial reply cannot settle A. B stays queued until the user resolves A.
+      const review = page.getByRole('region', { name: 'Message delivery' });
+      const cancel = conversation.getByRole('button', { name: 'Cancel queued message' });
+      const queuedText = conversation.getByText(queued, { exact: true });
+      async function expectHeld() {
+        await page.goto(ploverUrl);
+        await expect(reply(conversation, `Waiting at gate ${GATES.queuedTurn}.`)).toBeVisible({
+          timeout: 60_000,
+        });
+        await expect(queuedText).toBeVisible();
+        await expect(cancel).toBeVisible();
+        await expect(cancel).toBeEnabled();
+        await expect(review.getByText('Delivery unknown')).toBeVisible();
+        await expect(review.getByText(/Recoverplover first/)).toBeVisible();
+        await expectHolds(1000, () => {
+          expect(turnStarts(ploverRollout.file)).toEqual(startedBeforeQueue);
+        });
+      }
+
+      await expectHeld();
+      await killBackend('SIGKILL');
+      await restartBackend();
+      await expectHeld();
+      await review.getByRole('button', { name: 'Continue without resending' }).click();
+      await expect(reply(conversation, queued)).toHaveCount(1, { timeout: 60_000 });
+      await expect(cancel).toHaveCount(0);
+      await expectHolds(1000, () => {
+        expect(turnStarts(ploverRollout.file)).toHaveLength(startedBeforeQueue.length + 1);
+      });
+    }
+  );
 
   finish();
 });

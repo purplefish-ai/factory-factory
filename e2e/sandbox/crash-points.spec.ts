@@ -12,6 +12,7 @@ import {
 } from '../support/backend-process';
 import { expectChatReloaded, expectNoReload, markPage, trackSockets } from '../support/no-reload';
 import { selectedChatTab, sendMessage } from './conversation';
+import { expectHolds } from './restart-support';
 import {
   launchWorkspace,
   openBoard,
@@ -84,8 +85,10 @@ test('an armed crash point ends the server once, where it is declared', async ({
     timeout: 60_000,
   });
   await expectChatReloaded(sockets, chatsBefore);
+  await expect(reply(conversation, message)).toBeVisible({ timeout: 60_000 });
   const afterRestart = 'Crashlark responds over the replacement connection';
   const beforeFollowUp = turnStarts(rollout.file).length;
+  expect(beforeFollowUp).toBe(2);
   await sendMessage(page, afterRestart);
   await expect(reply(conversation, afterRestart)).toBeVisible({ timeout: 60_000 });
   expect(turnStarts(rollout.file)).toHaveLength(beforeFollowUp + 1);
@@ -131,3 +134,81 @@ test('a message accepted before a crash is delivered after the restart', async (
   test.fail();
   await expect(reply(conversation, message)).toBeVisible({ timeout: 5000 });
 });
+
+test('advances a queued prompt with no browser after SIGKILL', async ({ page, context }) => {
+  const sandbox = readSandbox();
+  await openBoard(page, sandbox);
+  await launchWorkspace(page, 'Crashswift starts a conversation', /crashswift/);
+  const url = page.url();
+  const rollout = rolloutHolding(sandbox, 'Crashswift');
+  const before = turnStarts(rollout.file).length;
+  expect(before).toBe(1);
+
+  armCrashPoint('after-message-queued');
+  const message = 'Crashswift continues with nobody watching';
+  await sendMessage(page, message);
+  expect(await waitForBackendExit()).toEqual({ code: null, signal: 'SIGKILL' });
+  expect(isCrashPointArmed('after-message-queued')).toBe(false);
+  expect(turnStarts(rollout.file)).toHaveLength(before);
+  await page.close();
+  expect(context.pages()).toHaveLength(0);
+
+  await restartBackend();
+  await expect.poll(() => turnStarts(rollout.file).length, { timeout: 60_000 }).toBe(before + 1);
+  const delivered = turnStarts(rollout.file);
+  expect(delivered).toHaveLength(before + 1);
+  const viewer = await context.newPage();
+  const sockets = trackSockets(viewer);
+  await viewer.goto(url);
+  const conversation = viewer.getByRole('log', { name: 'Conversation' });
+  await expect(reply(conversation, message)).toHaveCount(1, { timeout: 60_000 });
+  await expect(selectedChatTab(viewer, /^(Idle|Stopped)\b/)).toBeVisible({ timeout: 60_000 });
+
+  // Force another startup reconciliation, then inspect the reconnected chat.
+  const chatsBefore = sockets.opened('/chat');
+  await killBackend('SIGKILL');
+  await restartBackend();
+  await expectChatReloaded(sockets, chatsBefore);
+  await expectHolds(1000, async () => {
+    await expect(reply(conversation, message)).toHaveCount(1);
+    expect(turnStarts(rollout.file)).toEqual(delivered);
+  });
+});
+
+for (const { point, word, sends } of [
+  { point: 'after-human-attempt-armed', word: 'Crashkite', sends: 0 },
+  { point: 'before-human-attempt-settlement', word: 'Crashowl', sends: 1 },
+]) {
+  test(`does not replay an ambiguous prompt at ${point}`, async ({ page }) => {
+    const sandbox = readSandbox();
+    await openBoard(page, sandbox);
+    const sockets = trackSockets(page);
+    await launchWorkspace(page, `${word} starts a conversation`, new RegExp(word, 'i'));
+    await expect(selectedChatTab(page, /^Idle\b/)).toBeVisible({ timeout: 60_000 });
+    const rollout = rolloutHolding(sandbox, word);
+    const before = turnStarts(rollout.file).length;
+    expect(before).toBe(1);
+    const chatsBefore = sockets.opened('/chat');
+
+    armCrashPoint(point);
+    const prompt = `${word} may have acted`;
+    await sendMessage(page, prompt);
+    expect(await waitForBackendExit()).toEqual({ code: null, signal: 'SIGKILL' });
+    expect(readServerOutput()).toContain(`crash point ${point} reached`);
+    expect(isCrashPointArmed(point)).toBe(false);
+    const starts = turnStarts(rollout.file);
+    expect(starts).toHaveLength(before + sends);
+
+    await restartBackend();
+    await expectChatReloaded(sockets, chatsBefore);
+    const review = page.getByRole('region', { name: 'Message delivery' });
+    await expect(review.getByText('Delivery unknown')).toBeVisible({ timeout: 60_000 });
+    await expect(review.getByText(prompt, { exact: true })).toBeVisible();
+    await expectHolds(1000, () => {
+      expect(turnStarts(rollout.file)).toEqual(starts);
+    });
+    await review.getByRole('button', { name: 'Continue without resending' }).click();
+    await expect(review).toHaveCount(0, { timeout: 60_000 });
+    expect(turnStarts(rollout.file)).toEqual(starts);
+  });
+}
