@@ -4,8 +4,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { WebSocket, WebSocketServer } from 'ws';
 import type { AppContext } from '@/backend/app-context';
 import { SessionEventBus, sessionCommandFactories } from '@/backend/services/session';
-import { MessageState } from '@/shared/acp-protocol';
-import { deferred } from '@/test-utils/deferred';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { disposeChatTransportForApplication } from './chat-connection-registry';
 import { createChatRouterServices } from './chat-message-router.test-helpers';
@@ -74,49 +72,27 @@ function setup(sendSessionMessage: (sessionId: string, content: unknown) => Prom
   return { connect, publish };
 }
 
-it('returns a failed private draft only to its original sender among two active viewers', async () => {
-  let fail!: (error: Error) => void;
-  const turn = new Promise<void>((_resolve, reject) => {
-    fail = reject;
-  });
-  const firstTurnStarted = deferred();
-  const secondTurnStarted = deferred();
-  const sendSessionMessage = vi
-    .fn()
-    .mockImplementationOnce(() => {
-      firstTurnStarted.resolve();
-      return turn;
-    })
-    .mockImplementationOnce(async () => secondTurnStarted.resolve());
+it('rejects direct user input privately and asks the writer to upgrade before any effect', async () => {
+  const sendSessionMessage = vi.fn();
   const { connect, publish } = setup(sendSessionMessage);
   const sender = connect('sender');
   const other = connect('other');
-  const content = [
-    { type: 'text', text: 'private failed draft' },
-    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'aGVsbG8=' } },
-  ];
-  sender.emit('message', JSON.stringify({ type: 'user_input', content }));
-  await firstTurnStarted.promise;
-  expect(sendSessionMessage).toHaveBeenCalledTimes(1);
-  // A later request from the other viewer must not replace the first request's reply target.
-  other.emit('message', JSON.stringify({ type: 'user_input', text: 'other viewer input' }));
-  await secondTurnStarted.promise;
-  expect(sendSessionMessage).toHaveBeenCalledTimes(2);
-  expect(sender.send).not.toHaveBeenCalled();
-  expect(other.send).not.toHaveBeenCalled();
-  fail(new Error('provider disconnected'));
+  sender.emit('message', JSON.stringify({ type: 'user_input', content: 'private draft' }));
   await sender.sent.waitForCount(1);
-  expect(sender.send).toHaveBeenCalledTimes(1);
-  expect(JSON.parse(sender.send.mock.calls[0]![0])).toMatchObject({
-    type: 'message_state_changed',
-    newState: MessageState.REJECTED,
-    userMessage: {
-      sessionId: 'shared-session',
-      text: 'private failed draft',
-      attachments: [{ data: 'aGVsbG8=', type: 'image/png', contentType: 'image' }],
-    },
+  expect(JSON.parse(sender.send.mock.calls[0]![0])).toEqual({
+    type: 'error',
+    message: expect.stringMatching(/upgrade/i),
   });
   expect(other.send).not.toHaveBeenCalled();
   expect(publish).not.toHaveBeenCalled();
-  expect(sendSessionMessage).toHaveBeenCalledTimes(2);
+  expect(sendSessionMessage).not.toHaveBeenCalled();
+});
+
+it('drops frames from a replaced socket', async () => {
+  const { connect } = setup(vi.fn());
+  const old = connect('same');
+  connect('same');
+  old.emit('message', JSON.stringify({ type: 'user_input', text: 'stale draft' }));
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(old.send).not.toHaveBeenCalled();
 });

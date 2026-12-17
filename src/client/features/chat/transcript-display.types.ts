@@ -3,9 +3,10 @@ import type { GroupedMessageItem } from '@/lib/chat-protocol';
 import type { AcpPlanCollection } from '@/shared/acp-protocol/task-plan';
 import type { SessionWorkState } from '@/shared/session-runtime';
 import type { WorkspaceInitBanner } from '@/shared/workspace-init';
+import type { PromptReview } from './pending-submissions';
 import type { AcpPlanState, PendingMessageContent } from './reducer';
-
 export interface TranscriptDisplayProps {
+  promptReview?: PromptReview;
   /** Stable session identity for remembered activity disclosures, including while disconnected. */
   sessionId?: string | null;
   /** Workspace ID (enables persisted tool expansion state per workspace) */

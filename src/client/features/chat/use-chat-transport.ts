@@ -16,6 +16,7 @@ import {
 
 export interface UseChatTransportOptions {
   dispatch: React.Dispatch<ChatAction>;
+  onPromptChange?: () => void;
   toolInputAccumulatorRef: React.MutableRefObject<ToolInputAccumulatorState>;
 }
 
@@ -52,7 +53,7 @@ function dispatchEphemeralBrowserEvent(wsMessage: WebSocketMessage): boolean {
 // =============================================================================
 
 export function useChatTransport(options: UseChatTransportOptions): UseChatTransportReturn {
-  const { dispatch, toolInputAccumulatorRef } = options;
+  const { dispatch, toolInputAccumulatorRef, onPromptChange } = options;
 
   const handleMessage = useCallback(
     (wsMessage: WebSocketMessage) => {
@@ -66,6 +67,16 @@ export function useChatTransport(options: UseChatTransportOptions): UseChatTrans
         clearToolInputAccumulator(toolInputAccumulatorRef.current);
       }
 
+      if (
+        wsMessage.type === 'message_state_changed' ||
+        wsMessage.type === 'queue_updated' ||
+        (wsMessage.type === 'session_runtime_snapshot' &&
+          wsMessage.sessionRuntime.phase !== 'running') ||
+        wsMessage.type === 'transcript_message_committed' ||
+        wsMessage.type === 'error'
+      ) {
+        onPromptChange?.();
+      }
       if (dispatchEphemeralBrowserEvent(wsMessage)) {
         return;
       }
@@ -84,7 +95,7 @@ export function useChatTransport(options: UseChatTransportOptions): UseChatTrans
         dispatch(action);
       }
     },
-    [dispatch, toolInputAccumulatorRef]
+    [dispatch, toolInputAccumulatorRef, onPromptChange]
   );
 
   return { handleMessage };

@@ -254,6 +254,7 @@ export type ChatAction =
     }
   | { type: 'STEER_REQUESTED'; messageId: string; requestId: string }
   | { type: 'STEER_SETTLED'; requestId: string }
+  | { type: 'PENDING_RECONCILED'; ids: string[] }
   | { type: 'CLEAR_REJECTED_MESSAGE' }
   // Settings action
   | { type: 'UPDATE_SETTINGS'; payload: Partial<ChatSettings>; requestId?: string }

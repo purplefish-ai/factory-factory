@@ -72,3 +72,29 @@ it('replaces confirmed queue membership on replay and preserves recovery for sur
   expect([...reconnect.queuedMessages.keys()]).toEqual(['still-queued']);
   expect(reconnect.queuedMessages.get('still-queued')?.sessionId).toBe('session-A');
 });
+
+it('reconciles a pending ID in the snapshot queue even when omitted from transcript history', () => {
+  const state = send(createInitialChatState(), 'queued');
+  const next = chatReducer(state, {
+    type: 'SESSION_SNAPSHOT',
+    payload: {
+      messages: [],
+      sessionRuntime,
+      queuedMessages: [
+        {
+          id: 'queued',
+          text: 'one',
+          timestamp,
+          settings: {
+            selectedModel: null,
+            reasoningEffort: null,
+            thinkingEnabled: false,
+            planModeEnabled: false,
+          },
+        },
+      ],
+    },
+  });
+  expect(next.pendingMessages.size).toBe(0);
+  expect(next.queuedMessages.has('queued')).toBe(true);
+});
