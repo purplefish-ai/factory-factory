@@ -78,12 +78,6 @@ class TerminalSessionAccessor {
     });
   }
 
-  findByName(name: string): Promise<TerminalSession | null> {
-    return prisma.terminalSession.findFirst({
-      where: { name },
-    });
-  }
-
   async clearPid(workspaceId: string, name: string, expectedPid?: number): Promise<void> {
     await prisma.terminalSession.updateMany({
       where: { workspaceId, name, ...(expectedPid !== undefined && { pid: expectedPid }) },

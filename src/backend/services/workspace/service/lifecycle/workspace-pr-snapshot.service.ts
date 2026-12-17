@@ -58,20 +58,6 @@ class WorkspacePrSnapshotService {
   attachDiscoveredPRsIfClaimMatches(workspaceId: string, claim: PRDiscoveryClaim, urls: string[]) {
     return workspacePrAccessor.attachDiscoveredPRsIfClaimMatches(workspaceId, claim, urls);
   }
-
-  attachDiscoveredPRIfClaimMatches(
-    workspaceId: string,
-    prUrl: string,
-    claim: PRDiscoveryClaim,
-    prUpdatedAt: Date
-  ): Promise<boolean> {
-    return workspacePrAccessor.attachDiscoveredPRIfClaimMatches(
-      workspaceId,
-      prUrl,
-      claim,
-      prUpdatedAt
-    );
-  }
 }
 
 export const workspacePrSnapshotService = new WorkspacePrSnapshotService();

@@ -865,16 +865,6 @@ class WorkspaceAccessor {
   // Parent / child workspace hierarchy
   // ---------------------------------------------------------------------------
 
-  /**
-   * Find non-archived child workspaces for a given parent.
-   */
-  findChildrenByParentId(parentId: string): Promise<Workspace[]> {
-    return prisma.workspace.findMany({
-      where: { parentWorkspaceId: parentId, status: { not: 'ARCHIVED' } },
-      orderBy: { createdAt: 'asc' },
-    });
-  }
-
   /** Child workspaces with their sessions, for the polled status panel, without blob columns. */
   async findChildrenWithStatus(parentId: string) {
     const rows = await prisma.workspace.findMany({
