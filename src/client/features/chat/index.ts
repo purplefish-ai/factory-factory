@@ -14,7 +14,7 @@ export { GroupedMessageItemRenderer } from './agent-activity';
 export type { ChatInputProps } from './chat-input/chat-input';
 export { ChatInput } from './chat-input/chat-input';
 export { getChatPendingRequestType } from './pending-request-type';
-export { PermissionPrompt, PermissionPromptExpanded } from './permission-prompt';
+export { PermissionPrompt } from './permission-prompt';
 export { projectAcpTranscriptUpdates } from './project-acp-transcript';
 export { QuestionPrompt } from './question-prompt';
 export { QueuedMessages } from './queued-messages';

@@ -231,41 +231,6 @@ it('opens one combined menu without changing monitoring and keeps Add PR usable 
   ).not.toBeNull();
 });
 
-it.each(['ARCHIVED', 'ARCHIVING'] as const)(
-  'keeps %s PR links accessible without edit controls',
-  async (status) => {
-    await renderToggle({
-      status,
-      prs: [
-        {
-          id: 'pr-42',
-          url: 'https://github.com/team/repository/pull/42',
-          number: 42,
-          title: 'Simplify workspace PR controls',
-          headRefName: 'feature/pr-menu',
-          baseRefName: 'main',
-          state: 'OPEN',
-          reviewState: null,
-          ciStatus: 'SUCCESS',
-          hasMergeConflict: false,
-          syncedAt: null,
-        },
-      ],
-    });
-    expect(document.body.textContent).not.toContain('Add PR');
-    expect(document.body.textContent).not.toContain('Turn on PR updates');
-    const row = document.querySelector('[role="menuitem"]')!;
-    await act(() =>
-      row.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
-    );
-    await vi.waitFor(() =>
-      expect(document.querySelector('a')?.href).toBe('https://github.com/team/repository/pull/42')
-    );
-    expect(document.body.textContent).not.toContain('Run review');
-    expect(document.body.textContent).not.toContain('Remove from workspace');
-  }
-);
-
 it.each([
   {
     enabled: false,
@@ -309,6 +274,33 @@ const pr = (overrides: Partial<WorkspaceHeaderWorkspace['prs'][number]> = {}) =>
   syncedAt: null,
   ...overrides,
 });
+
+it.each([
+  { status: 'ARCHIVED', worktreePath: '/repo', editable: false, review: false },
+  { status: 'ARCHIVING', worktreePath: '/repo', editable: false, review: false },
+  { status: 'READY', worktreePath: null, editable: true, review: false },
+  { status: 'READY', worktreePath: '', editable: true, review: false },
+  { status: 'READY', worktreePath: '/repo', editable: true, review: true },
+  { status: 'FAILED', worktreePath: '/repo', editable: true, review: true },
+] as const)(
+  'shows PR actions for $status with worktree "$worktreePath"',
+  async ({ status, worktreePath, editable, review }) => {
+    await renderToggle({ status, worktreePath, prs: [pr()] });
+    if (!editable) {
+      expect(document.body.textContent).not.toContain('Add PR');
+      expect(document.body.textContent).not.toContain('Turn on PR updates');
+    }
+    const row = document.querySelector('[role="menuitem"]')!;
+    await act(() =>
+      row.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector('a')?.href).toBe('https://github.com/team/repository/pull/42')
+    );
+    expect(document.body.textContent?.includes('Run review')).toBe(review);
+    expect(document.body.textContent?.includes('Remove from workspace')).toBe(editable);
+  }
+);
 
 it.each([
   { facts: {}, text: 'CI Passing', tone: 'success' },

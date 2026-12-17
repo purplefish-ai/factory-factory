@@ -78,17 +78,6 @@ function getInputPreview(input: Record<string, unknown>): string {
   return `${keys.length} parameter${keys.length === 1 ? '' : 's'}`;
 }
 
-/**
- * Formats tool input for display in expanded view.
- */
-function formatToolInput(input: Record<string, unknown>): string {
-  try {
-    return JSON.stringify(input, null, 2);
-  } catch {
-    return String(input);
-  }
-}
-
 function PermissionDecisionActions({
   allowButtonRef,
   onAllow,
@@ -492,48 +481,6 @@ export function PermissionPrompt({ permission, onApprove, className }: Permissio
     >
       <div className="text-sm font-medium break-words">Permission: {toolName}</div>
       <PermissionInput content={inputPreview} />
-    </PermissionDecisionCard>
-  );
-}
-
-/**
- * Expanded inline prompt with full tool input details.
- * Use when more context is needed before approval.
- */
-export function PermissionPromptExpanded({
-  permission,
-  onApprove,
-  className,
-}: PermissionPromptProps) {
-  const allowButtonRef = useRef<HTMLButtonElement>(null);
-  usePromptAutoFocus(permission?.requestId, allowButtonRef);
-
-  if (!permission) {
-    return null;
-  }
-
-  const { requestId, toolName, toolInput } = permission;
-
-  const handleAllow = () => {
-    onApprove(requestId, true);
-  };
-
-  const handleDeny = () => {
-    onApprove(requestId, false);
-  };
-
-  return (
-    <PermissionDecisionCard
-      toolName={toolName}
-      allowButtonRef={allowButtonRef}
-      onAllow={handleAllow}
-      onDeny={handleDeny}
-      className={className}
-    >
-      <div className="space-y-2">
-        <div className="text-sm font-medium break-words">Permission: {toolName}</div>
-        <PermissionInput content={formatToolInput(toolInput)} />
-      </div>
     </PermissionDecisionCard>
   );
 }

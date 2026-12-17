@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PermissionRequest } from '@/lib/chat-protocol';
-import { PermissionPrompt, PermissionPromptExpanded } from './permission-prompt';
+import { PermissionPrompt } from './permission-prompt';
 
 function findButtonByText(container: HTMLElement, text: string): HTMLButtonElement | null {
   const buttons = Array.from(container.querySelectorAll('button'));
@@ -54,7 +54,7 @@ describe('PermissionPrompt', () => {
     }
   );
 
-  it.each(['legacy', 'acp', 'expanded'])(
+  it.each(['legacy', 'acp'])(
     'preserves a multiline command as readable code for %s requests',
     (variant) => {
       const container = document.createElement('div');
@@ -72,7 +72,7 @@ describe('PermissionPrompt', () => {
       };
       flushSync(() =>
         root.render(
-          createElement(variant === 'expanded' ? PermissionPromptExpanded : PermissionPrompt, {
+          createElement(PermissionPrompt, {
             permission,
             onApprove: vi.fn(),
           })
@@ -80,9 +80,7 @@ describe('PermissionPrompt', () => {
       );
       const preview = container.querySelector('pre');
       expect(preview).not.toBeNull();
-      expect(preview?.textContent).toBe(
-        variant === 'expanded' ? JSON.stringify({ command }, null, 2) : command
-      );
+      expect(preview?.textContent).toBe(command);
       expect(container.querySelector('[role="region"]')?.getAttribute('tabindex')).toBe('0');
       expect(container.querySelector('script')).toBeNull();
       root.unmount();
@@ -322,7 +320,7 @@ describe('PermissionPrompt', () => {
       ],
     ];
 
-    function renderPrompt(overrides: Partial<PermissionRequest>, expanded = false) {
+    function renderPrompt(overrides: Partial<PermissionRequest>) {
       const container = document.createElement('div');
       document.body.appendChild(container);
       const root = createRoot(container);
@@ -335,7 +333,7 @@ describe('PermissionPrompt', () => {
       };
       flushSync(() => {
         root.render(
-          createElement(expanded ? PermissionPromptExpanded : PermissionPrompt, {
+          createElement(PermissionPrompt, {
             permission,
             onApprove: vi.fn(),
           })
@@ -368,7 +366,7 @@ describe('PermissionPrompt', () => {
       document.body.appendChild(editor);
       editor.focus();
 
-      const { root } = renderPrompt({}, true);
+      const { root } = renderPrompt({});
       await vi.advanceTimersByTimeAsync(100);
       expect(document.activeElement).toBe(editor);
       root.unmount();

@@ -7,7 +7,7 @@ import {
   createPlanApprovalRequest,
   SAMPLE_FILE_PATHS,
 } from '@/lib/claude.fixture';
-import { PermissionPrompt, PermissionPromptExpanded } from './permission-prompt';
+import { PermissionPrompt } from './permission-prompt';
 
 const meta = {
   title: 'Chat/Prompts/PermissionPrompt',
@@ -222,110 +222,6 @@ export const FocusesAllowWhenNothingFocused: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Allow' })).toHaveFocus());
-  },
-};
-
-// Expanded variant stories
-const expandedMeta = {
-  title: 'Chat/Prompts/PermissionPromptExpanded',
-  component: PermissionPromptExpanded,
-  parameters: {
-    layout: 'padded',
-  },
-  tags: ['autodocs'],
-  decorators: [
-    (Story: React.ComponentType) => (
-      <div className="w-full max-w-2xl border rounded-lg overflow-hidden">
-        <div className="p-4 bg-background min-h-[100px]">
-          <p className="text-sm text-muted-foreground">Chat messages would appear above...</p>
-        </div>
-        <Story />
-      </div>
-    ),
-  ],
-  argTypes: {
-    permission: {
-      control: 'object',
-      description: 'The permission request to display, or null to hide the prompt',
-    },
-    onApprove: {
-      action: 'onApprove',
-      description: 'Callback when permission is approved or denied',
-    },
-  },
-  args: {
-    onApprove: fn(),
-  },
-} satisfies Meta<typeof PermissionPromptExpanded>;
-
-type ExpandedStory = StoryObj<typeof expandedMeta>;
-
-export const ExpandedBashCommand: ExpandedStory = {
-  render: (args) => <PermissionPromptExpanded {...args} />,
-  args: {
-    permission: createPermissionRequest('Bash', {
-      command: 'docker compose up -d',
-      description: 'Start all services in detached mode',
-      timeout: 30_000,
-      cwd: '/Users/developer/project',
-      env: {
-        NODE_ENV: 'development',
-        DEBUG: 'true',
-        DATABASE_URL: 'postgres://localhost:5432/mydb',
-      },
-    }),
-  },
-};
-
-export const ExpandedWriteFile: ExpandedStory = {
-  render: (args) => <PermissionPromptExpanded {...args} />,
-  args: {
-    permission: createPermissionRequest('Write', {
-      file_path: SAMPLE_FILE_PATHS.typescript,
-      content: `import React from 'react';
-
-interface ButtonProps {
-  label: string;
-  onClick: () => void;
-}
-
-export function Button({ label, onClick }: ButtonProps) {
-  return (
-    <button onClick={onClick}>
-      {label}
-    </button>
-  );
-}`,
-    }),
-  },
-};
-
-export const ExpandedPlanApproval: ExpandedStory = {
-  render: (args) => <PermissionPromptExpanded {...args} />,
-  args: {
-    permission: createPlanApprovalRequest(`# Implement Dark Mode
-
-## Summary
-Add dark mode support across the application with user preference persistence.
-
-## Steps
-1. Create theme context provider
-2. Add CSS variables for dark theme colors
-3. Update all components to use theme variables
-4. Add theme toggle in settings
-5. Persist preference to localStorage
-6. Respect system preference on first visit
-
-## Technical Notes
-- Uses CSS custom properties for instant theme switching
-- No FOUC (Flash of Unstyled Content) on page load`),
-  },
-  parameters: {
-    docs: {
-      description: {
-        story: 'Expanded plan approval showing the full plan content and requested permissions.',
-      },
-    },
   },
 };
 

@@ -45,9 +45,3 @@ export function getWorkspacePRAssociationId(
 ) {
   return pr && pr.identitySource !== 'legacy-snapshot' ? pr.id : null;
 }
-
-/** Review routing must never submit a scalar adapter's synthetic display identity. */
-export function getWorkspacePRReviewTarget(workspace: WorkspacePRSource) {
-  const pr = getWorkspaceSelectedPR(workspace);
-  return { pr, associationId: getWorkspacePRAssociationId(pr) };
-}
