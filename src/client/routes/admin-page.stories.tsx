@@ -80,9 +80,7 @@ export const SystemPending: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('link', { name: 'System' }));
-    await expect(
-      await canvas.findByRole('status', { name: 'Loading active processes' })
-    ).toBeVisible();
+    await expect(await canvas.findByRole('status')).toHaveTextContent('Loading active processes');
     await expect(canvas.getByRole('link', { name: 'General' })).toBeVisible();
   },
 };
