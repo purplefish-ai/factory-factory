@@ -145,6 +145,7 @@ describe('reconcileActivity', () => {
       where: { workspaceId: 'w4' },
     });
     expect(row.finalizedAt).not.toBeNull();
+    expect(row.endedAt?.getTime()).toBe(recent.getTime());
     expect(row.name).toBe('kept name');
     expect(row.prFacts).toEqual([{ url: 'https://example.test/pr/4', state: 'MERGED' }]);
   });
