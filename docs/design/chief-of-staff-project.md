@@ -186,8 +186,11 @@ only if all hold:
   unless `HEAD` is the recorded head of a merged PR or an ancestor of it (a
   squash merge whose remote branch was deleted). A repository with no remote
   counts as unpushed, and a failed Git read excludes the workspace. Both err
-  toward keeping it. Submodule changes count; ignored files are not checked and
-  are removed by any archive, which the evidence says;
+  toward keeping it. Submodule changes count. Ignored files (for example `.env`)
+  are not checked: a workspace with them can still be archived, and they are
+  deleted, as with any manual archive. This is accepted because blocking on them
+  would block almost every workspace (dependency folders are ignored too), and
+  the card states it in each workspace's evidence;
 - idle longer than a threshold (default: 14 days, at least 1; the user can pass
   another).
 
@@ -206,8 +209,9 @@ the idle threshold, not a grant: ids are requests, not authority, because the
 procedure:
 
 1. re-evaluates the rule for each id at click time (state may have changed),
-   inside the same concurrency slot as that id's archive, so nothing changes
-   unseen between the check and the archive;
+   inside the same concurrency slot as that id's archive. This shortens the
+   window between check and archive to that one id's own work; it does not lock
+   the workspace, so a change landing in that window isn't seen;
 2. skips any that no longer qualify, reporting why;
 3. groups the rest by project and calls the existing `archiveWorkspace`, with
    the same bounded concurrency `archiveMany` uses;
