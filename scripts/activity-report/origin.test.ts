@@ -91,6 +91,13 @@ describe('classifyUserMessage', () => {
     ]);
   });
 
+  it('counts each batched workspace notification', () => {
+    const one =
+      '[Message from child workspace "x"]: hi\n\n<!-- factory-factory-workspace-notification:n1 -->';
+    const two = one.replace('n1', 'n2');
+    expect(origins(`${one}\n\n${two}`)).toEqual(['INJECTED', 'INJECTED']);
+  });
+
   it('returns nothing for empty text', () => {
     expect(classifyUserMessage('  \n ')).toEqual([]);
   });

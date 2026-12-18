@@ -133,10 +133,12 @@ export function classifyUserMessage(rawText: string, flags: UserEntryFlags = {})
     segments.push({ origin: 'MAIL_WAKE', text: '' });
   }
 
-  const withoutNotifications = text.replace(WORKSPACE_NOTIFICATION_PATTERN, '\n\n');
-  if (withoutNotifications !== text) {
-    text = withoutNotifications;
-    segments.push(injected('workspace-notification'));
+  const notifications = text.match(WORKSPACE_NOTIFICATION_PATTERN)?.length ?? 0;
+  if (notifications > 0) {
+    text = text.replace(WORKSPACE_NOTIFICATION_PATTERN, '\n\n');
+    for (let index = 0; index < notifications; index += 1) {
+      segments.push(injected('workspace-notification'));
+    }
   }
 
   const { rest, prEvents } = splitPrEvents(text);

@@ -257,7 +257,10 @@ export function buildReport(
       cursor = next;
     }
   }
-  const sampled = sampleEvenly(samples, MAX_CLUSTERED_PROMPTS);
+  const sampled = sampleEvenly(
+    [...samples].sort((a, b) => a.at - b.at),
+    MAX_CLUSTERED_PROMPTS
+  );
 
   return {
     window: {
