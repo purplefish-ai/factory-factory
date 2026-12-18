@@ -35,19 +35,40 @@ function ports(
     })),
     createProject: vi.fn(async () => project('Chief Of Staff')),
     renameProject: vi.fn(async (_id: string, name: string) => project(name)),
-    listPeriodicTaskNames: vi.fn(async (_projectId: string): Promise<string[]> => []),
-    createPeriodicTask: vi.fn(async (_input: unknown) => undefined),
+    seedPeriodicTaskOnce: vi.fn(async (_input: unknown) => true),
     timeZone: vi.fn(async () => 'Europe/London'),
   } satisfies ChiefOfStaffProjectPorts;
   return { ...value, discard };
+}
+
+/** A database that keeps the marker and the tasks, as `createOnceForProject` does. */
+function seededDatabase() {
+  const state = { seededAt: null as Date | null, tasks: [] as { name: string }[] };
+  const p = ports();
+  p.seedPeriodicTaskOnce.mockImplementation(async (input) => {
+    if (state.seededAt) {
+      return false;
+    }
+    state.seededAt = new Date();
+    state.tasks.push({ name: (input as { name: string }).name });
+    return true;
+  });
+  p.findChiefOfStaff.mockImplementation(async () =>
+    unsafeCoerce<Project>({
+      id: 'cos',
+      name: CHIEF_OF_STAFF_PROJECT_NAME,
+      kind: 'CHIEF_OF_STAFF',
+    })
+  );
+  return { p, state };
 }
 
 describe('weekly report task', () => {
   it('creates one disabled weekly task when the project is seeded', async () => {
     const p = ports();
     await ensureChiefOfStaffProject(p);
-    expect(p.createPeriodicTask).toHaveBeenCalledTimes(1);
-    expect(p.createPeriodicTask).toHaveBeenCalledWith(
+    expect(p.seedPeriodicTaskOnce).toHaveBeenCalledTimes(1);
+    expect(p.seedPeriodicTaskOnce).toHaveBeenCalledWith(
       expect.objectContaining({
         projectId: 'cos',
         name: WEEKLY_REPORT_TASK_NAME,
@@ -57,9 +78,10 @@ describe('weekly report task', () => {
         runOnCreate: false,
       })
     );
-    const [{ prompt }] = p.createPeriodicTask.mock.calls[0] as [{ prompt: string }];
+    const [{ prompt }] = p.seedPeriodicTaskOnce.mock.calls[0] as [{ prompt: string }];
     for (const tool of [
       'cos_activity_summary',
+      'cos_search_activity',
       'cos_find_patterns',
       'cos_read_workspace_activity',
     ]) {
@@ -67,15 +89,29 @@ describe('weekly report task', () => {
     }
   });
 
-  it('adds the task to an existing project that lacks it, and only once', async () => {
-    const p = ports();
-    p.findChiefOfStaff.mockResolvedValue(project(CHIEF_OF_STAFF_PROJECT_NAME));
+  it('gives an existing install the task once, across restarts', async () => {
+    const { p, state } = seededDatabase();
+    for (let start = 0; start < 3; start += 1) {
+      await ensureChiefOfStaffProject(p);
+    }
+    expect(state.tasks).toHaveLength(1);
+    expect(p.seedPeriodicTaskOnce).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not bring back a task the user deleted', async () => {
+    const { p, state } = seededDatabase();
     await ensureChiefOfStaffProject(p);
-    expect(p.createPeriodicTask).toHaveBeenCalledTimes(1);
-    p.listPeriodicTaskNames.mockResolvedValue([WEEKLY_REPORT_TASK_NAME]);
+    state.tasks.length = 0;
     await ensureChiefOfStaffProject(p);
+    expect(state.tasks).toEqual([]);
+  });
+
+  it('does not duplicate a task the user renamed', async () => {
+    const { p, state } = seededDatabase();
     await ensureChiefOfStaffProject(p);
-    expect(p.createPeriodicTask).toHaveBeenCalledTimes(1);
+    (state.tasks[0] as { name: string }).name = 'My report';
+    await ensureChiefOfStaffProject(p);
+    expect(state.tasks).toEqual([{ name: 'My report' }]);
   });
 });
 

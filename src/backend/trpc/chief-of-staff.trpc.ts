@@ -1,6 +1,7 @@
 import { TRPCError } from '@trpc/server';
-import { ActivityWindowError, parseBound, resolveWindow } from '@/backend/services/activity';
+import { ActivityWindowError, parseBound, resolveWindow } from '@/shared/activity-time';
 import {
+  activityMaxWindowDays,
   activitySummaryInputSchema,
   activitySummaryResultSchema,
   type FleetWorkspace,
@@ -99,7 +100,7 @@ function parseBoundOrBadRequest(value: string, timeZone: string): number {
 
 function windowOrBadRequest(since: string, until: string, timeZone: string) {
   try {
-    return resolveWindow(since, until, timeZone);
+    return resolveWindow(since, until, timeZone, activityMaxWindowDays);
   } catch (error) {
     if (error instanceof ActivityWindowError) {
       throw new TRPCError({ code: 'BAD_REQUEST', message: error.message });
@@ -204,8 +205,8 @@ export const chiefOfStaffRouter = router({
       const start =
         input.since === undefined ? null : parseBoundOrBadRequest(input.since, timeZone);
       const end = input.until === undefined ? null : parseBoundOrBadRequest(input.until, timeZone);
-      if (start !== null && end !== null && end <= start) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'until must be after since.' });
+      if (input.since !== undefined && input.until !== undefined) {
+        windowOrBadRequest(input.since, input.until, timeZone);
       }
       const { live, projectNames } = await liveWorkspaces(ctx, input.projectId);
       let found;
@@ -226,11 +227,9 @@ export const chiefOfStaffRouter = router({
         throw error;
       }
       requireCurrent(isCurrent);
-      const names = new Map(live.map((workspace) => [workspace.workspaceId, workspace.name]));
       return {
         items: found.page.map((item) => ({
           ...item,
-          workspaceName: names.get(item.workspaceId) ?? null,
           projectName: projectNames.get(item.projectId) ?? null,
         })),
         nextCursor: found.nextCursor,

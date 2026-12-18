@@ -88,7 +88,7 @@ describe('search', () => {
     expect(new Set(seen).size).toBe(6);
     expect(seen.filter((entry) => entry.startsWith('WORKSPACE_NAME'))).toHaveLength(1);
     // Newest first.
-    const times = seen.map((entry) => entry.split(':')[1] as string);
+    const times = seen.map((entry) => entry.slice(entry.indexOf(':') + 1));
     expect(times).toEqual([...times].sort().reverse());
   });
 
@@ -111,10 +111,42 @@ describe('search', () => {
     expect(item?.excerpt.toLowerCase()).toContain('deploy');
   });
 
+  it('pages archived workspace names too and returns their names', async () => {
+    for (let index = 0; index < 5; index += 1) {
+      await db.prisma.workspaceActivity.create({
+        data: {
+          workspaceId: `arch${index}`,
+          projectId: 'p1',
+          projectName: 'One',
+          name: `Deploy tool ${index}`,
+          creationSource: 'MANUAL',
+          createdAt: new Date(T0 + index * MIN),
+          archivedAt: new Date(T0 + 99 * MIN),
+          prFacts: [],
+        },
+      });
+    }
+    const seen: (string | null)[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 6; page += 1) {
+      const result = await search({ limit: 2, cursor });
+      seen.push(...result.page.map((item) => item.workspaceName));
+      if (!result.nextCursor) {
+        break;
+      }
+      cursor = result.nextCursor;
+    }
+    expect(seen).toEqual([
+      'Deploy tool 4',
+      'Deploy tool 3',
+      'Deploy tool 2',
+      'Deploy tool 1',
+      'Deploy tool 0',
+    ]);
+  });
+
   it('rejects a malformed cursor', async () => {
-    await expect(search({ cursor: 'nonsense' })).rejects.toBeInstanceOf(
-      reportModule.ActivityWindowError
-    );
+    await expect(search({ cursor: 'nonsense' })).rejects.toThrow('Invalid cursor.');
   });
 });
 
@@ -176,9 +208,33 @@ describe('readWorkspace', () => {
 
   it('returns prompt text as stored, turns with signatures, and null facts for a live workspace', async () => {
     await addPrompt({ text: 'x'.repeat(5000), minute: 0 });
+    await db.prisma.activityTurn.create({
+      data: {
+        sessionId: 's1',
+        workspaceId: 'w1',
+        projectId: 'p1',
+        promptIds: [],
+        startedAt: new Date(T0 + MIN),
+        endedAt: new Date(T0 + 4 * MIN),
+        outcome: 'INTERRUPTED',
+        interventions: [{ kind: 'QUESTION', sig: 'AskUserQuestion' }],
+        commandSigs: ['git status', 'pnpm check'],
+        touchedDirs: [],
+        extractorVersion: 1,
+      },
+    });
     const result = await reports.readWorkspace({ workspaceId: 'w1', limit: 5 });
     expect(result.facts).toBeNull();
     expect(result.items[0]).toMatchObject({ type: 'PROMPT', text: 'x'.repeat(5000) });
+    expect(result.items[1]).toEqual({
+      type: 'TURN',
+      at: new Date(T0 + MIN).toISOString(),
+      endedAt: new Date(T0 + 4 * MIN).toISOString(),
+      outcome: 'INTERRUPTED',
+      promptIds: [],
+      commandSignatures: ['git status', 'pnpm check'],
+      interventions: [{ kind: 'QUESTION', sig: 'AskUserQuestion' }],
+    });
   });
 });
 
@@ -204,6 +260,15 @@ describe('patterns and summary bounds', () => {
     expect(result.truncated).toBe(true);
     expect(result.patterns[0]?.cost.occurrences).toBe(reportModule.PATTERN_PROMPT_LIMIT);
     expect(result.patterns[0]?.examples).toHaveLength(5);
+    // The five oldest rows were cut; the examples start at the sixth.
+    const oldest = await db.prisma.activityPrompt.findMany({
+      orderBy: { createdAt: 'asc' },
+      take: 5,
+      select: { id: true },
+    });
+    const exampleIds = result.patterns[0]?.examples.map((example) => example.promptId) ?? [];
+    expect(exampleIds.filter((id) => oldest.some((row) => row.id === id))).toEqual([]);
+    expect(result.patterns[0]?.examples[0]?.at).toBe(T0 + 5 * 1000);
   });
 
   it('summarises a window from the ledger rows', async () => {

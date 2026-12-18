@@ -38,7 +38,7 @@ const tools = [
   },
   {
     name: 'cos_search_activity',
-    description: `Case-insensitive substring search over the prompts the user typed and over workspace names, across projects, newest first. Returns the workspace, time and a short excerpt. Optional since, until and projectId. Pass nextCursor as cursor for the next page. ${ACTIVITY_DATA}`,
+    description: `Substring search (case-insensitive for ASCII letters only) over the prompts the user typed and over workspace names, across projects, newest first. Returns the workspace, time and a short excerpt. Optional since, until and projectId. Pass nextCursor as cursor for the next page. ${ACTIVITY_DATA}`,
     path: 'chiefOfStaff.searchActivity',
     input: searchActivityInputSchema,
     output: searchActivityResultSchema,

@@ -4,7 +4,7 @@
  * same rows give the same output, in any input order.
  */
 import { createHash } from 'node:crypto';
-import { ACTIVE_GAP_MS, ACTIVE_TAIL_MS } from './activity-time';
+import { ACTIVE_GAP_MS, ACTIVE_TAIL_MS, truncateChars } from '@/shared/activity-time';
 
 /** Jaccard similarity of word-pair sets at or above which two prompts are the same task. */
 export const PROMPT_SIMILARITY_THRESHOLD = 0.6;
@@ -25,6 +25,7 @@ export interface PatternPrompt {
 }
 
 export interface PatternTurn {
+  id: string;
   workspaceId: string;
   startedAt: number;
   endedAt: number | null;
@@ -72,7 +73,7 @@ export const PATTERN_METHOD =
   '(single words compare as one-word sets). Prompts are visited oldest first and join the most similar earlier cluster, ' +
   'so results are deterministic. Command sequences are runs of 2 to 4 consecutive command signatures that appear in ' +
   'at least the minimum number of turns; a run contained in a longer run with the same count is dropped. ' +
-  'Interventions are approvals and questions with the same kind and signature. ' +
+  'The search for runs stops storing new candidate runs past 200000 per length. Interventions are approvals and questions with the same kind and signature. ' +
   `Prompt minutes are an ESTIMATE: for each prompt, the time to the user's next prompt in the same workspace, at most ${ACTIVE_GAP_MS / 60_000}, ` +
   `or ${ACTIVE_TAIL_MS / 60_000} when none follows. Command sequence minutes are an ESTIMATE: the duration of each turn containing the run, ` +
   `at most ${TURN_MINUTES_CAP} per turn. Cost score = minutes + 5 x interventions + 5 x failed or interrupted turns + occurrences; ` +
@@ -163,8 +164,8 @@ export function clusterPrompts(prompts: PatternPrompt[]): PatternPrompt[][] {
 }
 
 function excerpt(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > LABEL_CHARS ? `${flat.slice(0, LABEL_CHARS)}…` : flat;
+  const { text: cut, cut: wasCut } = truncateChars(text.replace(/\s+/g, ' ').trim(), LABEL_CHARS);
+  return wasCut ? `${cut}…` : cut;
 }
 
 const FAILED_OR_INTERRUPTED = new Set(['FAILED', 'TIMED_OUT', 'INTERRUPTED']);
@@ -247,30 +248,75 @@ function turnMinutes(turn: PatternTurn): number {
   return Math.min(Math.max(turn.endedAt - turn.startedAt, 0) / 60_000, TURN_MINUTES_CAP);
 }
 
-function commandSequencePatterns(turns: PatternTurn[], minOccurrences: number): Pattern[] {
-  const found = new Map<string, Set<PatternTurn>>();
-  for (const turn of turns) {
-    const sigs = turn.commandSigs;
-    for (let length = SEQUENCE_MIN_LENGTH; length <= SEQUENCE_MAX_LENGTH; length += 1) {
-      for (let start = 0; start + length <= sigs.length; start += 1) {
-        const run = sigs.slice(start, start + length);
-        // A run of one repeated command is a loop, not a sequence.
-        if (new Set(run).size === 1) {
-          continue;
-        }
-        const key = run.join(' → ');
-        const set = found.get(key) ?? new Set();
-        set.add(turn);
-        found.set(key, set);
-      }
+/** New distinct runs counted per length; past this, only runs already seen keep counting. */
+export const MAX_SEQUENCE_CANDIDATES = 200_000;
+const RUN_SEPARATOR = '\u0000';
+
+interface Run {
+  sigs: string[];
+  turns: Set<PatternTurn>;
+}
+
+function containsRun(long: string[], short: string[]): boolean {
+  for (let start = 0; start + short.length <= long.length; start += 1) {
+    if (short.every((sig, offset) => long[start + offset] === sig)) {
+      return true;
     }
   }
-  const frequent = [...found].filter(([, set]) => set.size >= minOccurrences);
-  const contained = (shortKey: string, count: number) =>
-    frequent.some(([key, set]) => key !== shortKey && set.size === count && key.includes(shortKey));
+  return false;
+}
+
+/**
+ * Runs of 2 to 4 signatures in at least `minOccurrences` turns. Counted level by level: a run can
+ * only repeat if its first signatures already do, so rare runs are never stored.
+ */
+function frequentRuns(turns: PatternTurn[], minOccurrences: number): Run[] {
+  const all: Run[] = [];
+  let previous: Set<string> | null = null;
+  for (let length = SEQUENCE_MIN_LENGTH; length <= SEQUENCE_MAX_LENGTH; length += 1) {
+    const counts = new Map<string, Run>();
+    for (const turn of turns) {
+      const sigs = turn.commandSigs;
+      for (let start = 0; start + length <= sigs.length; start += 1) {
+        const run = sigs.slice(start, start + length);
+        if (previous && !previous.has(run.slice(0, -1).join(RUN_SEPARATOR))) {
+          continue;
+        }
+        const key = run.join(RUN_SEPARATOR);
+        let entry = counts.get(key);
+        if (!entry) {
+          if (counts.size >= MAX_SEQUENCE_CANDIDATES) {
+            continue;
+          }
+          entry = { sigs: run, turns: new Set() };
+          counts.set(key, entry);
+        }
+        entry.turns.add(turn);
+      }
+    }
+    const kept = [...counts].filter(([, entry]) => entry.turns.size >= minOccurrences);
+    previous = new Set(kept.map(([key]) => key));
+    all.push(...kept.map(([, entry]) => entry));
+  }
+  return all;
+}
+
+function commandSequencePatterns(turns: PatternTurn[], minOccurrences: number): Pattern[] {
+  const runs = frequentRuns(turns, minOccurrences).filter(
+    // A run of one repeated command is a loop, not a sequence.
+    (run) => new Set(run.sigs).size > 1
+  );
+  const frequent = runs.map((run) => [run.sigs.join(' → '), run.turns, run.sigs] as const);
+  const contained = (sigs: readonly string[], count: number) =>
+    runs.some(
+      (other) =>
+        other.sigs.length > sigs.length &&
+        other.turns.size === count &&
+        containsRun(other.sigs, [...sigs])
+    );
   const patterns: Pattern[] = [];
-  for (const [key, set] of frequent) {
-    if (contained(key, set.size)) {
+  for (const [key, set, sigs] of frequent) {
+    if (contained(sigs, set.size)) {
       continue;
     }
     const matched = [...set].sort((a, b) => a.startedAt - b.startedAt);
@@ -343,7 +389,7 @@ export function findPatterns(input: {
   limit: number;
 }): Pattern[] {
   const turns = [...input.turns].sort(
-    (a, b) => a.startedAt - b.startedAt || a.workspaceId.localeCompare(b.workspaceId)
+    (a, b) => a.startedAt - b.startedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   );
   return [
     ...promptClusterPatterns(input.prompts, turns, input.minOccurrences),

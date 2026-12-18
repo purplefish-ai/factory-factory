@@ -59,10 +59,13 @@ const windowBoundSchema = z
   .string()
   .min(8)
   .max(40)
-  .refine(
-    (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isNaN(Date.parse(value)),
-    'Use a local date such as 2026-12-14, or a full ISO timestamp.'
-  );
+  .refine((value) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      const date = new Date(`${value}T00:00:00Z`);
+      return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    }
+    return /^\d{4}-\d{2}-\d{2}T/.test(value) && !Number.isNaN(Date.parse(value));
+  }, 'Use a local date such as 2026-12-14, or a full ISO timestamp.');
 
 const sinceDescription =
   'Start of the window, inclusive: a local date (YYYY-MM-DD, midnight in the user time zone) or an ISO timestamp.';

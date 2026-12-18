@@ -5,14 +5,13 @@ import { ACTIVITY_PROMPT_TEXT_CAP, type PrFact } from '@/shared/activity-ledger'
  * bounded. Live workspace data comes from the caller, so this module never reaches into other
  * services' tables.
  */
+import { ActivityWindowError, type ActivityWindow } from '@/shared/activity-time';
 import {
   type ActivitySummaryResult,
-  activityMaxWindowDays,
   type ReadWorkspaceActivityResult,
 } from '@/shared/chief-of-staff-tools';
 import { findPatterns, PATTERN_METHOD, type Pattern, type PatternTurn } from './activity-patterns';
 import { buildSummary, rankWorkspaces, type SummaryLiveWorkspace } from './activity-summary';
-import { type ActivityWindow, parseWindow } from './activity-time';
 
 /** Row limits that keep one call bounded; `truncated` is reported when one is hit. */
 export const SUMMARY_PROMPT_ROW_LIMIT = 50_000;
@@ -21,18 +20,7 @@ export const SUMMARY_SNAPSHOT_ROW_LIMIT = 2000;
 export const PATTERN_PROMPT_LIMIT = 2000;
 export const PATTERN_TURN_LIMIT = 20_000;
 const SEARCH_EXCERPT_CHARS = 200;
-const WORKSPACE_NAME_MATCH_LIMIT = 200;
 const MAX_SIGNATURES_SHOWN = 40;
-
-export class ActivityWindowError extends Error {}
-
-export function resolveWindow(since: string, until: string, timeZone: string): ActivityWindow {
-  const window = parseWindow(since, until, timeZone, activityMaxWindowDays);
-  if ('error' in window) {
-    throw new ActivityWindowError(window.error);
-  }
-  return window;
-}
 
 function toMs(value: Date | string | number): number {
   return value instanceof Date ? value.getTime() : new Date(value).getTime();
@@ -105,7 +93,7 @@ export class ActivityReportService {
     const scope = { since, until, projectId: input.projectId };
     const [promptRows, turnRows, snapshots] = await Promise.all([
       activityLedgerAccessor.promptMetaInWindow({ ...scope, limit: SUMMARY_PROMPT_ROW_LIMIT }),
-      activityLedgerAccessor.turnsInWindow({ ...scope, limit: SUMMARY_TURN_ROW_LIMIT }),
+      activityLedgerAccessor.turnOutcomesInWindow({ ...scope, limit: SUMMARY_TURN_ROW_LIMIT }),
       activityLedgerAccessor.workspaceActivityInWindow({
         ...scope,
         limit: SUMMARY_SNAPSHOT_ROW_LIMIT,
@@ -169,6 +157,7 @@ export class ActivityReportService {
       text: row.text,
     }));
     const turns: PatternTurn[] = turnRows.map((row) => ({
+      id: row.id,
       workspaceId: row.workspaceId,
       startedAt: toMs(row.startedAt),
       endedAt: row.endedAt ? toMs(row.endedAt) : null,
@@ -221,9 +210,13 @@ export class ActivityReportService {
     });
     const snapshots = await activityLedgerAccessor.workspaceActivityNameMatches({
       text: input.query,
+      since: input.window.start === null ? undefined : new Date(input.window.start),
+      until: input.window.end === null ? undefined : new Date(input.window.end),
       projectId: input.projectId,
-      limit: WORKSPACE_NAME_MATCH_LIMIT,
+      before: before ? { at: new Date(before.at), id: before.id } : undefined,
+      limit: input.limit + 1,
     });
+    // Prompt and workspace ids come from one id space, so they order together.
     const names = new Map<string, { name: string; projectId: string; createdAt: number }>();
     for (const row of snapshots) {
       names.set(row.workspaceId, {
@@ -260,7 +253,7 @@ export class ActivityReportService {
       text: row.text,
     }));
     for (const [workspaceId, row] of names) {
-      const sortId = `ws-${workspaceId}`;
+      const sortId = workspaceId;
       if (inRange(row.createdAt) && beforeCursor(row.createdAt, sortId)) {
         items.push({
           kind: 'WORKSPACE_NAME',
@@ -276,8 +269,21 @@ export class ActivityReportService {
     items.sort((a, b) => b.at - a.at || (a.sortId < b.sortId ? 1 : a.sortId > b.sortId ? -1 : 0));
     const page = items.slice(0, input.limit);
     const last = page.at(-1);
+    const known = new Map(input.live.map((row) => [row.workspaceId, row.name]));
+    for (const [workspaceId, row] of names) {
+      known.set(workspaceId, known.get(workspaceId) ?? row.name);
+    }
+    const unknownIds = [...new Set(page.map((item) => item.workspaceId))].filter(
+      (id) => !known.has(id)
+    );
+    for (const row of unknownIds.length
+      ? await activityLedgerAccessor.workspaceActivityByIds(unknownIds)
+      : []) {
+      known.set(row.workspaceId, row.name);
+    }
     return {
       page: page.map((item) => ({
+        workspaceName: known.get(item.workspaceId) ?? null,
         kind: item.kind,
         promptId: item.promptId,
         workspaceId: item.workspaceId,
@@ -376,9 +382,11 @@ export class ActivityReportService {
 
 /** About 200 characters around the first match, collapsed to one line. */
 export function matchExcerpt(text: string, lowerNeedle: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  const index = flat.toLowerCase().indexOf(lowerNeedle);
-  const start = Math.max(0, index < 0 ? 0 : index - 60);
-  const slice = flat.slice(start, start + SEARCH_EXCERPT_CHARS);
+  const flat = Array.from(text.replace(/\s+/g, ' ').trim());
+  const index = flat.join('').toLowerCase().indexOf(lowerNeedle);
+  // The index is in UTF-16 units; count the code points before it.
+  const before = index < 0 ? 0 : Array.from(flat.join('').slice(0, index)).length;
+  const start = Math.max(0, before - 60);
+  const slice = flat.slice(start, start + SEARCH_EXCERPT_CHARS).join('');
   return `${start > 0 ? '…' : ''}${slice}${start + SEARCH_EXCERPT_CHARS < flat.length ? '…' : ''}`;
 }

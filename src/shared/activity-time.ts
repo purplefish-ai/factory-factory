@@ -146,3 +146,27 @@ export function minutesByDay(
   }
   return new Map([...ms].map(([key, value]) => [key, Math.round(value / 60_000)]));
 }
+
+export class ActivityWindowError extends Error {}
+
+/** Resolves and validates a tool window; throws `ActivityWindowError` with a message for the caller. */
+export function resolveWindow(
+  since: string,
+  until: string,
+  timeZone: string,
+  maxDays: number
+): ActivityWindow {
+  const window = parseWindow(since, until, timeZone, maxDays);
+  if ('error' in window) {
+    throw new ActivityWindowError(window.error);
+  }
+  return window;
+}
+
+/** Characters (code points), not UTF-16 units, so a cut never splits an emoji. */
+export function truncateChars(text: string, max: number): { text: string; cut: boolean } {
+  const chars = Array.from(text);
+  return chars.length > max
+    ? { text: chars.slice(0, max).join(''), cut: true }
+    : { text, cut: false };
+}
