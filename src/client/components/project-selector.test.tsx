@@ -28,7 +28,21 @@ afterEach(async () => {
   await cleanup?.();
   vi.unstubAllGlobals();
 });
-async function render(path = '/projects/alpha/reviews', open = true, showCounts = false) {
+async function render(
+  path = '/projects/alpha/reviews',
+  open = true,
+  showCounts = false,
+  projects: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    kind?: string;
+    boardCounts?: { working: number; waiting: number };
+  }> = [
+    { id: 'a', slug: 'alpha', name: 'Alpha', boardCounts: { working: 3, waiting: 2 } },
+    { id: 'b', slug: 'beta', name: 'Beta', boardCounts: { working: 0, waiting: 0 } },
+  ]
+) {
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
@@ -38,10 +52,7 @@ async function render(path = '/projects/alpha/reviews', open = true, showCounts 
         <TooltipProvider>
           <ProjectSelectorDropdown
             selectedProjectSlug="alpha"
-            projects={[
-              { id: 'a', slug: 'alpha', name: 'Alpha', boardCounts: { working: 3, waiting: 2 } },
-              { id: 'b', slug: 'beta', name: 'Beta', boardCounts: { working: 0, waiting: 0 } },
-            ]}
+            projects={projects}
             onMenuOpen={menuOpen}
             onProjectChange={change}
             onCurrentProjectSelect={current}
@@ -205,4 +216,19 @@ it('keeps the selected project counts off phones', async () => {
   viewport.isMobile = true;
   const container = await render('/projects/alpha/workspaces', false, true);
   expect(container.querySelector('[data-testid="project-board-counts"]')).toBeNull();
+});
+
+it('marks the Chief of Staff with an icon and separates it from the other projects', async () => {
+  await render('/projects/alpha/reviews', true, false, [
+    { id: 'c', slug: 'chief-of-staff', name: 'Chief of Staff', kind: 'CHIEF_OF_STAFF' },
+    { id: 'a', slug: 'alpha', name: 'Alpha' },
+  ]);
+  const pinned = item('Chief of Staff');
+  expect(pinned.querySelector('svg')).not.toBeNull();
+  expect(item('Alpha').querySelector('svg')).toBeNull();
+  const menu = pinned.closest('[role="menu"]');
+  const separators = menu?.querySelectorAll('[role="separator"]') ?? [];
+  // One after the pinned project, one before the commands.
+  expect(separators).toHaveLength(2);
+  expect(pinned.nextElementSibling?.getAttribute('role')).toBe('separator');
 });

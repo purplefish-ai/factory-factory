@@ -1,6 +1,7 @@
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive';
 import { PendingRequestIndicator } from '@/client/components/pending-request-icon';
 import { summarizePendingRequests } from '@/client/lib/pending-request-presentation';
+import { isChiefOfStaffKind } from '@/client/lib/project-kind';
 import { visiblePendingRequestType } from '@/client/lib/workspace-attention';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -23,14 +24,18 @@ export interface ColumnConfig {
   description: string;
 }
 
-export function getKanbanColumns(issueProvider: string): ColumnConfig[] {
+export function getKanbanColumns(issueProvider: string, projectKind?: string): ColumnConfig[] {
+  // The Chief of Staff has no issue tracker; its first column only starts conversations.
+  const first: ColumnConfig = isChiefOfStaffKind(projectKind)
+    ? { id: 'ISSUES', label: 'Todo', shortLabel: 'Todo', description: 'No assigned issues' }
+    : {
+        id: 'ISSUES',
+        label: issueProvider === 'LINEAR' ? 'Todo · My Linear Issues' : 'Todo · My GitHub Issues',
+        shortLabel: 'Todo',
+        description: 'No assigned issues',
+      };
   return [
-    {
-      id: 'ISSUES',
-      label: issueProvider === 'LINEAR' ? 'Todo · My Linear Issues' : 'Todo · My GitHub Issues',
-      shortLabel: 'Todo',
-      description: 'No assigned issues',
-    },
+    first,
     {
       id: 'WAITING',
       label: 'Needs attention',

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { AppRouter } from '@/client/data/trpc';
 import type { IssueProvider } from '@/shared/core';
+import type { ProjectKind } from '@/shared/core/enums';
 import type { WorkspaceSummary } from '@/shared/workspace-summary';
 
 export type NavigationProject = inferRouterOutputs<AppRouter>['project']['list'][number];
@@ -21,6 +22,8 @@ export interface NavigationProjectsState {
   selectedProjectSlug: string;
   selectedProjectId: string | undefined;
   issueProvider: IssueProvider;
+  /** Absent means a code project. */
+  projectKind?: ProjectKind;
 }
 
 /** Navigation commands. They keep one identity, so they never re-render a consumer. */
@@ -142,6 +145,7 @@ export function AppNavigationDataProvider({
     selectedProjectSlug,
     selectedProjectId,
     issueProvider,
+    projectKind,
     selectProjectSlug,
     refetchProjects,
     serverWorkspaces,
@@ -153,8 +157,15 @@ export function AppNavigationDataProvider({
   } = value;
   const activeChat = useRef<string | null>(null);
   const projectsState = useMemo(
-    () => ({ projects, projectsError, selectedProjectSlug, selectedProjectId, issueProvider }),
-    [projects, projectsError, selectedProjectSlug, selectedProjectId, issueProvider]
+    () => ({
+      projects,
+      projectsError,
+      selectedProjectSlug,
+      selectedProjectId,
+      issueProvider,
+      projectKind,
+    }),
+    [projects, projectsError, selectedProjectSlug, selectedProjectId, issueProvider, projectKind]
   );
   const actions = useMemo(
     () => ({ selectProjectSlug, refetchProjects }),

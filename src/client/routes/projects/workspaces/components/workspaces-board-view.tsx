@@ -9,6 +9,7 @@ import {
 } from '@/client/features/kanban';
 import { ProjectHeader } from '@/client/layouts/app-shell/project-header';
 import type { IssueProvider } from '@/shared/core';
+import type { ProjectKind } from '@/shared/core/enums';
 
 function BoardHeaderSlot({ project }: { project: { id: string; slug: string; name: string } }) {
   return (
@@ -63,6 +64,7 @@ export function WorkspacesBoardView({
   projectName,
   slug,
   issueProvider,
+  projectKind,
   openNewWorkspaceForm = false,
   onNewWorkspaceFormOpened,
 }: {
@@ -71,6 +73,7 @@ export function WorkspacesBoardView({
   projects: Array<{ id: string; slug: string; name: string }> | undefined;
   slug: string;
   issueProvider: IssueProvider;
+  projectKind?: ProjectKind;
   openNewWorkspaceForm?: boolean;
   onNewWorkspaceFormOpened?: () => void;
 }) {
@@ -80,6 +83,7 @@ export function WorkspacesBoardView({
       projectId={projectId}
       projectSlug={slug}
       issueProvider={issueProvider}
+      projectKind={projectKind}
     >
       <BoardHeaderSlot
         project={

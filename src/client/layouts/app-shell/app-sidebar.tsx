@@ -47,6 +47,7 @@ import {
   getPendingRequestPresentation,
   summarizePendingRequests,
 } from '@/client/lib/pending-request-presentation';
+import { isChiefOfStaffKind } from '@/client/lib/project-kind';
 import {
   getProjectSection,
   getProjectSectionPath,
@@ -733,7 +734,9 @@ function SidebarInner({
 // Memoized: it takes no props, so it re-renders for the navigation contexts it
 // reads and its own state, never with the shell around it.
 export const AppSidebar = memo(function AppSidebar() {
-  const { selectedProjectId, selectedProjectSlug, issueProvider } = useNavigationProjects();
+  const { selectedProjectId, selectedProjectSlug, issueProvider, projectKind } =
+    useNavigationProjects();
+  const isChiefOfStaff = isChiefOfStaffKind(projectKind);
   const workspaces = useNavigationWorkspaces();
   const navigationSummary = useNavigationSummary();
   const { serverWorkspaces } = workspaces;
@@ -768,7 +771,7 @@ export const AppSidebar = memo(function AppSidebar() {
     error: issuesError,
     isFetching: isFetchingIssues,
     refetch: refetchIssues,
-  } = useProjectIssues(selectedProjectId, issueProvider, {
+  } = useProjectIssues(isChiefOfStaff ? undefined : selectedProjectId, issueProvider, {
     workspaceIssueLinks: serverWorkspaces,
   });
 

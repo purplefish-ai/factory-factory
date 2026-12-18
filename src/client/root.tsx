@@ -13,6 +13,7 @@ import { ConnectionBanner } from '@/client/layouts/app-shell/connection-banner';
 import { FactoryUpdateBanner } from '@/client/layouts/app-shell/factory-update-banner';
 import { ModelCatalogWarning } from '@/client/layouts/app-shell/model-catalog-warning';
 import { AppLayout } from '@/client/layouts/app-shell/resizable-layout';
+import { hasNoCodeProjects } from '@/client/lib/project-kind';
 import { hasExplicitLegacyProjectOwner } from '@/client/lib/project-navigation';
 import { Toaster } from '@/components/ui/sonner';
 import { useVisualViewportHeight } from '@/hooks/use-visual-viewport-height';
@@ -75,7 +76,7 @@ function RootLayout() {
     const isProjectSpecificRoute = /^\/projects\/[^/]+/.test(pathname);
     // Only a loaded empty list redirects; loading and failed lists leave projects undefined.
     if (
-      projects?.length === 0 &&
+      hasNoCodeProjects(projects) &&
       !pathname.startsWith('/projects/new') &&
       !isProjectSpecificRoute &&
       !/^\/admin\/project\/?$/i.test(pathname) &&

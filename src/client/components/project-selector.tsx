@@ -1,9 +1,11 @@
+import { BriefcaseIcon } from '@phosphor-icons/react/dist/csr/Briefcase';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
-import { type MouseEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, type MouseEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { BoardCountBadges } from '@/client/components/board-count-badges';
 import { IconButton } from '@/client/components/icon-button';
+import { isChiefOfStaffKind } from '@/client/lib/project-kind';
 import { getProjectSectionPath, getProjectSwitchPath } from '@/client/lib/project-navigation';
 import {
   DropdownMenu,
@@ -66,6 +68,7 @@ export function ProjectSelectorDropdown({
         id: string;
         slug: string;
         name: string;
+        kind?: string;
         boardCounts?: BoardCounts;
       }>
     | undefined;
@@ -220,44 +223,55 @@ export function ProjectSelectorDropdown({
           </DropdownMenuTrigger>
         )}
         <DropdownMenuContent align="start" alignOffset={menuAlignOffset}>
-          {projects?.map((project) => {
+          {projects?.map((project, index) => {
+            const isChiefOfStaff = isChiefOfStaffKind(project.kind);
+            const pinnedGroupEnds =
+              isChiefOfStaff &&
+              projects[index + 1] &&
+              !isChiefOfStaffKind(projects[index + 1]?.kind);
             const isCurrent = project.slug === selectedProjectSlug;
             const openCurrent = isCurrent && onCurrentProjectSelect;
             return (
-              <DropdownMenuItem key={project.id} asChild>
-                <Link
-                  to={
-                    openCurrent
-                      ? getProjectSectionPath(project.slug, 'workspaces')
-                      : getProjectSwitchPath(project.slug, pathname, search)
-                  }
-                  aria-current={isCurrent ? 'true' : undefined}
-                  onClick={(event) =>
-                    activateLink(event, () => {
-                      if (openCurrent) {
-                        onCurrentProjectSelect();
-                      } else {
-                        onProjectChange(project.slug);
-                      }
-                    })
-                  }
-                  className="flex items-center gap-4"
-                >
-                  <span data-project-name className="min-w-0 flex-1 break-words">
-                    {project.name}
-                  </span>
-                  {project.boardCounts ? (
-                    <span
-                      role="img"
-                      className="flex shrink-0 gap-1"
-                      aria-label={boardCountsLabel(project.boardCounts)}
-                    >
-                      <span className="sr-only">{boardCountsLabel(project.boardCounts)}</span>
-                      <BoardCountBadges {...project.boardCounts} />
+              <Fragment key={project.id}>
+                <DropdownMenuItem asChild>
+                  <Link
+                    to={
+                      openCurrent
+                        ? getProjectSectionPath(project.slug, 'workspaces')
+                        : getProjectSwitchPath(project.slug, pathname, search)
+                    }
+                    aria-current={isCurrent ? 'true' : undefined}
+                    onClick={(event) =>
+                      activateLink(event, () => {
+                        if (openCurrent) {
+                          onCurrentProjectSelect();
+                        } else {
+                          onProjectChange(project.slug);
+                        }
+                      })
+                    }
+                    className="flex items-center gap-4"
+                  >
+                    {isChiefOfStaff ? (
+                      <BriefcaseIcon aria-hidden className="-mr-2 size-4 shrink-0" />
+                    ) : null}
+                    <span data-project-name className="min-w-0 flex-1 break-words">
+                      {project.name}
                     </span>
-                  ) : null}
-                </Link>
-              </DropdownMenuItem>
+                    {project.boardCounts ? (
+                      <span
+                        role="img"
+                        className="flex shrink-0 gap-1"
+                        aria-label={boardCountsLabel(project.boardCounts)}
+                      >
+                        <span className="sr-only">{boardCountsLabel(project.boardCounts)}</span>
+                        <BoardCountBadges {...project.boardCounts} />
+                      </span>
+                    ) : null}
+                  </Link>
+                </DropdownMenuItem>
+                {pinnedGroupEnds ? <DropdownMenuSeparator /> : null}
+              </Fragment>
             );
           })}
           {onRetryProjects ? (

@@ -140,6 +140,27 @@ action finishes the push. If the project cannot be created after the GitHub
 repository exists, the form keeps a banner linking to the repository, which is
 not deleted; clone it from the GitHub URL tab to continue.
 
+## The Chief of Staff project
+
+The **Chief of Staff** is a built-in project that exists from first launch. It
+appears first in the project menu, on the Projects page and wherever projects
+are switched, marked with a briefcase icon. It has its own private repository in
+the app's data folder, so it cannot be archived and its repository path cannot
+be changed.
+
+It works like any other project for conversations: **New workspace** on its
+board starts a workspace with its own chats, and several can run at once. Each
+workspace begins with a fresh context. The Chief of Staff sees workspaces across
+your projects and proposes archiving finished ones, which you confirm; later it
+will report on activity.
+
+Controls that need a code repository are hidden here: the issue column and
+sidebar group (the Todo column only starts workspaces), Create PR and the PR
+chip, the dev server setup button, the GitHub branch link, and the startup
+script and issue-tracking settings, which show a "Built-in project" note.
+Onboarding still asks for your first project when only the Chief of Staff
+exists.
+
 ## Phone navigation
 
 Every page uses two header rows on phones: the sidebar menu and path or page

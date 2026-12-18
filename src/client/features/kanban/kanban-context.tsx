@@ -8,7 +8,9 @@ import { useToggleRatcheting } from '@/client/features/workspace';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { runInBackground } from '@/client/lib/background-task';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
+import { isChiefOfStaffKind } from '@/client/lib/project-kind';
 import type { IssueProvider } from '@/shared/core';
+import type { ProjectKind } from '@/shared/core/enums';
 import type { WorkspaceWithKanban } from './kanban-card';
 import { useBoardArchive } from './use-board-archive';
 
@@ -21,6 +23,8 @@ interface KanbanState {
   projectId: string;
   projectSlug: string;
   issueProvider: IssueProvider;
+  /** Absent means a code project; the Chief of Staff board has no issues. */
+  projectKind?: ProjectKind;
   isSyncing: boolean;
   /** Workspaces whose PR-updates toggle is in flight; each card shows its own. */
   togglingWorkspaceIds: readonly string[];
@@ -111,6 +115,7 @@ interface KanbanProviderProps {
   projectId: string;
   projectSlug: string;
   issueProvider: IssueProvider;
+  projectKind?: ProjectKind;
   children: ReactNode;
 }
 
@@ -118,8 +123,10 @@ export function KanbanProvider({
   projectId,
   projectSlug,
   issueProvider,
+  projectKind,
   children,
 }: KanbanProviderProps) {
+  const isChiefOfStaff = isChiefOfStaffKind(projectKind);
   const unreadMailCounts = useWorkspaceUnreadCounts(projectId);
   const {
     data: projectWorkspaces,
@@ -148,7 +155,7 @@ export function KanbanProvider({
     status: issuesStatus,
     error: issuesError,
     refetch: refetchProjectIssues,
-  } = useProjectIssues(projectId, issueProvider, {
+  } = useProjectIssues(isChiefOfStaff ? undefined : projectId, issueProvider, {
     // Deliberately the unfiltered list: `workspaces` drops null-column
     // workspaces for the board's benefit, and an archiving workspace still owns
     // its issue until the archive completes.
@@ -227,6 +234,7 @@ export function KanbanProvider({
       projectId,
       projectSlug,
       issueProvider,
+      projectKind,
       isSyncing: syncMutation.isPending,
       togglingWorkspaceIds,
       archiveGitLockWorkspaceIds: archive.archiveGitLockWorkspaceIds,
@@ -240,6 +248,7 @@ export function KanbanProvider({
       projectId,
       projectSlug,
       issueProvider,
+      projectKind,
       syncMutation.isPending,
       togglingWorkspaceIds,
       archive.archiveGitLockWorkspaceIds,
