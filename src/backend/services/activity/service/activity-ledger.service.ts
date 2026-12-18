@@ -57,6 +57,8 @@ export interface ActivityTurnHandle {
   readonly steeredPromptIds: string[];
   /** The turn that was open when this one began, restored if this one is abandoned. */
   readonly previous: ActivityTurnHandle | null;
+  /** How the turn ended, once it has; a late change to its prompts rewrites it. */
+  final?: { endedAt: Date; outcome: ActivityTurnOutcome; sigs: string[] };
 }
 
 function cap(text: string, max: number): string {
@@ -216,6 +218,7 @@ export class ActivityLedgerService {
       } catch (error) {
         logger.debug('Command signature extraction failed', { error: String(error) });
       }
+      handle.final = { endedAt, outcome, sigs };
       this.enqueue(handle, async () => {
         const facts = await this.workspaceFacts(handle.workspaceId);
         if (facts) {
@@ -243,17 +246,32 @@ export class ActivityLedgerService {
       }
     }
     // Prompts steered while this attempt held the slot belong to the turn that is really running.
-    const running = handle.previous && !handle.previous.ended ? handle.previous : null;
+    const running = handle.previous;
     this.enqueue(handle, async () => {
-      if (running && handle.steeredPromptIds.length > 0) {
-        running.promptIds = [...running.promptIds, ...handle.steeredPromptIds];
-      }
       await activityLedgerAccessor.abandonTurn({
         sessionId: handle.sessionId,
         startedAt: handle.startedAt,
         promptIds: handle.createdPromptIds,
       });
     });
+    if (running && handle.steeredPromptIds.length > 0) {
+      const moved = [...handle.steeredPromptIds];
+      // Through the running turn's own chain, so it cannot interleave with that turn's save.
+      this.enqueue(running, async () => {
+        running.promptIds = [...running.promptIds, ...moved];
+        const facts = await this.workspaceFacts(running.workspaceId);
+        if (facts && running.final) {
+          // The turn was already saved without these ids: save it again.
+          await this.saveTurn(
+            running,
+            facts,
+            running.final.endedAt,
+            running.final.outcome,
+            running.final.sigs
+          );
+        }
+      });
+    }
   }
 
   /**
