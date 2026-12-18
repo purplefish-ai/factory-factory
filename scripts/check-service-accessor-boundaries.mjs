@@ -297,6 +297,10 @@ const ACCESSOR_POLICIES = {
     owner: 'decision-log',
     module: 'src/backend/services/decision-log/resources/decision-log.accessor',
   },
+  activityLedgerAccessor: {
+    owner: 'activity',
+    module: 'src/backend/services/activity/resources/activity-ledger.accessor',
+  },
   periodicTaskAccessor: {
     owner: 'periodic-task',
     module: 'src/backend/services/periodic-task/resources/periodic-task.accessor',

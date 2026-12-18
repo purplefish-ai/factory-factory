@@ -444,7 +444,10 @@ export const ModelName = {
   WorkspaceChildOrigin: 'WorkspaceChildOrigin',
   PromptAuthority: 'PromptAuthority',
   HumanSubmission: 'HumanSubmission',
-  PromptAttempt: 'PromptAttempt'
+  PromptAttempt: 'PromptAttempt',
+  ActivityPrompt: 'ActivityPrompt',
+  ActivityTurn: 'ActivityTurn',
+  WorkspaceActivity: 'WorkspaceActivity'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -460,7 +463,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "claudeAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentBatch" | "agentBatchEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin" | "promptAuthority" | "humanSubmission" | "promptAttempt"
+    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "claudeAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentBatch" | "agentBatchEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin" | "promptAuthority" | "humanSubmission" | "promptAttempt" | "activityPrompt" | "activityTurn" | "workspaceActivity"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -4016,6 +4019,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    ActivityPrompt: {
+      payload: Prisma.$ActivityPromptPayload<ExtArgs>
+      fields: Prisma.ActivityPromptFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ActivityPromptFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityPromptPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ActivityPromptFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityPromptPayload>
+        }
+        findFirst: {
+          args: Prisma.ActivityPromptFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityPromptPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ActivityPromptFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityPromptPayload>
+        }
+        findMany: {
+          args: Prisma.ActivityPromptFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityPromptPayload>[]
+        }
+        create: {
+          args: Prisma.ActivityPromptCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityPromptPayload>
+        }
+        createMany: {
+          args: Prisma.ActivityPromptCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ActivityPromptCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityPromptPayload>[]
+        }
+        delete: {
+          args: Prisma.ActivityPromptDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityPromptPayload>
+        }
+        update: {
+          args: Prisma.ActivityPromptUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityPromptPayload>
+        }
+        deleteMany: {
+          args: Prisma.ActivityPromptDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ActivityPromptUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ActivityPromptUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityPromptPayload>[]
+        }
+        upsert: {
+          args: Prisma.ActivityPromptUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityPromptPayload>
+        }
+        aggregate: {
+          args: Prisma.ActivityPromptAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateActivityPrompt>
+        }
+        groupBy: {
+          args: Prisma.ActivityPromptGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ActivityPromptGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ActivityPromptCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ActivityPromptCountAggregateOutputType> | number
+        }
+      }
+    }
+    ActivityTurn: {
+      payload: Prisma.$ActivityTurnPayload<ExtArgs>
+      fields: Prisma.ActivityTurnFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ActivityTurnFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityTurnPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ActivityTurnFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityTurnPayload>
+        }
+        findFirst: {
+          args: Prisma.ActivityTurnFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityTurnPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ActivityTurnFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityTurnPayload>
+        }
+        findMany: {
+          args: Prisma.ActivityTurnFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityTurnPayload>[]
+        }
+        create: {
+          args: Prisma.ActivityTurnCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityTurnPayload>
+        }
+        createMany: {
+          args: Prisma.ActivityTurnCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ActivityTurnCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityTurnPayload>[]
+        }
+        delete: {
+          args: Prisma.ActivityTurnDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityTurnPayload>
+        }
+        update: {
+          args: Prisma.ActivityTurnUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityTurnPayload>
+        }
+        deleteMany: {
+          args: Prisma.ActivityTurnDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ActivityTurnUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ActivityTurnUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityTurnPayload>[]
+        }
+        upsert: {
+          args: Prisma.ActivityTurnUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityTurnPayload>
+        }
+        aggregate: {
+          args: Prisma.ActivityTurnAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateActivityTurn>
+        }
+        groupBy: {
+          args: Prisma.ActivityTurnGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ActivityTurnGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ActivityTurnCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ActivityTurnCountAggregateOutputType> | number
+        }
+      }
+    }
+    WorkspaceActivity: {
+      payload: Prisma.$WorkspaceActivityPayload<ExtArgs>
+      fields: Prisma.WorkspaceActivityFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.WorkspaceActivityFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkspaceActivityPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.WorkspaceActivityFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkspaceActivityPayload>
+        }
+        findFirst: {
+          args: Prisma.WorkspaceActivityFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkspaceActivityPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.WorkspaceActivityFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkspaceActivityPayload>
+        }
+        findMany: {
+          args: Prisma.WorkspaceActivityFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkspaceActivityPayload>[]
+        }
+        create: {
+          args: Prisma.WorkspaceActivityCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkspaceActivityPayload>
+        }
+        createMany: {
+          args: Prisma.WorkspaceActivityCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.WorkspaceActivityCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkspaceActivityPayload>[]
+        }
+        delete: {
+          args: Prisma.WorkspaceActivityDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkspaceActivityPayload>
+        }
+        update: {
+          args: Prisma.WorkspaceActivityUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkspaceActivityPayload>
+        }
+        deleteMany: {
+          args: Prisma.WorkspaceActivityDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.WorkspaceActivityUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.WorkspaceActivityUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkspaceActivityPayload>[]
+        }
+        upsert: {
+          args: Prisma.WorkspaceActivityUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkspaceActivityPayload>
+        }
+        aggregate: {
+          args: Prisma.WorkspaceActivityAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateWorkspaceActivity>
+        }
+        groupBy: {
+          args: Prisma.WorkspaceActivityGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WorkspaceActivityGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.WorkspaceActivityCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WorkspaceActivityCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -4370,6 +4595,7 @@ export type ClosedSessionScalarFieldEnum = (typeof ClosedSessionScalarFieldEnum)
 
 export const UserSettingsScalarFieldEnum = {
   turnLimitMinutes: 'turnLimitMinutes',
+  timeZone: 'timeZone',
   idleSessionSuspendMinutes: 'idleSessionSuspendMinutes',
   id: 'id',
   userId: 'userId',
@@ -4956,6 +5182,55 @@ export const PromptAttemptScalarFieldEnum = {
 export type PromptAttemptScalarFieldEnum = (typeof PromptAttemptScalarFieldEnum)[keyof typeof PromptAttemptScalarFieldEnum]
 
 
+export const ActivityPromptScalarFieldEnum = {
+  id: 'id',
+  sessionId: 'sessionId',
+  workspaceId: 'workspaceId',
+  projectId: 'projectId',
+  origin: 'origin',
+  sourceRef: 'sourceRef',
+  text: 'text',
+  reconstructed: 'reconstructed',
+  createdAt: 'createdAt'
+} as const
+
+export type ActivityPromptScalarFieldEnum = (typeof ActivityPromptScalarFieldEnum)[keyof typeof ActivityPromptScalarFieldEnum]
+
+
+export const ActivityTurnScalarFieldEnum = {
+  id: 'id',
+  sessionId: 'sessionId',
+  workspaceId: 'workspaceId',
+  projectId: 'projectId',
+  promptIds: 'promptIds',
+  startedAt: 'startedAt',
+  endedAt: 'endedAt',
+  outcome: 'outcome',
+  interventions: 'interventions',
+  commandSigs: 'commandSigs',
+  touchedDirs: 'touchedDirs',
+  extractorVersion: 'extractorVersion',
+  reconstructed: 'reconstructed'
+} as const
+
+export type ActivityTurnScalarFieldEnum = (typeof ActivityTurnScalarFieldEnum)[keyof typeof ActivityTurnScalarFieldEnum]
+
+
+export const WorkspaceActivityScalarFieldEnum = {
+  workspaceId: 'workspaceId',
+  projectId: 'projectId',
+  projectName: 'projectName',
+  name: 'name',
+  creationSource: 'creationSource',
+  createdAt: 'createdAt',
+  archivedAt: 'archivedAt',
+  prFacts: 'prFacts',
+  finalizedAt: 'finalizedAt'
+} as const
+
+export type WorkspaceActivityScalarFieldEnum = (typeof WorkspaceActivityScalarFieldEnum)[keyof typeof WorkspaceActivityScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -5453,6 +5728,9 @@ export type GlobalOmitConfig = {
   promptAuthority?: Prisma.PromptAuthorityOmit
   humanSubmission?: Prisma.HumanSubmissionOmit
   promptAttempt?: Prisma.PromptAttemptOmit
+  activityPrompt?: Prisma.ActivityPromptOmit
+  activityTurn?: Prisma.ActivityTurnOmit
+  workspaceActivity?: Prisma.WorkspaceActivityOmit
 }
 
 /* Types for Logging */

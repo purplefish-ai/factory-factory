@@ -417,6 +417,7 @@ export function createServer(application: Application, requestedPort?: number): 
       return;
     }
     reconciliationService.startPeriodicCleanup();
+    services.activityLedger?.startMaintenance();
     schedulerService.start();
     await ratchetService.start();
     if (cleanupStarted) {

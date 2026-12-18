@@ -75,5 +75,12 @@ export const sessionInterceptorBridge: SessionInterceptorBridge = {
     return rows.flatMap(mapTranscriptEntryToHistory);
   },
   isSessionRunning: (sessionId) => acpRuntimeManager.isSessionRunning(sessionId),
-  sendSessionMessage: (sessionId, message) => sessionService.sendSessionMessage(sessionId, message),
+  sendSessionMessage: (sessionId, message) =>
+    sessionService.sendSessionMessage(sessionId, message, [
+      {
+        origin: 'SYSTEM',
+        sourceRef: `interceptor-${sessionId}-${Date.now()}`,
+        text: 'interceptor',
+      },
+    ]),
 };

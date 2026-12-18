@@ -478,7 +478,7 @@ it('refuses Delete while a run is unfinished, then deletes and keeps an ordinary
     status: 'READY',
   });
   await expect(f.session.eventSessionAuthority.assertOrdinary(sessionId)).resolves.toBeUndefined();
-  await f.session.sessionService.sendSessionMessage(sessionId, 'A human follow-up');
+  await f.session.sessionService.sendSessionMessage(sessionId, 'A human follow-up', []);
   expect(provider.connection.prompt).toHaveBeenCalledTimes(2);
   expect(provider.connection.prompt).toHaveBeenLastCalledWith(
     expect.objectContaining({ prompt: [{ type: 'text', text: 'A human follow-up' }] })

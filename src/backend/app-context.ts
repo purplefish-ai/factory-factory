@@ -96,6 +96,7 @@ import {
 } from './orchestration/new-project.orchestrator';
 import { updateProjectSettings } from './orchestration/project-settings.orchestrator';
 import { getQuickAction, listQuickActions } from './prompts/quick-actions';
+import { ActivityLedgerService } from './services/activity';
 import { agentManagementService, type AgentManagementService } from './services/agent-definition';
 import {
   agentProposalService,
@@ -453,6 +454,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     services.slackThreadBindingReader.matchesLiveOrigin(route, route.sessionId, tx)
   );
   const services: ApplicationServices = {
+    activityLedger: new ActivityLedgerService(),
     applicationUpdateAdmission,
     applicationUpdateService,
     listVisibleReviewRequests: (repository, options) =>
@@ -534,7 +536,19 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     slackFollowupDispatch: createSlackFollowupDispatch({
       inbox: slackFollowupInbox,
       readyRuntime: (id) => readReadyBackgroundPromptRuntime(id, services),
-      send: (id, message, guard) => services.sessionService.sendSessionMessage(id, message, guard),
+      send: (id, message, guard) =>
+        services.sessionService.sendSessionMessage(
+          id,
+          message,
+          [
+            {
+              origin: 'SYSTEM',
+              sourceRef: `slack-followup-${id}-${Date.now()}`,
+              text: 'Slack follow-up',
+            },
+          ],
+          guard
+        ),
     }),
     slackThread: createSlackThreadActions({
       readBinding: (sessionId) =>

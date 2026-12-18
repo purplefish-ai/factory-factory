@@ -72,7 +72,11 @@ describe('final startup configuration durability and access', () => {
         expect(result).toBeUndefined();
         expect(h.row().model).toBe('second');
         expect(h.complete).toHaveBeenCalledOnce();
-        expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+        expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+          h.session.id,
+          'Do work',
+          expect.any(Array)
+        );
       }
     }
   );
@@ -127,7 +131,11 @@ describe('final startup configuration durability and access', () => {
     await settleConfig();
     expect(readyAtReturn).toBe(true);
     expect(h.complete).toHaveBeenCalledOnce();
-    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      h.session.id,
+      'Do work',
+      expect.any(Array)
+    );
     expect(h.row().model).toBe('second');
   });
 
@@ -324,7 +332,11 @@ describe('final startup configuration durability and access', () => {
     expect(h.handle.configOptions).toEqual(startupConfigOptions('third'));
     expect(h.row().model).toBe('third');
     expect(h.complete).toHaveBeenCalledOnce();
-    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      h.session.id,
+      'Do work',
+      expect.any(Array)
+    );
   });
 });
 

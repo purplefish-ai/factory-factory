@@ -1,0 +1,351 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createIntegrationDatabase,
+  destroyIntegrationDatabase,
+  type IntegrationDatabase,
+} from '@/backend/testing/integration-db';
+import { ACTIVITY_PROMPT_TEXT_CAP, ACTIVITY_RETENTION_DAYS } from '@/shared/activity-ledger';
+
+const DAY = 86_400_000;
+let db: IntegrationDatabase;
+let ledgerModule: typeof import('./activity-ledger.service');
+
+const facts = (creationSource = 'MANUAL') => ({
+  projectId: 'project-1',
+  projectName: 'Example',
+  name: 'Workspace',
+  creationSource,
+  createdAt: new Date('2026-01-01T00:00:00Z'),
+  prFacts: [{ url: 'https://example.test/pr/1', state: 'MERGED' }],
+});
+
+function makeLedger(source = 'MANUAL', shellInputs: string[] = []) {
+  const ledger = new ledgerModule.ActivityLedgerService();
+  ledger.configure({
+    readWorkspace: async () => facts(source),
+    readShellInputs: () => shellInputs,
+  });
+  return ledger;
+}
+
+async function settle(handle: { chain: Promise<void> } | null) {
+  await handle?.chain;
+}
+
+beforeAll(async () => {
+  db = await createIntegrationDatabase();
+  vi.doMock('@/backend/db', () => ({ prisma: db.prisma }));
+  ledgerModule = await vi.importActual('./activity-ledger.service');
+}, 30_000);
+afterAll(async () => {
+  vi.doUnmock('@/backend/db');
+  await destroyIntegrationDatabase(db);
+});
+beforeEach(async () => {
+  await db.prisma.activityPrompt.deleteMany();
+  await db.prisma.activityTurn.deleteMany();
+  await db.prisma.workspaceActivity.deleteMany();
+});
+
+describe('prompt and turn recording', () => {
+  it('records one row per origin segment, tagged by origin', async () => {
+    const ledger = makeLedger();
+    const handle = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [
+        { origin: 'HUMAN', sourceRef: 'm1', text: 'please fix the bug' },
+        { origin: 'MAIL', sourceRef: 'workspace-mail-wake-1', text: 'workspace mail' },
+        { origin: 'PR_EVENT', sourceRef: 'pr-event-1', text: 'PR update' },
+        { origin: 'SYSTEM', sourceRef: 'sys-1', text: 'initial prompt' },
+      ],
+    });
+    await settle(handle);
+    const rows = await db.prisma.activityPrompt.findMany({ orderBy: { sourceRef: 'asc' } });
+    expect(rows.map((row) => [row.origin, row.sourceRef])).toEqual(
+      [
+        ['HUMAN', 'm1'],
+        ['PR_EVENT', 'pr-event-1'],
+        ['SYSTEM', 'sys-1'],
+        ['MAIL', 'workspace-mail-wake-1'],
+      ].sort((a, b) => (a[1] as string).localeCompare(b[1] as string))
+    );
+    const turn = await db.prisma.activityTurn.findFirstOrThrow();
+    expect(turn.promptIds).toHaveLength(4);
+    expect(turn.endedAt).toBeNull();
+  });
+
+  it('resolves a first instruction from how the workspace was created', async () => {
+    const origins: Record<string, string> = {};
+    for (const source of ['MANUAL', 'CHILD_WORKSPACE', 'PERIODIC_TASK', 'EVENT_AGENT']) {
+      const handle = makeLedger(source).beginTurn({
+        sessionId: `s-${source}`,
+        workspaceId: 'w1',
+        provenance: [
+          { origin: 'INITIAL_INSTRUCTION', sourceRef: `initial-${source}`, text: 'Do the thing' },
+        ],
+      });
+      await settle(handle);
+      const row = await db.prisma.activityPrompt.findFirstOrThrow({
+        where: { sourceRef: `initial-${source}` },
+      });
+      origins[source] = `${row.origin}:${row.text}`;
+    }
+    expect(origins).toEqual({
+      MANUAL: 'HUMAN:Do the thing',
+      CHILD_WORKSPACE: 'CHILD_CONTEXT:Do the thing',
+      PERIODIC_TASK: 'AUTOMATION:Do the thing',
+      EVENT_AGENT: 'AUTOMATION:Do the thing',
+    });
+  });
+
+  it('caps human text and keeps only a short label for other origins', async () => {
+    const ledger = makeLedger();
+    const handle = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [
+        { origin: 'HUMAN', sourceRef: 'big', text: 'x'.repeat(ACTIVITY_PROMPT_TEXT_CAP + 500) },
+        { origin: 'MAIL', sourceRef: 'mail', text: 'y'.repeat(5000) },
+      ],
+    });
+    await settle(handle);
+    const human = await db.prisma.activityPrompt.findFirstOrThrow({ where: { sourceRef: 'big' } });
+    const mail = await db.prisma.activityPrompt.findFirstOrThrow({ where: { sourceRef: 'mail' } });
+    expect(human.text).toHaveLength(ACTIVITY_PROMPT_TEXT_CAP);
+    expect(mail.text.length).toBeLessThanOrEqual(200);
+  });
+
+  it('writes turns idempotently and closes them with signatures, never output', async () => {
+    const ledger = makeLedger('MANUAL', ['git status && pnpm check', "cat <<'EOF'\nrm -rf /\nEOF"]);
+    const handle = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'm1', text: 'go' }],
+      now: new Date('2026-02-01T00:00:00Z'),
+    });
+    ledger.noteIntervention('s1', { kind: 'APPROVAL', sig: 'git push' });
+    ledger.endTurn(handle, 'COMPLETED');
+    ledger.endTurn(handle, 'FAILED');
+    await settle(handle);
+    // The same prompt arriving again (a retry of the same queued message) changes nothing.
+    const again = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'm1', text: 'go' }],
+      now: new Date('2026-02-01T00:00:00Z'),
+    });
+    await settle(again);
+    expect(await db.prisma.activityPrompt.count()).toBe(1);
+    const turns = await db.prisma.activityTurn.findMany();
+    expect(turns).toHaveLength(1);
+    const [turn] = turns;
+    expect(turn?.outcome).toBe('COMPLETED');
+    expect(turn?.commandSigs).toEqual(['git status', 'pnpm check', 'cat']);
+    expect(turn?.interventions).toEqual([{ kind: 'APPROVAL', sig: 'git push' }]);
+  });
+
+  it('forgets an abandoned send so a retry can record it again', async () => {
+    const ledger = makeLedger();
+    const send = () =>
+      ledger.beginTurn({
+        sessionId: 's1',
+        workspaceId: 'w1',
+        provenance: [{ origin: 'HUMAN', sourceRef: 'm9', text: 'hello' }],
+      });
+    const first = send();
+    ledger.abandonTurn(first);
+    await settle(first);
+    expect(await db.prisma.activityPrompt.count()).toBe(0);
+    expect(await db.prisma.activityTurn.count()).toBe(0);
+    const second = send();
+    ledger.endTurn(second, 'COMPLETED');
+    await settle(second);
+    expect(await db.prisma.activityPrompt.count()).toBe(1);
+  });
+
+  it('records steered prompts against the running turn', async () => {
+    const ledger = makeLedger();
+    const handle = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'm1', text: 'start' }],
+    });
+    ledger.recordSteered({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'MAIL', sourceRef: 'mail-1', text: 'workspace mail' }],
+    });
+    ledger.endTurn(handle, 'COMPLETED');
+    await settle(handle);
+    const turn = await db.prisma.activityTurn.findFirstOrThrow();
+    expect(turn.promptIds).toHaveLength(2);
+  });
+
+  it('does nothing without a workspace or provenance, and never throws', async () => {
+    const ledger = makeLedger();
+    expect(
+      ledger.beginTurn({ sessionId: 's1', workspaceId: undefined, provenance: [] })
+    ).toBeNull();
+    const broken = new ledgerModule.ActivityLedgerService();
+    broken.configure({
+      readWorkspace: async () => {
+        throw new Error('boom');
+      },
+      readShellInputs: () => {
+        throw new Error('boom');
+      },
+    });
+    const handle = broken.beginTurn({
+      sessionId: 's2',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'x', text: 'x' }],
+    });
+    broken.endTurn(handle, 'FAILED');
+    await expect(settle(handle)).resolves.toBeUndefined();
+  });
+});
+
+describe('durability', () => {
+  it('has no foreign keys, so rows outlive their workspace and session', () => {
+    const schema = readFileSync('prisma/schema.prisma', 'utf8');
+    for (const model of ['ActivityPrompt', 'ActivityTurn', 'WorkspaceActivity']) {
+      const body = schema.match(new RegExp(`model ${model} \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? '';
+      expect(body).not.toBe('');
+      expect(body).not.toContain('@relation');
+    }
+    const migration = readFileSync(
+      'prisma/migrations/20261218040000_activity_ledger/migration.sql',
+      'utf8'
+    );
+    expect(migration).not.toContain('REFERENCES');
+  });
+
+  it('keeps rows when the session or workspace they name no longer exists', async () => {
+    const ledger = makeLedger();
+    const handle = ledger.beginTurn({
+      sessionId: 'deleted-session',
+      workspaceId: 'deleted-workspace',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'm1', text: 'hello' }],
+    });
+    ledger.endTurn(handle, 'COMPLETED');
+    await settle(handle);
+    expect(await db.prisma.workspace.count({ where: { id: 'deleted-workspace' } })).toBe(0);
+    expect(
+      await db.prisma.activityPrompt.count({ where: { workspaceId: 'deleted-workspace' } })
+    ).toBe(1);
+    expect(await db.prisma.activityTurn.count({ where: { sessionId: 'deleted-session' } })).toBe(1);
+  });
+});
+
+describe('finalization', () => {
+  it('snapshots identity once and is idempotent', async () => {
+    const ledger = makeLedger();
+    await ledger.finalizeWorkspace('w1');
+    const first = await db.prisma.workspaceActivity.findUniqueOrThrow({
+      where: { workspaceId: 'w1' },
+    });
+    expect(first.archivedAt).not.toBeNull();
+    expect(first.prFacts).toEqual([{ url: 'https://example.test/pr/1', state: 'MERGED' }]);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await ledger.finalizeWorkspace('w1');
+    const second = await db.prisma.workspaceActivity.findUniqueOrThrow({
+      where: { workspaceId: 'w1' },
+    });
+    expect(second.finalizedAt?.getTime()).toBe(first.finalizedAt?.getTime());
+    expect(await db.prisma.workspaceActivity.count()).toBe(1);
+  });
+
+  it('never throws, and gives up waiting after the timeout', async () => {
+    const failing = new ledgerModule.ActivityLedgerService();
+    failing.configure({
+      readWorkspace: async () => {
+        throw new Error('db down');
+      },
+      readShellInputs: () => [],
+    });
+    await expect(failing.finalizeWorkspace('w1')).resolves.toBeUndefined();
+
+    const hanging = new ledgerModule.ActivityLedgerService();
+    hanging.configure({
+      readWorkspace: () => new Promise(() => undefined),
+      readShellInputs: () => [],
+    });
+    const started = Date.now();
+    await hanging.finalizeWorkspace('w1', 50);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('retention and clearing', () => {
+  it('prunes rows past the retention period and keeps newer ones', async () => {
+    const ledger = makeLedger();
+    const now = new Date('2026-12-18T00:00:00Z');
+    const old = new Date(now.getTime() - (ACTIVITY_RETENTION_DAYS + 1) * DAY);
+    const recent = new Date(now.getTime() - (ACTIVITY_RETENTION_DAYS - 1) * DAY);
+    for (const [ref, at] of [
+      ['old', old],
+      ['recent', recent],
+    ] as const) {
+      await db.prisma.activityPrompt.create({
+        data: {
+          sessionId: 's',
+          workspaceId: 'w',
+          projectId: 'p',
+          origin: 'HUMAN',
+          sourceRef: ref,
+          text: ref,
+          createdAt: at,
+        },
+      });
+      await db.prisma.activityTurn.create({
+        data: {
+          sessionId: ref,
+          workspaceId: 'w',
+          projectId: 'p',
+          promptIds: [],
+          startedAt: at,
+          interventions: [],
+          commandSigs: [],
+          touchedDirs: [],
+          extractorVersion: 1,
+        },
+      });
+      await db.prisma.workspaceActivity.create({
+        data: {
+          workspaceId: ref,
+          projectId: 'p',
+          projectName: 'P',
+          name: ref,
+          creationSource: 'MANUAL',
+          createdAt: at,
+          archivedAt: at,
+          prFacts: [],
+        },
+      });
+    }
+    const removed = await ledger.prune(now);
+    expect(removed).toEqual({ prompts: 1, turns: 1, workspaces: 1 });
+    expect((await db.prisma.activityPrompt.findMany()).map((row) => row.sourceRef)).toEqual([
+      'recent',
+    ]);
+  });
+
+  it('clears every ledger row', async () => {
+    const ledger = makeLedger();
+    const handle = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'm1', text: 'hi' }],
+    });
+    ledger.endTurn(handle, 'COMPLETED');
+    await settle(handle);
+    await ledger.finalizeWorkspace('w1');
+    const removed = await ledger.clear();
+    expect(removed).toEqual({ prompts: 1, turns: 1, workspaces: 1 });
+    expect(await db.prisma.activityPrompt.count()).toBe(0);
+    expect(await db.prisma.activityTurn.count()).toBe(0);
+    expect(await db.prisma.workspaceActivity.count()).toBe(0);
+  });
+});

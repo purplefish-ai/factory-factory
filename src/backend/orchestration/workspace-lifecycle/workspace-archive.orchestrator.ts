@@ -72,6 +72,8 @@ export type ArchiveWorkspaceDependencies = {
   terminalService: {
     destroyWorkspaceTerminals(workspaceId: string): void;
   };
+  /** Snapshots the workspace's identity into the activity ledger. Best effort; never throws. */
+  activityLedger?: { finalizeWorkspace(workspaceId: string): Promise<void> };
 };
 
 export type WorkspaceRuntimeCleanupDependencies = {
@@ -247,6 +249,17 @@ async function assertArchiveOwnership(workspaceId: string, attemptId: string) {
   }
 }
 
+async function finalizeActivity(workspaceId: string, services: ArchiveWorkspaceDependencies) {
+  try {
+    await services.activityLedger?.finalizeWorkspace(workspaceId);
+  } catch (error) {
+    logger.warn('Activity ledger finalization failed; archive continues', {
+      workspaceId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 async function completeArchive(
   workspace: WorkspaceWithProject,
   options: ArchiveWorkspaceOptions,
@@ -255,6 +268,9 @@ async function completeArchive(
 ) {
   await assertArchiveOwnership(workspace.id, progress.attemptId);
   await cleanupWorkspaceRuntimeResources(workspace.id, services, 'archive', workspace);
+  // Sessions are stopped, so their turns have ended. Record who and what this workspace was
+  // before its worktree goes. A failure here must never fail or delay the archive.
+  await finalizeActivity(workspace.id, services);
 
   try {
     if (!progress.removalStarted) {

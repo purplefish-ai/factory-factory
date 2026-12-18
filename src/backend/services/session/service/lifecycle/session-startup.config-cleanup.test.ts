@@ -176,7 +176,11 @@ describe('final startup failure ownership', () => {
     expect(h.handle.configurationReady).toBeUndefined();
     expect(h.fail).not.toHaveBeenCalled();
     expect(h.runtimeManager.stopClient).not.toHaveBeenCalled();
-    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      h.session.id,
+      'Do work',
+      expect.any(Array)
+    );
   });
 
   it('preserves the terminal config error and poisoned readiness if stopping the failed shared child rejects', async () => {

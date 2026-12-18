@@ -88,7 +88,11 @@ describe('explicit startup planning authorization', () => {
         expect(h.sessionConfigService.applyConfiguredPermissionPreset).not.toHaveBeenCalled();
         expect(h.sendSessionMessage).not.toHaveBeenCalled();
       } else {
-        expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+        expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+          h.session.id,
+          'Do work',
+          expect.any(Array)
+        );
       }
       expect(h.runtimeManager.stopClient).not.toHaveBeenCalled();
     }
@@ -217,7 +221,11 @@ describe('explicit startup planning authorization', () => {
       },
     });
     expect(h.complete).toHaveBeenCalledOnce();
-    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      h.session.id,
+      'Do work',
+      expect.any(Array)
+    );
     expect(h.runtimeManager.stopClient).not.toHaveBeenCalled();
   });
 

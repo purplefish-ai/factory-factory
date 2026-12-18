@@ -95,7 +95,11 @@ describe('integrated mandatory native launch authority', () => {
         },
       });
       expect(h.complete).toHaveBeenCalledOnce();
-      expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+      expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+        h.session.id,
+        'Do work',
+        expect.any(Array)
+      );
       expect(h.runtimeManager.stopClient).not.toHaveBeenCalled();
     }
   );
@@ -301,7 +305,11 @@ it.each([
       accessMode: mode,
       applied: true,
     });
-    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      h.session.id,
+      'Do work',
+      expect.any(Array)
+    );
     h.runtimeManager.isSessionRunning.mockReturnValue(true);
     h.runtimeManager.stopAndQuiesce.mockImplementation(() => {
       h.runtimeManager.getClient.mockReturnValue(undefined);
@@ -328,7 +336,8 @@ it.each([
     expect(resumed.complete).toHaveBeenCalledOnce();
     expect(resumed.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
       h.session.id,
-      'Continue work'
+      'Continue work',
+      expect.any(Array)
     );
   }
 );
@@ -355,7 +364,11 @@ it('keeps Claude Plan read-only when launch access grants full permissions', asy
   await h.service.startSession(h.session.id, { initialPrompt: 'Plan work' });
   expect(h.handle.configOptions.find((option) => option.id === 'mode')?.currentValue).toBe('plan');
   expect(readSessionLaunchSettings(h.row().providerMetadata)?.applied).toBe(true);
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Plan work');
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+    h.session.id,
+    'Plan work',
+    expect.any(Array)
+  );
   expect(h.runtime.setSessionMode).not.toHaveBeenCalledWith(h.session.id, 'bypassPermissions');
 });
 
@@ -405,7 +418,11 @@ it('reapplies a concurrent access edit instead of acknowledging stale launch int
     accessMode: 'read-only',
     applied: true,
   });
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+    h.session.id,
+    'Do work',
+    expect.any(Array)
+  );
 });
 
 it('preserves an explicit Claude startup Plan preset when launch only selects access', async () => {
@@ -420,7 +437,11 @@ it('preserves an explicit Claude startup Plan preset when launch only selects ac
     startupModePreset: 'plan',
   });
   expect(h.handle.configOptions.find((option) => option.id === 'mode')?.currentValue).toBe('plan');
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Plan work');
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+    h.session.id,
+    'Plan work',
+    expect.any(Array)
+  );
 });
 vi.mock('@/backend/services/codex-accounts', () =>
   import('@/backend/services/session/service/accounts/codex-accounts.test-helpers').then(

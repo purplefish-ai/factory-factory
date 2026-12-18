@@ -286,6 +286,9 @@ const exportColumns: Record<string, ModelColumns> = {
     defaultWorkspacePermissions: exported(),
     turnLimitMinutes: exported(),
     idleSessionSuspendMinutes: exported(),
+    timeZone: excluded(
+      "Describes the machine the app runs on. A restore on another machine uses that machine's zone until the user chooses one."
+    ),
     automationPermissions: exported(),
     reviewerSessionProvider: exported(),
     reviewerClaudeModel: exported(),

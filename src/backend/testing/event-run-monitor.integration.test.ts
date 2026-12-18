@@ -202,7 +202,7 @@ it('unions PR results while held and preserves success despite a later ordinary 
   const initial = (await h.read()).evidence?.outcome;
   fixture.provider.connection.prompt.mockRejectedValueOnce(new Error('Later human failure'));
   await expect(
-    h.session.sessionService.sendSessionMessage(h.attempt.sessionId, 'Follow up')
+    h.session.sessionService.sendSessionMessage(h.attempt.sessionId, 'Follow up', [])
   ).rejects.toThrow('Later human failure');
   expect((await h.read()).evidence?.outcome).toEqual(initial);
   goal(false);
@@ -460,7 +460,11 @@ it('preserves an ordinary follow-up during cleanup of a cancelled initial outcom
     promptStarted.resolve();
     return reply.promise;
   });
-  const human = h.session.sessionService.sendSessionMessage(h.attempt.sessionId, 'Human follow-up');
+  const human = h.session.sessionService.sendSessionMessage(
+    h.attempt.sessionId,
+    'Human follow-up',
+    []
+  );
   await promptStarted.promise;
   expect(fixture.provider.connection.prompt).toHaveBeenCalledTimes(2);
   try {
