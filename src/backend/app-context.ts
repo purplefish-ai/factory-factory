@@ -6,7 +6,10 @@ import type { createWorkspacePrMcpGrants } from '@/backend/lib/workspace-pr-mcp-
 import { createAgentAuthoring } from '@/backend/orchestration/agents/agent-authoring.orchestrator';
 import { createAgentManagement } from '@/backend/orchestration/agents/agent-management.orchestrator';
 import { createAgentRuntime } from '@/backend/orchestration/agents/agent-runtime.orchestrator';
-import { createSlackFollowupDispatch } from '@/backend/orchestration/agents/slack-followup-dispatch.orchestrator';
+import {
+  createSlackFollowupDispatch,
+  slackFollowupSender,
+} from '@/backend/orchestration/agents/slack-followup-dispatch.orchestrator';
 import { createSlackFollowupRouting } from '@/backend/orchestration/agents/slack-followup-routing.orchestrator';
 import {
   createSlackThreadActions,
@@ -536,19 +539,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     slackFollowupDispatch: createSlackFollowupDispatch({
       inbox: slackFollowupInbox,
       readyRuntime: (id) => readReadyBackgroundPromptRuntime(id, services),
-      send: (id, message, guard) =>
-        services.sessionService.sendSessionMessage(
-          id,
-          message,
-          [
-            {
-              origin: 'SYSTEM',
-              sourceRef: `slack-followup-${id}-${Date.now()}`,
-              text: 'Slack follow-up',
-            },
-          ],
-          guard
-        ),
+      send: slackFollowupSender(() => services.sessionService),
     }),
     slackThread: createSlackThreadActions({
       readBinding: (sessionId) =>
