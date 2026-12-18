@@ -343,7 +343,7 @@ export class ActivityReportService {
       parsed || input.workspaceId === ACTIVITY_CLEARED_MARKER_ID
         ? null
         : activityLedgerAccessor.findWorkspaceActivity(input.workspaceId),
-      parsed ? null : activityLedgerAccessor.otherPromptCounts(input.workspaceId),
+      parsed ? null : activityLedgerAccessor.otherPromptCounts(input.workspaceId, input.exclude),
     ]);
     type Entry = {
       at: number;
@@ -408,9 +408,16 @@ export class ActivityReportService {
 /** About 200 characters around the first match, collapsed to one line. */
 export function matchExcerpt(text: string, lowerNeedle: string): string {
   const flat = Array.from(text.replace(/\s+/g, ' ').trim());
-  const index = flat.join('').toLowerCase().indexOf(lowerNeedle);
-  // The index is in UTF-16 units; count the code points before it.
-  const before = index < 0 ? 0 : Array.from(flat.join('').slice(0, index)).length;
+  // Lowercase each character on its own, so a match maps back to original character positions
+  // even when case folding changes a character's length.
+  let lower = '';
+  const starts: number[] = [];
+  flat.forEach((char, position) => {
+    starts.push(...Array.from({ length: char.toLowerCase().length }, () => position));
+    lower += char.toLowerCase();
+  });
+  const found = lower.indexOf(lowerNeedle);
+  const before = found < 0 ? 0 : (starts[found] ?? 0);
   const start = Math.max(0, before - 60);
   const slice = flat.slice(start, start + SEARCH_EXCERPT_CHARS).join('');
   return `${start > 0 ? '…' : ''}${slice}${start + SEARCH_EXCERPT_CHARS < flat.length ? '…' : ''}`;

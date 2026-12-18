@@ -163,6 +163,17 @@ it('accepts question-response backups with Slack reaction models and no follow-u
   ).toBe(true);
 });
 
+it('accepts backups that classify the activity ledger but not the seeded-task marker', () => {
+  const manifest = previousManifest();
+  expect(manifest.coverage.some(({ model }) => model === 'SeededTask')).toBe(true);
+  expect(
+    recoveryMetadataSchema.safeParse({
+      ...manifest,
+      coverage: manifest.coverage.filter(({ model }) => model !== 'SeededTask'),
+    }).success
+  ).toBe(true);
+});
+
 it('accepts prior backups without batch history and rejects incomplete batch classifications', () => {
   const manifest = previousManifest();
   const coverage = manifest.coverage.filter(({ model }) => model !== 'AgentBatch');

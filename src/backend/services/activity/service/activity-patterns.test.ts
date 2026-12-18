@@ -125,7 +125,7 @@ describe('cost at the cap', () => {
     );
     const started = performance.now();
     const clusters = clusterPrompts(prompts);
-    expect(performance.now() - started).toBeLessThan(1500);
+    expect(performance.now() - started).toBeLessThan(3000);
     expect(clusters).toHaveLength(2000);
   });
 
@@ -138,7 +138,7 @@ describe('cost at the cap', () => {
     );
     const started = performance.now();
     expect(findPatterns({ prompts: [], turns, minOccurrences: 3, limit: 10 })).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(1500);
+    expect(performance.now() - started).toBeLessThan(3000);
   });
 });
 

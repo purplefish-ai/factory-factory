@@ -170,6 +170,9 @@ const activityLedgerModelCoverage = {
     'activity ledger turns are local analysis data, rebuilt from provider history.'
   ),
   WorkspaceActivity: excluded('activity ledger identity snapshots are local analysis data.'),
+};
+// Added after the ledger, so envelopes that classify the ledger models may not classify this one.
+const seededTaskModelCoverage = {
   SeededTask: excluded(
     'records that this installation created a built-in task; it is per installation.'
   ),
@@ -179,6 +182,7 @@ export const questionResponsesModelCoverage = {
   ...slackFollowupModelCoverage,
   ...batchModelCoverage,
   ...activityLedgerModelCoverage,
+  ...seededTaskModelCoverage,
   ...slackConnectionsModelCoverage,
   ClaudeAccount: partial(
     'identity and label metadata; local profile directory, credentials and timestamps excluded.'
@@ -355,6 +359,14 @@ export const recoveryMetadataSchema = z
       !metadata.coverage.some(({ model }) => activityModels.includes(model))
     ) {
       activityModels.forEach((model) => expected.delete(model));
+    }
+    // The installation marker was added after the ledger; earlier envelopes do not classify it.
+    if (
+      (metadata.profile === questionResponsesRecoveryProfile ||
+        metadata.profile === promptRecoveryProfile) &&
+      !metadata.coverage.some(({ model }) => model === 'SeededTask')
+    ) {
+      expected.delete('SeededTask');
     }
     // Earlier envelopes of this profile predate registered Claude accounts.
     if (

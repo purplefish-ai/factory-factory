@@ -51,6 +51,15 @@ type Client = Prisma.TransactionClient | typeof prisma;
 /** Rows of the projects to leave out, such as the Chief of Staff's own. */
 const notIn = (exclude: string[] | undefined) =>
   exclude && exclude.length > 0 ? { projectId: { notIn: exclude } } : {};
+/** One `projectId` condition, so a named project and the exclusions both apply. */
+const projectScope = (projectId: string | undefined, exclude: string[] | undefined) => {
+  if (projectId === undefined) {
+    return notIn(exclude);
+  }
+  return exclude && exclude.length > 0
+    ? { projectId: { equals: projectId, notIn: exclude } }
+    : { projectId };
+};
 /** The reserved cleared-marker row is not a workspace. */
 const realWorkspaces = { workspaceId: { not: ACTIVITY_CLEARED_MARKER_ID } };
 
@@ -229,8 +238,7 @@ export const activityLedgerAccessor = {
     return prisma.activityPrompt.findMany({
       where: {
         createdAt: { gte: where.since, lt: where.until },
-        ...(where.projectId ? { projectId: where.projectId } : {}),
-        ...notIn(where.exclude),
+        ...projectScope(where.projectId, where.exclude),
       },
       select: { id: true, workspaceId: true, projectId: true, origin: true, createdAt: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -250,8 +258,7 @@ export const activityLedgerAccessor = {
       where: {
         origin: 'HUMAN',
         createdAt: { gte: where.since, lt: where.until },
-        ...(where.projectId ? { projectId: where.projectId } : {}),
-        ...notIn(where.exclude),
+        ...projectScope(where.projectId, where.exclude),
       },
       select: { id: true, workspaceId: true, projectId: true, createdAt: true, text: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -269,8 +276,7 @@ export const activityLedgerAccessor = {
     return prisma.activityTurn.findMany({
       where: {
         startedAt: { gte: where.since, lt: where.until },
-        ...(where.projectId ? { projectId: where.projectId } : {}),
-        ...notIn(where.exclude),
+        ...projectScope(where.projectId, where.exclude),
       },
       select: {
         id: true,
@@ -299,8 +305,7 @@ export const activityLedgerAccessor = {
     return prisma.activityTurn.findMany({
       where: {
         startedAt: { gte: where.since, lt: where.until },
-        ...(where.projectId ? { projectId: where.projectId } : {}),
-        ...notIn(where.exclude),
+        ...projectScope(where.projectId, where.exclude),
       },
       select: { projectId: true, startedAt: true, outcome: true },
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
@@ -341,8 +346,7 @@ export const activityLedgerAccessor = {
           { archivedAt: { gte: where.since, lt: where.until } },
         ],
         ...realWorkspaces,
-        ...notIn(where.exclude),
-        ...(where.projectId ? { projectId: where.projectId } : {}),
+        ...projectScope(where.projectId, where.exclude),
       },
       orderBy: { workspaceId: 'asc' },
       take: where.limit,
@@ -371,8 +375,7 @@ export const activityLedgerAccessor = {
       where: {
         name: { contains: where.text },
         ...realWorkspaces,
-        ...notIn(where.exclude),
-        ...(where.projectId ? { projectId: where.projectId } : {}),
+        ...projectScope(where.projectId, where.exclude),
         ...(where.since || where.until ? { createdAt: { gte: where.since, lt: where.until } } : {}),
         ...(where.before
           ? {
@@ -403,8 +406,7 @@ export const activityLedgerAccessor = {
       where: {
         origin: 'HUMAN',
         text: { contains: where.text },
-        ...(where.projectId ? { projectId: where.projectId } : {}),
-        ...notIn(where.exclude),
+        ...projectScope(where.projectId, where.exclude),
         ...(where.since || where.until ? { createdAt: range } : {}),
         ...(where.before
           ? {
@@ -464,10 +466,13 @@ export const activityLedgerAccessor = {
     });
   },
 
-  async otherPromptCounts(workspaceId: string): Promise<Record<string, number>> {
+  async otherPromptCounts(
+    workspaceId: string,
+    exclude?: string[]
+  ): Promise<Record<string, number>> {
     const groups = await prisma.activityPrompt.groupBy({
       by: ['origin'],
-      where: { workspaceId, origin: { not: 'HUMAN' } },
+      where: { workspaceId, origin: { not: 'HUMAN' }, ...notIn(exclude) },
       _count: { _all: true },
     });
     return Object.fromEntries(groups.map((group) => [group.origin, group._count._all]));

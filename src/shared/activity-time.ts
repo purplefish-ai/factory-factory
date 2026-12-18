@@ -172,7 +172,9 @@ export function minutesByDay(
   return new Map([...ms].map(([key, value]) => [key, Math.round(value / 60_000)]));
 }
 
-export class ActivityWindowError extends Error {}
+export class ActivityWindowError extends Error {
+  override readonly name = 'ActivityWindowError';
+}
 
 /** Resolves and validates a tool window; throws `ActivityWindowError` with a message for the caller. */
 export function resolveWindow(
