@@ -11,7 +11,7 @@ import {
 } from '@/backend/orchestration/pull-requests/pr-observation.orchestrator';
 import { listVisibleReviewRequests } from '@/backend/orchestration/pull-requests/review-requests.orchestrator';
 import type { reconciliationService } from '@/backend/orchestration/workspace-lifecycle/reconciliation.service';
-import { captureWorkspaceRunResults } from '@/backend/orchestration/workspace-lifecycle/workspace-deletion.orchestrator';
+import { createWorkspaceDeletionCapture } from '@/backend/orchestration/workspace-lifecycle/workspace-deletion.orchestrator';
 import type {
   initializeWorkspaceWorktree,
   isWorkspaceInitializationPending,
@@ -21,6 +21,11 @@ import type {
   PeriodicTaskLaunchSource,
   WorkspaceLauncher,
 } from '@/backend/orchestration/workspace-lifecycle/workspace-launch.orchestrator';
+import {
+  type ActivityLedgerService,
+  commandSignatures,
+  shellInputsSince,
+} from '@/backend/services/activity';
 /**
  * Domain Bridge Wiring
  *
@@ -48,6 +53,7 @@ import type {
   sessionPromptTurnCompletionService,
   sessionService,
 } from '@/backend/services/session';
+import type { sessionPermissionService } from '@/backend/services/session';
 import type { terminalSessionService } from '@/backend/services/terminal';
 import {
   type getWorkspaceInitPolicy,
@@ -99,6 +105,8 @@ export type BridgeServices = PRMonitoringServices & {
   >;
   sessionLifecycleService: typeof sessionLifecycleService;
   sessionPromptTurnCompletionService: typeof sessionPromptTurnCompletionService;
+  sessionPermissionService: Pick<typeof sessionPermissionService, 'setInterventionObserver'>;
+  activityLedger: ActivityLedgerService;
   sessionService: typeof sessionService;
   startupScriptService: typeof startupScriptService;
   terminalSessionService: typeof terminalSessionService;
@@ -133,6 +141,8 @@ export function configureDomainBridges(services: BridgeServices): void {
     sessionLifecycleEventService,
     sessionLifecycleService,
     sessionPromptTurnCompletionService,
+    sessionPermissionService,
+    activityLedger,
     sessionService,
     startupScriptService,
     terminalSessionService,
@@ -148,7 +158,7 @@ export function configureDomainBridges(services: BridgeServices): void {
     widgetSpike,
   } = services;
   const logger = createLogger('domain-bridges');
-  workspaceDataService.configureDeletionCapture(captureWorkspaceRunResults);
+  workspaceDataService.configureDeletionCapture(createWorkspaceDeletionCapture(activityLedger));
 
   const { prObservationService, sessionBackgroundDeliveryService, userSettingsService } = services;
   const observationPorts = createPRObservationPorts(services);
@@ -233,8 +243,35 @@ export function configureDomainBridges(services: BridgeServices): void {
       workspaceDataService.resetPRDiscoveryBackoff(workspaceId),
   };
 
+  activityLedger.configure({
+    readWorkspace: async (workspaceId) => {
+      const workspace = await workspaceDataService.findActivityIdentity(workspaceId);
+      if (!workspace) {
+        return null;
+      }
+      return {
+        projectId: workspace.projectId,
+        projectName: workspace.project.name,
+        name: workspace.name,
+        creationSource: workspace.creationSource,
+        createdAt: workspace.createdAt,
+        prFacts: workspace.prs.map((pr) => ({
+          url: pr.url,
+          state: pr.state,
+        })),
+      };
+    },
+    readShellInputs: (sessionId, since) =>
+      shellInputsSince(sessionDomainService.peekTranscript(sessionId), since),
+  });
+  sessionPermissionService.setInterventionObserver((sessionId, { kind, toolName, input }) => {
+    const command = typeof input.command === 'string' ? input.command : undefined;
+    const sig = (command ? commandSignatures(command)[0] : undefined) ?? toolName;
+    activityLedger.noteIntervention(sessionId, { kind, sig });
+  });
   sessionService.configure({
     workspace: sessionWorkspaceBridge,
+    activity: activityLedger,
   });
 
   sessionLifecycleService.configure({

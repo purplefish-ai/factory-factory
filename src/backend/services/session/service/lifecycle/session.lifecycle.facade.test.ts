@@ -272,7 +272,11 @@ describe('SessionLifecycleFacade', () => {
     });
 
     expect(tryDispatchNextMessage).toHaveBeenCalledWith('session-1');
-    expect(sendSessionMessage).toHaveBeenCalledWith('session-1', 'Fix the failing checks');
+    expect(sendSessionMessage).toHaveBeenCalledWith(
+      'session-1',
+      'Fix the failing checks',
+      expect.any(Array)
+    );
     expect(sendSessionMessage).toHaveBeenCalledBefore(tryDispatchNextMessage);
   });
 });

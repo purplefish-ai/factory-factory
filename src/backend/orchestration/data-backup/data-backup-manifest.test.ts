@@ -42,6 +42,21 @@ it('declares question response and Claude profile recovery in the current manife
         status: 'EXCLUDED',
         limitation: 'Slack batch membership absent.',
       },
+      {
+        model: 'ActivityPrompt',
+        status: 'EXCLUDED',
+        limitation: 'activity ledger prompt text is local analysis data with its own retention.',
+      },
+      {
+        model: 'ActivityTurn',
+        status: 'EXCLUDED',
+        limitation: 'activity ledger turns are local analysis data, rebuilt from provider history.',
+      },
+      {
+        model: 'WorkspaceActivity',
+        status: 'EXCLUDED',
+        limitation: 'activity ledger identity snapshots are local analysis data.',
+      },
       ...fixed.meta.recovery.coverage,
       {
         model: 'ClaudeAccount',

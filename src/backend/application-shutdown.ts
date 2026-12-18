@@ -19,6 +19,7 @@ export type ShutdownGraph = {
     readonly schedulerService: { stop(): Promise<void> };
     readonly ratchetService: { stop(): Promise<void> };
     readonly humanPrompts?: { stop(): Promise<void> };
+    readonly activityLedger?: { stopMaintenance(): Promise<void>; drain(): Promise<void> };
     readonly periodicTaskService: { stop(): Promise<void> };
     readonly worktreeTrashReclaimer: { stop(): Promise<void> };
     readonly agentRuntime?: { stop(): Promise<void> };
@@ -91,6 +92,7 @@ export function createShutdownPlan(
       name: 'reconciliation-cleanup',
       stop: () => services.reconciliationService.stopPeriodicCleanup(),
     },
+    { name: 'activity-ledger-retention', stop: () => services.activityLedger?.stopMaintenance() },
     { name: 'pr-poll', stop: () => services.schedulerService.stop() },
     { name: 'snapshot-reconciliation', stop: () => lifecycle.snapshotReconciliation.stop() },
     { name: 'pr-event-poll', stop: () => services.ratchetService.stop() },
@@ -173,6 +175,8 @@ export function createShutdownPlan(
       after: ['snapshot-reconciliation'],
       stop: () => services.workspaceGitStateService.stop(),
     },
+    // Sessions have stopped, so every turn has ended; its ledger write must land before SQLite closes.
+    { name: 'activity-ledger', stop: () => services.activityLedger?.drain() },
     // Backstop for any registered job without an owner above, so none is still
     // running when the database disconnects.
     {
@@ -181,6 +185,7 @@ export function createShutdownPlan(
         'pr-event-poll',
         'periodic-task-poll',
         'human-prompt-dispatch',
+        'activity-ledger-retention',
         'worktree-trash-reclaim',
         'reconciliation-cleanup',
         'claude-model-catalog',

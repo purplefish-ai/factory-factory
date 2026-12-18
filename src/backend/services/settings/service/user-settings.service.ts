@@ -26,6 +26,10 @@ class UserSettingsService {
     return userSettingsAccessor.getTurnLimitMinutes();
   }
 
+  getTimeZone(): Promise<string> {
+    return userSettingsAccessor.getTimeZone();
+  }
+
   getIdleSessionSuspendMinutes(): Promise<number | null> {
     return userSettingsAccessor.getIdleSessionSuspendMinutes();
   }

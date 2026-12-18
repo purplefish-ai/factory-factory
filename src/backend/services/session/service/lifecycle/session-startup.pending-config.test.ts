@@ -163,7 +163,11 @@ describe('real supervisor and startup configuration phase ordering', () => {
         ]),
       })
     );
-    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      h.session.id,
+      'Do work',
+      expect.any(Array)
+    );
     const source = observations.mock.calls[0]?.[3];
     expect(source?.()).toBe(true);
     await h.manager.stopClient(h.session.id);
@@ -227,7 +231,8 @@ describe('real supervisor and startup configuration phase ordering', () => {
         });
         expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
           h.session.id,
-          'Replacement prompt'
+          'Replacement prompt',
+          expect.any(Array)
         );
         await h.manager.stopClient(h.session.id);
       }

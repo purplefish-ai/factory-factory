@@ -50,7 +50,7 @@ async function workingChild() {
     name: 'Child chat',
   });
   await h.session.sessionLifecycleService.startSession(session.id, { initialPrompt: '' });
-  const turn = h.session.sessionService.sendSessionMessage(session.id, 'Child work');
+  const turn = h.session.sessionService.sendSessionMessage(session.id, 'Child work', []);
   void turn.catch(() => undefined);
   await vi.waitFor(() => expect(fixture.provider).not.toBe(parentProvider));
   const childProvider = fixture.provider;

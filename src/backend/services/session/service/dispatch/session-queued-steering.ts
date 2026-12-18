@@ -7,8 +7,9 @@ import {
 import type { MailSignalReceipt } from '@/backend/services/session/service/delivery/session-notification-delivery.service';
 import { sessionDomainService as domain } from '@/backend/services/session/service/store/session-domain.service';
 import { MessageState, type QueuedMessage, type AgentContentItem } from '@/shared/acp-protocol';
+import type { PromptProvenance } from '@/shared/activity-ledger';
 import { humanDispatchGuard } from './human-attempt';
-import { buildMessageContent } from './session-message-content';
+import { buildMessageContent, provenanceForQueuedMessages } from './session-message-content';
 import { QueuedMessageNotFoundError } from './session-steering-errors';
 
 const logger = createLogger('session-steering');
@@ -20,6 +21,7 @@ interface SteeringPorts {
   send(
     sessionId: string,
     content: string | AgentContentItem[],
+    provenance: PromptProvenance,
     options?: AcpSteeringOptions
   ): Promise<{ outcome: 'injected' | 'promptRequired' }>;
   dispatch(sessionId: string): Promise<void>;
@@ -174,7 +176,7 @@ export class SessionQueuedSteering {
         isCurrent,
         mode: 'steering',
       });
-      return this.ports.send(sessionId, content, {
+      return this.ports.send(sessionId, content, provenanceForQueuedMessages([message]), {
         preserveRuntimeOnTimeout: true,
         observePrompt,
         onLateInjected: async () => {
@@ -198,7 +200,7 @@ export class SessionQueuedSteering {
       });
     }
     if (!mail) {
-      return this.ports.send(sessionId, content);
+      return this.ports.send(sessionId, content, provenanceForQueuedMessages([message]));
     }
     // Persist before the RPC: a crash or uncertain failure must never leave an
     // expiring ordinary claim that can replay accepted native input.
@@ -215,21 +217,26 @@ export class SessionQueuedSteering {
       if (!isCurrent()) {
         throw new AcpSteeringNotSentError('Session stopped before steering');
       }
-      const result = await this.ports.send(sessionId, content, {
-        preserveRuntimeOnTimeout: true,
-        onLateNotInjected: async () => {
-          await attemptSettled;
-          await this.recoverLateUnsentMailSignal(sessionId, mail, isCurrent, isStoreCurrent);
-        },
-        onLateInjected: () =>
-          this.acceptLateMailSignal(
-            sessionId,
-            message,
-            mail.onInjected,
-            isCurrent,
-            commitLateMessage
-          ),
-      });
+      const result = await this.ports.send(
+        sessionId,
+        content,
+        provenanceForQueuedMessages([message]),
+        {
+          preserveRuntimeOnTimeout: true,
+          onLateNotInjected: async () => {
+            await attemptSettled;
+            await this.recoverLateUnsentMailSignal(sessionId, mail, isCurrent, isStoreCurrent);
+          },
+          onLateInjected: () =>
+            this.acceptLateMailSignal(
+              sessionId,
+              message,
+              mail.onInjected,
+              isCurrent,
+              commitLateMessage
+            ),
+        }
+      );
       if (result.outcome === 'promptRequired') {
         await this.disarmMailAttempt(mail);
       }

@@ -92,7 +92,11 @@ it('shows the claimed batch in replay and queue updates while provider configura
     gate.resolve(second.settings);
     await run;
   }
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'first\n\nsecond');
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+    'session',
+    'first\n\nsecond',
+    expect.any(Array)
+  );
   expect(sessionDomainService.getTranscriptSnapshot('session').map(({ id }) => id)).toEqual([
     first.id,
     second.id,
@@ -130,7 +134,7 @@ it('keeps both preparing batches visible when a stopped generation overlaps its 
     newGate.resolve(next.settings);
     await Promise.all([oldRun, newRun]);
   }
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'new');
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'new', expect.any(Array));
 });
 
 it('does not enter the provider after a durable selection disappears before claim', async () => {
@@ -138,7 +142,7 @@ it('does not enter the provider after a durable selection disappears before clai
   const message = enqueue('human');
   message.durable = { generation: 'g', revision: 0, groupId: null };
   const entered = vi.fn();
-  h.sendSessionMessage.mockImplementationOnce(async (id, _content, guard) => {
+  h.sendSessionMessage.mockImplementationOnce(async (id, _content, _provenance, guard) => {
     sessionDomainService.takeQueuedMessages(id, [message]);
     guard?.onBeforePromptSend?.();
     entered();

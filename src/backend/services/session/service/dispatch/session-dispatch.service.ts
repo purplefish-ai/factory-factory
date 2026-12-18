@@ -49,7 +49,7 @@ import {
   sendArmedWorkspaceMailBatch,
   reportAmbiguousWorkspaceMailFailure,
 } from './session-mail-signal-dispatch';
-import { buildMessageContent } from './session-message-content';
+import { buildMessageContent, provenanceForQueuedMessages } from './session-message-content';
 import { SessionQueuedSteering } from './session-queued-steering';
 
 const logger = createLogger('chat-message-handlers');
@@ -63,10 +63,11 @@ export class SessionDispatchService {
       return () => this.isDispatchGenerationCurrent(id, generation);
     },
     isAllowed: async (id) => (await this.evaluateDispatchGateSafely(id)).policy === 'allowed',
-    send: (id, content, options) =>
+    send: (id, content, provenance, options) =>
       this.dependencies.promptService.steerSessionMessage(
         id,
         content,
+        provenance,
         ...(options ? [options] : [])
       ),
     dispatch: (id) => this.tryDispatchNextMessage(id),
@@ -762,6 +763,7 @@ export class SessionDispatchService {
         this.dependencies.promptService.sendSessionMessage(
           dbSessionId,
           content,
+          provenanceForQueuedMessages(messages),
           ...(sendGuard ? ([sendGuard] as const) : [])
         ),
     });

@@ -131,7 +131,7 @@ it('keeps preview details while becoming idle after a prompt and wakes queued pr
   });
   runtimeManager.sendPrompt.mockResolvedValue({ stopReason: 'end_turn' });
 
-  await service.sendSessionMessage('session-1', 'follow-up');
+  await service.sendSessionMessage('session-1', 'follow-up', []);
 
   expect(sessionDomainService.setRuntimeSnapshot).toHaveBeenLastCalledWith(
     'session-1',
@@ -169,9 +169,9 @@ it('abandons a caller-revoked prompt at the ACP boundary without recording a pro
     }
   );
 
-  await expect(h.service.sendSessionMessage('session-1', 'Rejected update', guard)).rejects.toBe(
-    rejection
-  );
+  await expect(
+    h.service.sendSessionMessage('session-1', 'Rejected update', [], guard)
+  ).rejects.toBe(rejection);
   expect(guard.check).toHaveBeenCalledTimes(2);
   expect(h.lifecycleEventService.record).not.toHaveBeenCalled();
   expect(h.acpEventProcessor.abandonPromptTurn).toHaveBeenCalledWith('session-1', 'attempt-key');
@@ -183,7 +183,9 @@ it('does not turn a missing delivery claim into a provider interruption or anoth
   const h = createPromptService();
   const rejection = new PromptGateError('missing-attempt');
   h.runtimeManager.sendPrompt.mockRejectedValue(rejection);
-  await expect(h.service.sendSessionMessage('session-1', 'First message')).rejects.toBe(rejection);
+  await expect(h.service.sendSessionMessage('session-1', 'First message', [])).rejects.toBe(
+    rejection
+  );
   expect(h.runtimeManager.sendPrompt).toHaveBeenCalledOnce();
   expect(h.lifecycleEventService.record).not.toHaveBeenCalled();
   expect(h.promptTurnCompletionService.schedule).not.toHaveBeenCalled();
@@ -263,7 +265,7 @@ describe('SessionService prompt coordination', () => {
       createLifecyclePromptHarness();
     runtimeManager.isSessionWorking.mockReturnValue(false);
     runtimeManager.sendPrompt.mockResolvedValue({ stopReason });
-    await service.sendSessionMessage('session-1', 'Investigate');
+    await service.sendSessionMessage('session-1', 'Investigate', []);
 
     const runtime = sessionDomainService.getRuntimeSnapshot('session-1');
     expect(runtime).toMatchObject({ activity: 'IDLE', processState: 'alive' });
@@ -279,7 +281,7 @@ describe('SessionService prompt coordination', () => {
     const { onAcpEvent } = acpEventProcessor.createRuntimeEventHandler('session-1');
     const runtime = () => sessionDomainService.getRuntimeSnapshot('session-1');
     runtimeManager.sendPrompt.mockResolvedValueOnce({ stopReason: 'max_tokens' });
-    await service.sendSessionMessage('session-1', 'Investigate');
+    await service.sendSessionMessage('session-1', 'Investigate', []);
     onAcpEvent?.('session-1', { type: 'acp_task_status_changed', active: true });
     expect(runtime()).toMatchObject({ phase: 'running', activity: 'WORKING' });
     expect(getSessionRuntimeErrorMessage(runtime())).toBeNull();
@@ -289,7 +291,7 @@ describe('SessionService prompt coordination', () => {
     expect(getSessionRuntimeErrorMessage(runtime())).toContain('token limit');
 
     runtimeManager.sendPrompt.mockResolvedValueOnce({ stopReason: 'end_turn' });
-    await service.sendSessionMessage('session-1', 'Continue');
+    await service.sendSessionMessage('session-1', 'Continue', []);
     expect(getSessionRuntimeErrorMessage(runtime())).toBeNull();
   });
 
@@ -318,7 +320,7 @@ describe('SessionService prompt coordination', () => {
       )
     );
     runtimeManager.sendPrompt.mockRejectedValue(new Error('Provider failed'));
-    await expect(service.sendSessionMessage('session-1', 'follow-up')).rejects.toThrow(
+    await expect(service.sendSessionMessage('session-1', 'follow-up', [])).rejects.toThrow(
       'Provider failed'
     );
     expect(sessionDomainService.getRuntimeSnapshot('session-1')).toMatchObject({
@@ -337,7 +339,7 @@ describe('SessionService prompt coordination', () => {
     const { service, runtimeManager, workspaceBridge } = createPromptService();
     const prompt = Promise.withResolvers<{ stopReason: string }>();
     runtimeManager.sendPrompt.mockReturnValueOnce(prompt.promise);
-    const pending = service.sendSessionMessage('session-1', 'open a PR');
+    const pending = service.sendSessionMessage('session-1', 'open a PR', []);
     await Promise.resolve();
     expect(workspaceBridge.resetPRDiscoveryBackoff).not.toHaveBeenCalled();
 
@@ -350,7 +352,7 @@ describe('SessionService prompt coordination', () => {
     reset.resolve(true);
 
     runtimeManager.sendPrompt.mockResolvedValueOnce({ stopReason: 'end_turn' });
-    await service.sendSessionMessage('session-1', 'push changes');
+    await service.sendSessionMessage('session-1', 'push changes', []);
     expect(workspaceBridge.resetPRDiscoveryBackoff).toHaveBeenCalledTimes(2);
   });
 
@@ -362,7 +364,7 @@ describe('SessionService prompt coordination', () => {
       new Error('database unavailable')
     );
 
-    await expect(service.sendSessionMessage('session-1', '')).resolves.toBeUndefined();
+    await expect(service.sendSessionMessage('session-1', '', [])).resolves.toBeUndefined();
     expect(workspaceBridge.resetPRDiscoveryBackoff).toHaveBeenCalledWith('workspace-1');
     expect(promptTurnCompletionService.schedule).toHaveBeenCalledWith('session-1', true);
   });
@@ -391,9 +393,9 @@ describe('SessionService prompt coordination', () => {
               scenario === 'busy' ? 'A turn is already in progress for this session' : 'failed'
             )
           );
-        await expect(service.sendSessionMessage('session-1', '')).rejects.toThrow();
+        await expect(service.sendSessionMessage('session-1', '', [])).rejects.toThrow();
       } else {
-        await service.sendSessionMessage('session-1', '');
+        await service.sendSessionMessage('session-1', '', []);
       }
       expect(workspaceBridge.resetPRDiscoveryBackoff).not.toHaveBeenCalled();
     }
@@ -403,7 +405,7 @@ describe('SessionService prompt coordination', () => {
     const { service, runtimeManager } = createPromptService();
     runtimeManager.getClient.mockReturnValue(undefined);
 
-    await expect(service.sendSessionMessage('session-1', 'hello')).rejects.toThrow(
+    await expect(service.sendSessionMessage('session-1', 'hello', [])).rejects.toThrow(
       'No ACP client found for sendSessionMessage: session-1'
     );
     expect(runtimeManager.sendPrompt).not.toHaveBeenCalled();
@@ -414,14 +416,18 @@ describe('SessionService prompt coordination', () => {
     runtimeManager.getClient.mockReturnValue({ supportsImages: () => true });
     runtimeManager.sendPrompt.mockResolvedValue({ stopReason: 'end_turn' });
 
-    await service.sendSessionMessage('session-1', [
-      { type: 'text', text: 'hello' },
-      { type: 'thinking', thinking: 'analyzing' },
-      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'abc' } },
-      { type: 'tool_result', content: 'tool output' },
-      { type: 'tool_result', content: { ok: true } },
-      { type: 'unsupported' } as never,
-    ] as never);
+    await service.sendSessionMessage(
+      'session-1',
+      [
+        { type: 'text', text: 'hello' },
+        { type: 'thinking', thinking: 'analyzing' },
+        { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'abc' } },
+        { type: 'tool_result', content: 'tool output' },
+        { type: 'tool_result', content: { ok: true } },
+        { type: 'unsupported' } as never,
+      ] as never,
+      []
+    );
 
     expect(runtimeManager.sendPrompt).toHaveBeenCalledWith(
       'session-1',
@@ -441,9 +447,13 @@ describe('SessionService prompt coordination', () => {
     runtimeManager.getClient.mockReturnValue({ supportsImages: () => false });
     runtimeManager.sendPrompt.mockResolvedValue({ stopReason: 'end_turn' });
 
-    await service.sendSessionMessage('session-1', [
-      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'abc' } },
-    ] as never);
+    await service.sendSessionMessage(
+      'session-1',
+      [
+        { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'abc' } },
+      ] as never,
+      []
+    );
 
     expect(runtimeManager.sendPrompt).toHaveBeenCalledWith(
       'session-1',
@@ -461,7 +471,7 @@ describe('SessionService prompt coordination', () => {
     runtimeManager.getClient.mockReturnValue({ supportsImages: () => true });
     runtimeManager.sendPrompt.mockResolvedValue({ stopReason: 'end_turn' });
 
-    await service.sendSessionMessage('session-1', 'continue');
+    await service.sendSessionMessage('session-1', 'continue', []);
 
     expect(runtimeManager.sendPrompt).toHaveBeenCalledWith(
       'session-1',
@@ -475,7 +485,7 @@ describe('SessionService prompt coordination', () => {
     const { service, runtimeManager, acpEventProcessor } = createPromptService();
     acpEventProcessor.getProvider.mockReturnValue(provider);
     runtimeManager.sendPrompt.mockResolvedValue({ stopReason: 'end_turn' });
-    await service.sendSessionMessage('session-1', 'continue');
+    await service.sendSessionMessage('session-1', 'continue', []);
     expect(runtimeManager.sendPrompt).toHaveBeenCalledWith(
       'session-1',
       [{ type: 'text', text: 'continue' }],
@@ -488,7 +498,7 @@ describe('SessionService prompt coordination', () => {
     vi.mocked(userSettingsService.getTurnLimitMinutes).mockRejectedValueOnce(error);
     const { service, runtimeManager, acpEventProcessor } = createPromptService();
 
-    await expect(service.sendSessionMessage('session-1', 'continue')).rejects.toBe(error);
+    await expect(service.sendSessionMessage('session-1', 'continue', [])).rejects.toBe(error);
     expect(acpEventProcessor.beginPromptTurn).not.toHaveBeenCalled();
     expect(runtimeManager.sendPrompt).not.toHaveBeenCalled();
   });
@@ -499,7 +509,7 @@ describe('SessionService prompt coordination', () => {
       .mockClear()
       .mockImplementationOnce(settings.run);
     const { service, runtimeManager, isGenerationCurrent } = createPromptService();
-    const sending = service.sendSessionMessage('session-1', 'continue');
+    const sending = service.sendSessionMessage('session-1', 'continue', []);
     const rejected = expect(sending).rejects.toThrow('Session lifecycle changed');
     await settings.entered;
     expect(userSettingsService.getTurnLimitMinutes).toHaveBeenCalled();
@@ -525,7 +535,7 @@ describe('SessionService prompt coordination', () => {
     runtimeManager.sendPrompt.mockImplementation((sessionId, prompt, timeoutMs) =>
       controller.sendPrompt(sessionId, handle, prompt, timeoutMs)
     );
-    const sending = service.sendSessionMessage('session-1', 'continue');
+    const sending = service.sendSessionMessage('session-1', 'continue', []);
     const completed = sending.then(
       () => ({ error: undefined }),
       (error: unknown) => ({ error })
@@ -552,7 +562,7 @@ describe('SessionService prompt coordination', () => {
     runtimeManager.getClient.mockReturnValue({ supportsImages: () => true });
     runtimeManager.sendPrompt.mockRejectedValue(new PromptTimeoutError('session-1', 14_400_000));
 
-    await expect(service.sendSessionMessage('session-1', 'continue')).rejects.toThrow();
+    await expect(service.sendSessionMessage('session-1', 'continue', [])).rejects.toThrow();
 
     expect(lifecycleEventService.record).toHaveBeenCalledOnce();
     expect(lifecycleEventService.record).toHaveBeenCalledWith(
@@ -581,7 +591,7 @@ describe('SessionService prompt coordination', () => {
       new Error('Selected model is at capacity. Please try a different model.')
     );
 
-    await expect(service.sendSessionMessage('session-1', 'continue')).rejects.toThrow(
+    await expect(service.sendSessionMessage('session-1', 'continue', [])).rejects.toThrow(
       'at capacity'
     );
 
@@ -604,7 +614,7 @@ describe('SessionService prompt coordination', () => {
     runtimeManager.getClient.mockReturnValue({ supportsImages: () => true });
     runtimeManager.sendPrompt.mockRejectedValue(new Error('HTTP 529: Overloaded'));
 
-    await expect(service.sendSessionMessage('session-1', 'continue')).rejects.toThrow();
+    await expect(service.sendSessionMessage('session-1', 'continue', [])).rejects.toThrow();
 
     expect(lifecycleEventService.record).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -621,7 +631,7 @@ describe('SessionService prompt coordination', () => {
     runtimeManager.getClient.mockReturnValue({ supportsImages: () => true });
     runtimeManager.sendPrompt.mockRejectedValue(new Error('Prompt cancelled'));
 
-    await expect(service.sendSessionMessage('session-1', 'continue')).rejects.toThrow();
+    await expect(service.sendSessionMessage('session-1', 'continue', [])).rejects.toThrow();
 
     expect(lifecycleEventService.record).not.toHaveBeenCalled();
   });
@@ -638,7 +648,7 @@ describe('SessionService prompt coordination', () => {
     const prompt = createDeferredCall<{ stopReason: string }>();
     runtimeManager.sendPrompt.mockImplementation(prompt.run);
 
-    const pending = service.sendSessionMessage('session-1', 'continue');
+    const pending = service.sendSessionMessage('session-1', 'continue', []);
     await prompt.entered;
     expect(runtimeManager.sendPrompt).toHaveBeenCalledOnce();
     acpEventProcessor.handleAcpDelta('session-1', {
@@ -667,7 +677,7 @@ describe('SessionService prompt coordination', () => {
     const prompt = createDeferredCall<{ stopReason: string }>();
     runtimeManager.sendPrompt.mockImplementation(prompt.run);
 
-    const pending = service.sendSessionMessage('session-1', 'continue');
+    const pending = service.sendSessionMessage('session-1', 'continue', []);
     await prompt.entered;
     expect(runtimeManager.sendPrompt).toHaveBeenCalledOnce();
     acpEventProcessor.handleAcpDelta('session-1', {
@@ -696,7 +706,7 @@ describe('SessionService prompt coordination', () => {
     const prompt = createDeferredCall<{ stopReason: string }>();
     runtimeManager.sendPrompt.mockImplementation(prompt.run);
 
-    const pending = service.sendSessionMessage('session-1', 'continue');
+    const pending = service.sendSessionMessage('session-1', 'continue', []);
     await prompt.entered;
     expect(runtimeManager.sendPrompt).toHaveBeenCalledOnce();
     acpEventProcessor.handleAcpDelta('session-1', {
@@ -739,9 +749,9 @@ describe('SessionService prompt coordination', () => {
       .mockImplementationOnce(firstPrompt.run)
       .mockImplementationOnce(secondPrompt.run);
 
-    const first = service.sendSessionMessage('session-1', 'first');
+    const first = service.sendSessionMessage('session-1', 'first', []);
     await firstPrompt.entered;
-    const second = service.sendSessionMessage('session-1', 'second');
+    const second = service.sendSessionMessage('session-1', 'second', []);
 
     firstPrompt.resolve({ stopReason: 'end_turn' });
     await expect(first).resolves.toBeUndefined();
@@ -771,8 +781,8 @@ describe('SessionService prompt coordination', () => {
       .mockImplementationOnce(firstPrompt.run)
       .mockImplementationOnce(secondPrompt.run);
 
-    const first = service.sendSessionMessage('session-1', 'first');
-    const second = service.sendSessionMessage('session-2', 'second');
+    const first = service.sendSessionMessage('session-1', 'first', []);
+    const second = service.sendSessionMessage('session-2', 'second', []);
     await Promise.all([firstPrompt.entered, secondPrompt.entered]);
     expect(runtimeManager.sendPrompt).toHaveBeenCalledTimes(2);
 
@@ -789,8 +799,8 @@ describe('SessionService prompt coordination', () => {
       .mockImplementationOnce(firstPrompt.run)
       .mockImplementationOnce(secondPrompt.run);
 
-    const first = service.sendSessionMessage('session-1', 'first');
-    const second = service.sendSessionMessage('session-1', 'second');
+    const first = service.sendSessionMessage('session-1', 'first', []);
+    const second = service.sendSessionMessage('session-1', 'second', []);
 
     firstPrompt.reject(new Error('prompt failed'));
     await expect(first).rejects.toThrow('prompt failed');
@@ -812,7 +822,7 @@ describe('SessionService prompt coordination', () => {
       const appendClaudeEvent = vi.spyOn(sessionDomainService, 'appendClaudeEvent');
       runtimeManager.sendPrompt.mockResolvedValueOnce({ stopReason: 'end_turn' });
 
-      await service.sendSessionMessage('session-1', 'follow-up');
+      await service.sendSessionMessage('session-1', 'follow-up', []);
 
       expect(appendClaudeEvent).not.toHaveBeenCalled();
       expect(acpEventProcessor.pendingAcpToolCalls.has('session-1')).toBe(false);
@@ -835,7 +845,9 @@ describe('SessionService prompt coordination', () => {
       try {
         startTool(acpEventProcessor, 'tool-1', 'gh pr create --fill');
         runtimeManager.sendPrompt.mockRejectedValueOnce(new Error(busy));
-        await expect(service.sendSessionMessage('session-1', 'follow-up')).rejects.toThrow(busy);
+        await expect(service.sendSessionMessage('session-1', 'follow-up', [])).rejects.toThrow(
+          busy
+        );
 
         completeTool(acpEventProcessor, 'tool-1');
 
@@ -863,7 +875,9 @@ describe('SessionService prompt coordination', () => {
         startTool(acpEventProcessor, 'tool-1', 'pnpm test');
         const appendClaudeEvent = vi.spyOn(sessionDomainService, 'appendClaudeEvent');
         runtimeManager.sendPrompt.mockRejectedValueOnce(new Error(busy));
-        await expect(service.sendSessionMessage('session-1', 'follow-up')).rejects.toThrow(busy);
+        await expect(service.sendSessionMessage('session-1', 'follow-up', [])).rejects.toThrow(
+          busy
+        );
 
         expect(appendClaudeEvent).not.toHaveBeenCalled();
         expect(acpEventProcessor.pendingAcpToolCalls.get('session-1')?.has('tool-1')).toBe(true);
@@ -902,27 +916,32 @@ it.each(['stop', 'evidence', 'read-timeout'] as const)(
     );
     try {
       const pending = expect(
-        h.service.sendInitialSessionMessage('session-1', 'initial', {
-          attempt: {
-            runId: 'run',
-            sessionId: 'session-1',
-            messageId: 'message',
-            sendAttemptId: 'send',
-            workerGeneration: 1,
-            attemptGeneration: 1,
+        h.service.sendInitialSessionMessage(
+          'session-1',
+          'initial',
+          {
+            attempt: {
+              runId: 'run',
+              sessionId: 'session-1',
+              messageId: 'message',
+              sendAttemptId: 'send',
+              workerGeneration: 1,
+              attemptGeneration: 1,
+            },
+            execution: {
+              version: 1,
+              provider: 'CLAUDE',
+              model: 'sonnet',
+              reasoningEffort: null,
+              codexAccountId: null,
+              startupModePreset: 'non_interactive',
+              turnLimitMinutes: 10,
+              accessMode: 'bypassPermissions',
+              planModeEnabled: false,
+            },
           },
-          execution: {
-            version: 1,
-            provider: 'CLAUDE',
-            model: 'sonnet',
-            reasoningEffort: null,
-            codexAccountId: null,
-            startupModePreset: 'non_interactive',
-            turnLimitMinutes: 10,
-            accessMode: 'bypassPermissions',
-            planModeEnabled: false,
-          },
-        })
+          []
+        )
       ).rejects.toBe(timeout);
       await vi.runAllTimersAsync();
       await pending;
@@ -949,6 +968,6 @@ it.each(['stop', 'evidence', 'read-timeout'] as const)(
 it('wakes dispatch without classifying interrupted commentary', async () => {
   const { service, runtimeManager, promptTurnCompletionService } = createPromptService();
   runtimeManager.sendPrompt.mockResolvedValue({ stopReason: 'cancelled' });
-  await service.sendSessionMessage('session-1', 'Investigate');
+  await service.sendSessionMessage('session-1', 'Investigate', []);
   expect(promptTurnCompletionService.schedule).toHaveBeenCalledExactlyOnceWith('session-1', false);
 });

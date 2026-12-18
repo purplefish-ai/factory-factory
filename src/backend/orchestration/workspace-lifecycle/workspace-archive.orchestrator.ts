@@ -72,6 +72,14 @@ export type ArchiveWorkspaceDependencies = {
   terminalService: {
     destroyWorkspaceTerminals(workspaceId: string): void;
   };
+  /**
+   * `snapshotWorkspace` records identity and PR facts before removal and may be repeated;
+   * `finalizeWorkspace` records the archive once it committed. Both are best effort.
+   */
+  activityLedger?: {
+    snapshotWorkspace(workspaceId: string): Promise<void>;
+    finalizeWorkspace(workspaceId: string): Promise<void>;
+  };
 };
 
 export type WorkspaceRuntimeCleanupDependencies = {
@@ -247,6 +255,22 @@ async function assertArchiveOwnership(workspaceId: string, attemptId: string) {
   }
 }
 
+async function recordActivity(
+  workspaceId: string,
+  services: ArchiveWorkspaceDependencies,
+  step: 'snapshotWorkspace' | 'finalizeWorkspace'
+) {
+  try {
+    await services.activityLedger?.[step](workspaceId);
+  } catch (error) {
+    logger.warn('Activity ledger write failed; archive continues', {
+      step,
+      workspaceId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 async function completeArchive(
   workspace: WorkspaceWithProject,
   options: ArchiveWorkspaceOptions,
@@ -255,6 +279,9 @@ async function completeArchive(
 ) {
   await assertArchiveOwnership(workspace.id, progress.attemptId);
   await cleanupWorkspaceRuntimeResources(workspace.id, services, 'archive', workspace);
+  // Sessions are stopped, so their turns have ended. Record who and what this workspace was
+  // before its worktree goes. A failure here must never fail or delay the archive.
+  await recordActivity(workspace.id, services, 'snapshotWorkspace');
 
   try {
     if (!progress.removalStarted) {
@@ -285,6 +312,8 @@ async function completeArchive(
     workspace.id,
     progress.attemptId
   );
+  // ARCHIVED is committed: only now is "archived at" true.
+  await recordActivity(workspace.id, services, 'finalizeWorkspace');
   // Only now, with ARCHIVED committed and terminal, drop the attachments Retry
   // needed and all but a failed setup's log tail. Best effort; never throws.
   await archivedWorkspaceBlobRetentionService.releaseAfterArchive(workspace.id);

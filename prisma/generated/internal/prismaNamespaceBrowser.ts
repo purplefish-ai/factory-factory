@@ -98,7 +98,10 @@ export const ModelName = {
   WorkspaceChildOrigin: 'WorkspaceChildOrigin',
   PromptAuthority: 'PromptAuthority',
   HumanSubmission: 'HumanSubmission',
-  PromptAttempt: 'PromptAttempt'
+  PromptAttempt: 'PromptAttempt',
+  ActivityPrompt: 'ActivityPrompt',
+  ActivityTurn: 'ActivityTurn',
+  WorkspaceActivity: 'WorkspaceActivity'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -432,6 +435,7 @@ export type ClosedSessionScalarFieldEnum = (typeof ClosedSessionScalarFieldEnum)
 
 export const UserSettingsScalarFieldEnum = {
   turnLimitMinutes: 'turnLimitMinutes',
+  timeZone: 'timeZone',
   idleSessionSuspendMinutes: 'idleSessionSuspendMinutes',
   id: 'id',
   userId: 'userId',
@@ -1016,6 +1020,56 @@ export const PromptAttemptScalarFieldEnum = {
 } as const
 
 export type PromptAttemptScalarFieldEnum = (typeof PromptAttemptScalarFieldEnum)[keyof typeof PromptAttemptScalarFieldEnum]
+
+
+export const ActivityPromptScalarFieldEnum = {
+  id: 'id',
+  sessionId: 'sessionId',
+  workspaceId: 'workspaceId',
+  projectId: 'projectId',
+  origin: 'origin',
+  sourceRef: 'sourceRef',
+  text: 'text',
+  reconstructed: 'reconstructed',
+  createdAt: 'createdAt'
+} as const
+
+export type ActivityPromptScalarFieldEnum = (typeof ActivityPromptScalarFieldEnum)[keyof typeof ActivityPromptScalarFieldEnum]
+
+
+export const ActivityTurnScalarFieldEnum = {
+  id: 'id',
+  sessionId: 'sessionId',
+  workspaceId: 'workspaceId',
+  projectId: 'projectId',
+  promptIds: 'promptIds',
+  startedAt: 'startedAt',
+  endedAt: 'endedAt',
+  outcome: 'outcome',
+  interventions: 'interventions',
+  commandSigs: 'commandSigs',
+  touchedDirs: 'touchedDirs',
+  extractorVersion: 'extractorVersion',
+  reconstructed: 'reconstructed'
+} as const
+
+export type ActivityTurnScalarFieldEnum = (typeof ActivityTurnScalarFieldEnum)[keyof typeof ActivityTurnScalarFieldEnum]
+
+
+export const WorkspaceActivityScalarFieldEnum = {
+  workspaceId: 'workspaceId',
+  projectId: 'projectId',
+  projectName: 'projectName',
+  name: 'name',
+  creationSource: 'creationSource',
+  createdAt: 'createdAt',
+  archivedAt: 'archivedAt',
+  endedAt: 'endedAt',
+  prFacts: 'prFacts',
+  finalizedAt: 'finalizedAt'
+} as const
+
+export type WorkspaceActivityScalarFieldEnum = (typeof WorkspaceActivityScalarFieldEnum)[keyof typeof WorkspaceActivityScalarFieldEnum]
 
 
 export const SortOrder = {

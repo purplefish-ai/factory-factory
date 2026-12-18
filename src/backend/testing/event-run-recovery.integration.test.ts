@@ -476,7 +476,11 @@ it('does not stop an active ordinary human follow-up', async () => {
     promptStarted.resolve();
     return reply.promise;
   });
-  const human = h.session.sessionService.sendSessionMessage(h.attempt.sessionId, 'Human follow-up');
+  const human = h.session.sessionService.sendSessionMessage(
+    h.attempt.sessionId,
+    'Human follow-up',
+    [{ origin: 'HUMAN', sourceRef: 'human-follow-up', text: 'Human follow-up' }]
+  );
   await promptStarted.promise;
   expect(provider.connection.prompt).toHaveBeenCalledTimes(2);
   try {

@@ -224,7 +224,11 @@ describe('current startup intent and surviving shared caller', () => {
             ? { planModeEnabled: false }
             : {}),
       });
-      expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+      expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+        h.session.id,
+        'Do work',
+        expect.any(Array)
+      );
     }
   );
 
@@ -307,7 +311,11 @@ describe('current startup intent and surviving shared caller', () => {
       ).toBe(plan ? 'plan' : 'default');
       expect(h.row().model).toBe(expectedModel);
       expect(h.complete).toHaveBeenCalledOnce();
-      expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Do work');
+      expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+        h.session.id,
+        'Do work',
+        expect.any(Array)
+      );
       if (kind === 'aba') {
         expect(h.accessor.updateIfProviderIdentity.mock.calls.length).toBeGreaterThanOrEqual(4);
       }

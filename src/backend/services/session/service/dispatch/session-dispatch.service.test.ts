@@ -73,7 +73,10 @@ describe('session dispatcher queue and lifecycle coordination', () => {
 
     const dispatch = dispatcher.tryDispatchNextMessage('session');
     await sending.started;
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'first\n\nsecond');
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'first\n\nsecond', [
+      { origin: 'HUMAN', sourceRef: first.id, text: 'first' },
+      { origin: 'HUMAN', sourceRef: second.id, text: 'second' },
+    ]);
     expect(configureQueuedMessage).toHaveBeenCalledWith('session', second);
     expect(sessionDomainService.getQueueLength('session')).toBe(0);
     expect(sessionDomainService.getTranscriptSnapshot('session').map(({ id }) => id)).toEqual([
@@ -104,7 +107,11 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     await dispatcher.tryDispatchNextMessage('session');
     expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
       'session',
-      'please fix these\n\n<!-- factory-factory-pr-event:batch -->\nPR #1 and PR #2 updates'
+      'please fix these\n\n<!-- factory-factory-pr-event:batch -->\nPR #1 and PR #2 updates',
+      [
+        { origin: 'HUMAN', sourceRef: human.id, text: 'please fix these' },
+        { origin: 'PR_EVENT', sourceRef: `pr-event-batch@${pr.timestamp}`, text: 'PR update' },
+      ]
     );
     expect(backgroundDelivery.complete).toHaveBeenCalledExactlyOnceWith(pr);
     expect(sessionDomainService.getQueueLength('session')).toBe(0);
@@ -154,6 +161,7 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
       'session',
       'first\n\nlate\n\nPR facts',
+      expect.any(Array),
       expect.any(Object)
     );
     expect(h.backgroundDelivery.fail).toHaveBeenCalledOnce();
@@ -181,16 +189,31 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     dispatcher.resetDispatchState('session');
   });
 
+  it('sends each queued message with its own origin segment', async () => {
+    const { dispatcher, sendSessionMessage } = harness();
+    const first = enqueue('first typed message');
+    const second = enqueue('second typed message');
+    await dispatcher.tryDispatchNextMessage('session');
+    expect(sendSessionMessage.mock.calls[0]?.[2]).toEqual([
+      { origin: 'HUMAN', sourceRef: first.id, text: 'first typed message' },
+      { origin: 'HUMAN', sourceRef: second.id, text: 'second typed message' },
+    ]);
+  });
+
   it('keeps slash commands as standalone turns between queued batches', async () => {
     const { dispatcher, sendSessionMessage } = harness();
     enqueue('first');
     enqueue('/compact');
     enqueue('second');
     await dispatcher.tryDispatchNextMessage('session');
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'first');
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      'first',
+      expect.any(Array)
+    );
     expect(sessionDomainService.peekNextMessage('session')?.text).toBe('/compact');
     await dispatcher.tryDispatchNextMessage('session');
-    expect(sendSessionMessage.mock.calls[1]).toEqual(['session', '/compact']);
+    expect(sendSessionMessage.mock.calls[1]).toEqual(['session', '/compact', expect.any(Array)]);
     expect(sessionDomainService.peekNextMessage('session')?.text).toBe('second');
   });
 
@@ -219,14 +242,18 @@ describe('session dispatcher queue and lifecycle coordination', () => {
       },
     ];
     await dispatcher.tryDispatchNextMessage('session');
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', [
-      { type: 'text', text: 'inspect this image' },
-      {
-        type: 'image',
-        source: { type: 'base64', media_type: 'image/png', data: first.attachments[0]!.data },
-      },
-      { type: 'text', text: '\n\nand these notes\n\n[Pasted content: notes.txt]\nnotes' },
-    ]);
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      [
+        { type: 'text', text: 'inspect this image' },
+        {
+          type: 'image',
+          source: { type: 'base64', media_type: 'image/png', data: first.attachments[0]!.data },
+        },
+        { type: 'text', text: '\n\nand these notes\n\n[Pasted content: notes.txt]\nnotes' },
+      ],
+      expect.any(Array)
+    );
     expect(
       sessionDomainService.getTranscriptSnapshot('session').map(({ attachments }) => attachments)
     ).toEqual([first.attachments, second.attachments]);
@@ -240,7 +267,11 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     ];
     enqueue('good');
     await dispatcher.tryDispatchNextMessage('session');
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'good');
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      'good',
+      expect.any(Array)
+    );
     expect(sessionDomainService.getTranscriptSnapshot('session').map(({ id }) => id)).toEqual([
       'good',
     ]);
@@ -310,7 +341,11 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     sessionDomainService.enqueue('session', pr);
     backgroundDelivery.prepare.mockResolvedValue({ status: 'blocked', reason: 'busy' });
     await dispatcher.tryDispatchNextMessage('session');
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'first\n\nsecond');
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      'first\n\nsecond',
+      expect.any(Array)
+    );
     expect(sessionDomainService.peekNextMessage('session')).toBe(pr);
     expect(backgroundDelivery.complete).not.toHaveBeenCalled();
   });
@@ -380,7 +415,11 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     sessionDomainService.removeQueuedMessage('session', cancelled.id);
     preparing.resolve();
     await dispatch;
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'first\n\nPR facts');
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      'first\n\nPR facts',
+      expect.any(Array)
+    );
     expect(sessionDomainService.getQueueLength('session')).toBe(0);
     expect(backgroundDelivery.fail.mock.calls.every((call) => call[2] !== 'cancelled')).toBe(true);
   });
@@ -397,7 +436,11 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     sessionDomainService.enqueue('session', pr);
     backgroundDelivery.prepare.mockRejectedValue(new Error('GitHub unavailable'));
     await dispatcher.tryDispatchNextMessage('session');
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'first\n\nsecond');
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      'first\n\nsecond',
+      expect.any(Array)
+    );
     expect(sessionDomainService.peekNextMessage('session')).toBe(pr);
   });
 
@@ -415,7 +458,11 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     backgroundDelivery.complete.mockRejectedValue(new Error('database unavailable'));
     const fail = vi.spyOn(sessionDomainService, 'failMessage');
     await dispatcher.tryDispatchNextMessage('session');
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'first\n\nPR facts');
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      'first\n\nPR facts',
+      expect.any(Array)
+    );
     expect(fail).not.toHaveBeenCalled();
     expect(backgroundDelivery.fail).not.toHaveBeenCalled();
     expect(sessionDomainService.getTranscriptSnapshot('session').map(({ id }) => id)).toEqual([
@@ -500,7 +547,11 @@ describe('session dispatcher queue and lifecycle coordination', () => {
 
     await dispatcher.tryDispatchNextMessage('session');
 
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'follow-up');
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      'follow-up',
+      expect.any(Array)
+    );
     expect(sessionDomainService.peekNextMessage('session')).toBeUndefined();
     expect(sessionDomainService.getTranscriptSnapshot('session')).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: message.id })])
@@ -518,7 +569,11 @@ describe('session dispatcher queue and lifecycle coordination', () => {
 
     runtimeManager.isSessionPromptInFlight.mockReturnValue(false);
     await dispatcher.tryDispatchNextMessage('session');
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'next-turn');
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      'next-turn',
+      expect.any(Array)
+    );
   });
 
   it('keeps the queued message visible until startup finishes across repeated dispatch requests', async () => {
@@ -541,7 +596,11 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     expect(sendSessionMessage).not.toHaveBeenCalled();
     started.resolve();
     await pending;
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'first');
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      'first',
+      expect.any(Array)
+    );
     expect(sessionDomainService.peekNextMessage('session')).toBeUndefined();
   });
 
@@ -584,7 +643,11 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     expect(sendSessionMessage).not.toHaveBeenCalled();
     runtimeManager.isSessionPromptInFlight.mockReturnValue(false);
     await dispatcher.tryDispatchNextMessage('session');
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'follow-up');
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      'follow-up',
+      expect.any(Array)
+    );
   });
 
   it('does not let an old completion unlock a replacement dispatch after lifecycle reset', async () => {
@@ -612,9 +675,9 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     await replacement;
     await dispatcher.tryDispatchNextMessage('session');
     expect(sendSessionMessage.mock.calls).toEqual([
-      ['session', 'first'],
-      ['session', 'second'],
-      ['session', 'third'],
+      ['session', 'first', expect.any(Array)],
+      ['session', 'second', expect.any(Array)],
+      ['session', 'third', expect.any(Array)],
     ]);
   });
 
@@ -632,8 +695,8 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     const third = enqueue('third');
     await dispatcher.tryDispatchNextMessage('session');
     expect(sendSessionMessage.mock.calls).toEqual([
-      ['session', 'first'],
-      ['session', 'second'],
+      ['session', 'first', expect.any(Array)],
+      ['session', 'second', expect.any(Array)],
     ]);
     expect(sessionDomainService.peekNextMessage('session')).toBe(third);
   });
@@ -682,7 +745,7 @@ describe('explicit queued-message steering', () => {
     const first = enqueue('first');
     const selected = enqueue('selected');
     await h.dispatcher.steerQueuedMessage('session', selected.id);
-    expect(h.steerSessionMessage).toHaveBeenCalledWith('session', 'selected');
+    expect(h.steerSessionMessage).toHaveBeenCalledWith('session', 'selected', expect.any(Array));
     expect(h.sendSessionMessage).not.toHaveBeenCalled();
     expect(h.configureQueuedMessage).not.toHaveBeenCalled();
     expect(sessionDomainService.getQueueSnapshot('session')).toEqual([first]);
@@ -715,7 +778,11 @@ describe('explicit queued-message steering', () => {
     h.runtimeManager.isSessionPromptInFlight.mockReturnValue(false);
     await h.dispatcher.tryDispatchNextMessage('session');
     await resuming.mock.results[0]?.value;
-    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'selected');
+    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      'session',
+      'selected',
+      expect.any(Array)
+    );
   });
 
   it('blocks duplicate steering and normal dispatch until the steer settles', async () => {
@@ -786,7 +853,8 @@ it('preserves validated attachments when steering a selected message', async () 
   await h.dispatcher.steerQueuedMessage('session', selected.id);
   expect(h.steerSessionMessage).toHaveBeenCalledWith(
     'session',
-    expect.stringContaining('[Pasted content: notes.txt]\ncontext')
+    expect.stringContaining('[Pasted content: notes.txt]\ncontext'),
+    expect.any(Array)
   );
 });
 
@@ -811,7 +879,11 @@ it('wakes normal queue delivery if the turn completes before a failed steer sett
   await expect(steer).rejects.toThrow('steer refused');
   expect(resume).toHaveBeenCalledExactlyOnceWith('session');
   await resume.mock.results[0]?.value;
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'selected');
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+    'session',
+    'selected',
+    expect.any(Array)
+  );
 });
 
 it('releases stale steering ownership on stop so a replacement turn can dispatch', async () => {
@@ -833,7 +905,11 @@ it('releases stale steering ownership on stop so a replacement turn can dispatch
   sending.resolve({ outcome: 'injected' });
   await steer;
   expect(dispatched).toBe(1);
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'new-input');
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+    'session',
+    'new-input',
+    expect.any(Array)
+  );
   expect(sessionDomainService.getTranscriptSnapshot('session').map(({ id }) => id)).toEqual([
     'new-input',
   ]);
@@ -883,7 +959,11 @@ it('retains timed-out steering without automatically restarting and resending it
   expect(sessionDomainService.getQueueSnapshot('session')).toEqual([selected]);
   // The claim is released so a later user-triggered delivery can proceed.
   await h.dispatcher.tryDispatchNextMessage('session');
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'selected');
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+    'session',
+    'selected',
+    expect.any(Array)
+  );
 });
 
 it('a real busy retry timer rechecks the event fence before dequeue or startup', async () => {
