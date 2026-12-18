@@ -70,6 +70,7 @@ export class PendingSession {
   private closed = false;
   private reading?: Promise<void>;
   private refreshRequested = false;
+  private stopVersion = 0;
   private scope?: string;
   private revision = -1;
   handoff?: PromptHandoff;
@@ -113,7 +114,14 @@ export class PendingSession {
 
   // Serialize status reads so a slow connection still makes progress under
   // repeated queue notifications. One more read covers everything that changed.
-  refresh(): Promise<void> {
+  refresh(reason?: 'stopping'): Promise<void> {
+    if (reason === 'stopping') {
+      // Stop rotates the server generation. Withdraw it immediately, including
+      // from a status read that started before the stop.
+      this.stopVersion++;
+      this.handoff = undefined;
+      this.publish({});
+    }
     if (this.reading) {
       this.refreshRequested = true;
       return this.reading;
@@ -165,6 +173,7 @@ export class PendingSession {
     if (this.closed) {
       return;
     }
+    const stopVersion = this.stopVersion;
     const { store, sessionId } = this.options;
     try {
       const first = this.scope ? null : await this.status([]);
@@ -215,9 +224,14 @@ export class PendingSession {
       if (confirmed.length) {
         this.options.settled(confirmed);
       }
+      if (stopVersion !== this.stopVersion) {
+        return;
+      }
       this.scope = scope;
       this.revision = status.revision;
-      if (this.handoff?.generation !== status.generation) {
+      if (status.hold === 'stop') {
+        this.handoff = undefined;
+      } else if (this.handoff?.generation !== status.generation) {
         this.handoff = {
           sessionId,
           generation: status.generation,

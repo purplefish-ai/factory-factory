@@ -44,7 +44,7 @@ export interface UseChatStateOptions {
   dbSessionId: string | null;
   /** Send function from WebSocket transport. */
   send: WebSocketSend;
-  onPromptChange?: () => void;
+  onPromptChange?: (reason?: 'stopping') => void;
   handoffRef: React.RefObject<PromptHandoff | undefined>;
 }
 

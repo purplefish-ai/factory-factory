@@ -89,7 +89,7 @@ function latestUnqueuedId(
   return null;
 }
 
-function DeliveryReview({ review }: { review: PromptReview }) {
+function DeliveryReview({ review, hasWaiting }: { review: PromptReview; hasWaiting: boolean }) {
   const [discard, setDiscard] = useState<string>();
   const { busy, attempts, missing, hold, error } = review;
   const delivery =
@@ -145,11 +145,14 @@ function DeliveryReview({ review }: { review: PromptReview }) {
       {(attempts.length > 0 || missing.length > 0) && (
         <StatusCallout role="status" tone="warning" title="Delivery unknown">
           <p>The agent may already have acted. Sending again could duplicate those actions.</p>
+          {hasWaiting && <p>Later messages are paused until you resolve this.</p>}
         </StatusCallout>
       )}
       {attempts.map((attempt) => (
         <div key={attempt.id} className="space-y-2">
-          <p className="whitespace-pre-wrap break-words">{attempt.text}</p>
+          <blockquote className="border-l-2 pl-3 whitespace-pre-wrap break-words">
+            {attempt.text}
+          </blockquote>
           {attempt.canResolve ? (
             <div className="flex flex-wrap gap-2">
               <Button
@@ -233,9 +236,19 @@ export function TranscriptRows({
   const { getExpansionState, setExpansionState } = useWorkspaceToolExpansionState(
     display.workspaceId
   );
+  // An unresolved call belongs to the interrupted turn, before the messages
+  // it is blocking. Other notices (including startup retries) follow the queue.
+  const waitingIndex = display.promptReview?.attempts.length
+    ? layout.messages.findIndex(
+        ({ id }) => display.queuedMessageIds?.has(id) || layout.pendingMessageIds.has(id)
+      )
+    : -1;
+  const review = display.promptReview && (
+    <DeliveryReview review={display.promptReview} hasWaiting={waitingIndex !== -1} />
+  );
   const tail = (
     <>
-      {display.promptReview && <DeliveryReview review={display.promptReview} />}
+      {waitingIndex === -1 && review}
       <TranscriptTail
         props={display}
         queuedPRUpdate={layout.queuedPRUpdate}
@@ -262,6 +275,7 @@ export function TranscriptRows({
     }
     return (
       <>
+        {messageIndex === waitingIndex && review}
         <TranscriptMessage
           item={item}
           display={display}
