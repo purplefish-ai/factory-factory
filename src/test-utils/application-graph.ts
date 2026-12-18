@@ -136,12 +136,17 @@ vi.mock('@/backend/orchestration/workspace-lifecycle/workspace-children.orchestr
 );
 vi.mock(
   '@/backend/orchestration/workspace-lifecycle/workspace-notification-delivery.orchestrator',
-  () =>
-    withAutoStubs('workspace-notification-delivery.orchestrator', {
+  () => {
+    const mailServices = {
       deliverWorkspaceNotification: vi.fn(),
       recoverWorkspaceMail: vi.fn().mockResolvedValue({ queued: false }),
       wakeChildWorkspaceMail: vi.fn().mockResolvedValue([]),
-    })
+    };
+    return withAutoStubs('workspace-notification-delivery.orchestrator', {
+      ...mailServices,
+      createWorkspaceMailServices: vi.fn(() => mailServices),
+    });
+  }
 );
 vi.mock('@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator', () =>
   withAutoStubs('workspace-init.orchestrator', {

@@ -246,6 +246,13 @@ describe('a parent waking its children', () => {
     ]);
   });
 
+  it('still recovers a child whose latch needed no re-arming but has unread mail', async () => {
+    mocks.rearm.mockResolvedValue(false);
+    const results = await wakeChildWorkspaceMail({ parentWorkspaceId: 'parent' }, deps);
+    expect(mocks.recover).toHaveBeenCalledTimes(2);
+    expect(results.map((r) => r.outcome)).toEqual(['woken', 'woken']);
+  });
+
   it('reports a child with no mail to wake instead of claiming success', async () => {
     mocks.recover.mockResolvedValue({ dispatchableCount: 0 });
     const results = await wakeChildWorkspaceMail({ parentWorkspaceId: 'parent' }, deps);

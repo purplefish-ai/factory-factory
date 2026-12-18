@@ -406,7 +406,8 @@ class WorkspaceNotificationAccessor {
       await tx.workspaceMailState.update({
         where: { workspaceId },
         data: {
-          notifiedRevision: Math.min(state.notifiedRevision, state.wakeAcknowledgedRevision),
+          // Everything at or below the acknowledgement fence is observed, even if the wake lagged it.
+          notifiedRevision: state.wakeAcknowledgedRevision,
           claimId: null,
           claimRevision: null,
           claimedAt: null,

@@ -18,7 +18,7 @@ const wakeResultSchema = z.array(
 const OUTCOME_TEXT = {
   woken: 'woken',
   nothing_to_wake:
-    'nothing to wake (no unread mail, or the session is unavailable or waiting on a prompt review)',
+    'nothing to wake (no unread mail, a wake is already in flight, or the session is unavailable or waiting on a prompt review)',
   skipped_finished: 'skipped (finished; name it in childWorkspaceIds to wake it anyway)',
   not_a_child: 'not a child of this workspace',
   failed: 'failed (see server logs)',

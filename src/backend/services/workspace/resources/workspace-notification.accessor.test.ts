@@ -419,6 +419,27 @@ describe('durable workspace mailbox', () => {
       expect(await mail.claimWake({ workspaceId: id })).not.toBeNull();
     });
 
+    it('never leaves the wake revision below the acknowledgement fence', async () => {
+      const id = await workspace();
+      const first = await send(id);
+      await send(id, 'untouched');
+      const wake = (await mail.claimWake({ workspaceId: id }))!;
+      await mail.quarantineWake(wake);
+      await mail.ackMail({ workspaceId: id, ids: [first.id], throughRevision: 2 });
+      await state.client!.workspaceMailState.update({
+        where: { workspaceId: id },
+        data: { claimedAt: new Date(Date.now() - 31_000) },
+      });
+      const newer = await send(id, 'newer');
+      expect(await mail.rearmStaleWake({ workspaceId: id })).toBe(true);
+      expect(
+        (await state.client!.workspaceMailState.findUnique({ where: { workspaceId: id } }))
+          ?.notifiedRevision
+      ).toBe(2);
+      await mail.ackMail({ workspaceId: id, ids: [newer.id], throughRevision: 3 });
+      expect(await mail.claimWake({ workspaceId: id })).toBeNull();
+    });
+
     it('leaves a wake that is still in flight alone', async () => {
       const id = await workspace();
       await send(id);

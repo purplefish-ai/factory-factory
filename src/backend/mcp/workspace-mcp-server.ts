@@ -433,7 +433,10 @@ async function handleWakeChildrenTool(
   send({
     jsonrpc: '2.0',
     id: req.id,
-    result: { content: [{ type: 'text', text }], ...(error ? { isError: true } : {}) },
+    result: {
+      content: [{ type: 'text', text }],
+      ...(text.startsWith('Error:') ? { isError: true } : {}),
+    },
   });
 }
 
