@@ -20,7 +20,7 @@ const OUTCOME_TEXT = {
   nothing_to_wake:
     'nothing to wake (no unread mail, a wake is already in flight, or the session is unavailable or waiting on a prompt review)',
   skipped_finished: 'skipped (finished; name it in childWorkspaceIds to wake it anyway)',
-  not_a_child: 'not a child of this workspace',
+  not_a_child: 'not an active child of this workspace (unknown or archived)',
   failed: 'failed (see server logs)',
 } as const;
 

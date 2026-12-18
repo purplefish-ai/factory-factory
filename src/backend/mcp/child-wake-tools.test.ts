@@ -10,7 +10,7 @@ describe('formatWakeResults', () => {
     ]);
     expect(text).toContain('- Alpha (id: a): woken');
     expect(text).toContain('- Beta (id: b): skipped (finished; name it in childWorkspaceIds');
-    expect(text).toContain('- unknown (id: x): not a child of this workspace');
+    expect(text).toContain('- unknown (id: x): not an active child of this workspace');
   });
 
   it('says so when there are no children and reports a malformed response', () => {

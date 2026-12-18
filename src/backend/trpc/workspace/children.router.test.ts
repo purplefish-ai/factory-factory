@@ -636,6 +636,15 @@ describe('wakeChildren', () => {
     });
   });
 
+  it('refuses a remote caller because it starts agents', async () => {
+    mockWakeChildWorkspaceMail.mockClear();
+    const { caller } = createCaller({ remoteAddress: '203.0.113.9', isLocal: false });
+    await expect(caller.wakeChildren({ parentWorkspaceId: 'parent-1' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    expect(mockWakeChildWorkspaceMail).not.toHaveBeenCalled();
+  });
+
   it('rejects an unknown parent and an empty id list without waking anything', async () => {
     mockWakeChildWorkspaceMail.mockClear();
     mockFindByIdWithProject.mockResolvedValue(null);

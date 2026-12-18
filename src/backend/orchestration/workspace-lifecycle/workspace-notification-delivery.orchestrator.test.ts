@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   warn: vi.fn(),
   findChildren: vi.fn(),
   rearm: vi.fn(),
+  live: vi.fn(),
 }));
 vi.mock('@/backend/services/logger.service', () => ({
   createLogger: () => ({ warn: mocks.warn, debug: vi.fn() }),
@@ -29,6 +30,7 @@ vi.mock('@/backend/services/session', () => ({
   sessionNotificationDeliveryService: {
     recoverPending: mocks.recover,
     isOwnedMailSignal: mocks.owned,
+    hasLiveMailWake: mocks.live,
   },
   sessionDomainService: { getQueueSnapshot: mocks.snapshot, appendClaudeEvent: mocks.append },
   sessionDispatchService: {
@@ -233,6 +235,7 @@ describe('a parent waking its children', () => {
   beforeEach(() => {
     mocks.findChildren.mockResolvedValue([child('a'), child('b')]);
     mocks.rearm.mockResolvedValue(true);
+    mocks.live.mockReturnValue(false);
   });
 
   it('re-arms and recovers mail for every child and reports each one', async () => {
@@ -249,6 +252,14 @@ describe('a parent waking its children', () => {
   it('still recovers a child whose latch needed no re-arming but has unread mail', async () => {
     mocks.rearm.mockResolvedValue(false);
     const results = await wakeChildWorkspaceMail({ parentWorkspaceId: 'parent' }, deps);
+    expect(mocks.recover).toHaveBeenCalledTimes(2);
+    expect(results.map((r) => r.outcome)).toEqual(['woken', 'woken']);
+  });
+
+  it('keeps the claim of a wake this process still holds but still recovers the child', async () => {
+    mocks.live.mockImplementation((id: string) => id === 'a');
+    const results = await wakeChildWorkspaceMail({ parentWorkspaceId: 'parent' }, deps);
+    expect(mocks.rearm.mock.calls).toEqual([[{ workspaceId: 'b' }]]);
     expect(mocks.recover).toHaveBeenCalledTimes(2);
     expect(results.map((r) => r.outcome)).toEqual(['woken', 'woken']);
   });

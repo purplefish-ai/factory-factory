@@ -182,7 +182,10 @@ export async function wakeChildWorkspaceMail(
       continue;
     }
     try {
-      await workspaceNotificationService.rearmStaleWake({ workspaceId: child.id });
+      // A wake this process still holds keeps its claim, or its late receipt could not settle.
+      if (!sessionNotificationDeliveryService.hasLiveMailWake(child.id)) {
+        await workspaceNotificationService.rearmStaleWake({ workspaceId: child.id });
+      }
       const { queued } = await recoverWorkspaceMail(child.id, dependencies);
       results.push({ ...base, outcome: queued ? 'woken' : 'nothing_to_wake' });
     } catch (error) {

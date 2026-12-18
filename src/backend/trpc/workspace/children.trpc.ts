@@ -260,7 +260,7 @@ export const workspaceChildrenRouter = router({
       );
     }),
 
-  wakeChildren: publicProcedure
+  wakeChildren: trustedLocalProcedure
     .input(
       z.object({
         parentWorkspaceId: z.string(),
