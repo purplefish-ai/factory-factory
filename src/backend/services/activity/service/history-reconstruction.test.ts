@@ -59,8 +59,20 @@ describe('reconstructFromHistory', () => {
   });
 
   it('never keeps assistant text or tool output', () => {
-    const { prompts, turns } = reconstructFromHistory([user(0, 'go'), assistant(1)], ctx);
-    expect(JSON.stringify({ prompts, turns })).not.toContain('ASSISTANT SECRET OUTPUT');
+    const toolResult: HistoryMessage = {
+      type: 'tool_result',
+      content: 'TOOL SECRET OUTPUT',
+      toolId: 't1',
+      timestamp: at(1),
+    };
+    const { prompts, turns } = reconstructFromHistory(
+      [user(0, 'go'), bash(1, 'pnpm test'), toolResult, assistant(2)],
+      ctx
+    );
+    const stored = JSON.stringify({ prompts, turns });
+    expect(stored).not.toContain('ASSISTANT SECRET OUTPUT');
+    expect(stored).not.toContain('TOOL SECRET OUTPUT');
+    expect(turns[0]?.row.endedAt?.toISOString()).toBe(at(2));
   });
 
   it('resolves the first instruction from how the workspace was created, only once', () => {

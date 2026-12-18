@@ -54,8 +54,8 @@ function ports(
   histories: Record<string, HistoryMessage[] | null>
 ): ActivityReconcilerPorts {
   return {
-    listWorkspaces: async ({ afterId, take }) =>
-      workspaces.filter((w) => !afterId || w.id > afterId).slice(0, take),
+    listWorkspaces: async ({ since, afterId, take }) =>
+      workspaces.filter((w) => w.updatedAt >= since && (!afterId || w.id > afterId)).slice(0, take),
     loadHistory: async (session) => histories[session.id] ?? null,
   };
 }
@@ -195,5 +195,68 @@ describe('reconcileActivity', () => {
     const controller = new AbortController();
     controller.abort();
     expect((await reconcile(ports(many, {}), controller.signal, NOW)).backfilled).toBe(0);
+  });
+
+  it('leaves workspaces older than the retention window alone', async () => {
+    const stale = workspace('stale', { updatedAt: new Date('2025-01-01T00:00:00Z') });
+    const result = await reconcile(ports([stale], {}), new AbortController().signal, NOW);
+    expect(result.scanned).toBe(0);
+  });
+
+  it('never rebuilds history from before the last clear', async () => {
+    const { activityLedgerAccessor } = await vi.importActual<
+      typeof import('@/backend/services/activity/resources/activity-ledger.accessor')
+    >('@/backend/services/activity/resources/activity-ledger.accessor');
+    await activityLedgerAccessor.clearAll(new Date('2026-12-16T12:00:00Z'));
+    const history = {
+      'w6-s1': [
+        user('2026-12-16T10:00:00Z', 'before the clear'),
+        user('2026-12-17T10:00:00Z', 'after'),
+      ],
+    };
+    await reconcile(ports([workspace('w6')], history), new AbortController().signal, NOW);
+    expect((await db.prisma.activityPrompt.findMany()).map((r) => r.text)).toEqual(['after']);
+  });
+
+  it('does not count an automated workspace instruction as a missed user prompt', async () => {
+    const ledger = new ledgerModule.ActivityLedgerService();
+    ledger.configure({
+      readWorkspace: async () => ({
+        projectId: 'p1',
+        projectName: 'Example',
+        name: 'w7',
+        creationSource: 'PERIODIC_TASK',
+        createdAt: recent,
+        prFacts: [],
+      }),
+      readShellInputs: () => [],
+    });
+    ledger.beginTurn({
+      sessionId: 'w7-s1',
+      workspaceId: 'w7',
+      provenance: [
+        { origin: 'INITIAL_INSTRUCTION', sourceRef: 'initial-workspace-w7', text: 'Run the audit' },
+      ],
+      now: new Date('2026-12-16T10:00:00Z'),
+    });
+    await ledger.drain();
+    const history = { 'w7-s1': [user('2026-12-16T10:00:00Z', 'Run the audit')] };
+    const result = await reconcile(
+      ports([workspace('w7', { creationSource: 'PERIODIC_TASK' })], history),
+      new AbortController().signal,
+      NOW
+    );
+    expect(result.drifted).toBe(0);
+  });
+
+  it('does not wait on a provider read that outlives the run', async () => {
+    const controller = new AbortController();
+    const hanging: ActivityReconcilerPorts = {
+      listWorkspaces: async () => [workspace('w8')],
+      loadHistory: () => new Promise(() => undefined),
+    };
+    const run = reconcile(hanging, controller.signal, NOW);
+    setTimeout(() => controller.abort(), 20);
+    await expect(run).resolves.toBeDefined();
   });
 });

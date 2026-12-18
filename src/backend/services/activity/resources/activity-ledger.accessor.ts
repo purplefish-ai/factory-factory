@@ -47,6 +47,21 @@ export interface WorkspaceActivityRow {
 
 type Client = Prisma.TransactionClient | typeof prisma;
 
+/** The id of the row that records the last clear. It is not a workspace. */
+export const CLEARED_MARKER_ID = 'activity-ledger:cleared';
+
+function markerRow(now: Date) {
+  return {
+    workspaceId: CLEARED_MARKER_ID,
+    projectId: '',
+    projectName: '',
+    name: 'history cleared',
+    creationSource: 'MANUAL',
+    createdAt: now,
+    prFacts: [],
+  };
+}
+
 export const activityLedgerAccessor = {
   /** Idempotent on (sessionId, origin, sourceRef): the first row wins. Says whether this call inserted it. */
   async recordPrompt(
@@ -177,13 +192,33 @@ export const activityLedgerAccessor = {
     return { prompts: prompts.count, turns: turns.count, workspaces: workspaces.count };
   },
 
-  async clearAll(): Promise<{ prompts: number; turns: number; workspaces: number }> {
+  /**
+   * Deletes every row, then leaves one marker saying when. The reconciler reads it so history from
+   * before the clear is never rebuilt.
+   */
+  async clearAll(
+    now = new Date()
+  ): Promise<{ prompts: number; turns: number; workspaces: number }> {
     const [prompts, turns, workspaces] = await prisma.$transaction([
       prisma.activityPrompt.deleteMany({}),
       prisma.activityTurn.deleteMany({}),
-      prisma.workspaceActivity.deleteMany({}),
+      prisma.workspaceActivity.deleteMany({ where: { workspaceId: { not: CLEARED_MARKER_ID } } }),
+      prisma.workspaceActivity.upsert({
+        where: { workspaceId: CLEARED_MARKER_ID },
+        create: markerRow(now),
+        update: { createdAt: now },
+      }),
     ]);
     return { prompts: prompts.count, turns: turns.count, workspaces: workspaces.count };
+  },
+
+  /** When the history was last cleared, or null if it never was. */
+  async clearedAt(): Promise<Date | null> {
+    const marker = await prisma.workspaceActivity.findUnique({
+      where: { workspaceId: CLEARED_MARKER_ID },
+      select: { createdAt: true },
+    });
+    return marker?.createdAt ?? null;
   },
 
   /** Which of these workspaces already have ledger rows, recorded or reconstructed. */
@@ -214,27 +249,31 @@ export const activityLedgerAccessor = {
     }>;
     snapshot: WorkspaceActivityRow;
   }): Promise<void> {
-    await prisma.$transaction(async (tx) => {
-      const ids = new Map<string, string>();
-      for (const prompt of input.prompts) {
-        ids.set(
-          `${prompt.origin}\u0000${prompt.sourceRef}`,
-          (await this.recordPrompt(prompt, tx)).id
-        );
-      }
-      for (const turn of input.turns) {
-        const promptIds = turn.promptRefs.flatMap((ref) => {
-          const id = ids.get(`${ref.origin}\u0000${ref.sourceRef}`);
-          return id ? [id] : [];
+    await prisma.$transaction(
+      async (tx) => {
+        const ids = new Map<string, string>();
+        for (const prompt of input.prompts) {
+          ids.set(
+            `${prompt.origin}\u0000${prompt.sourceRef}`,
+            (await this.recordPrompt(prompt, tx)).id
+          );
+        }
+        for (const turn of input.turns) {
+          const promptIds = turn.promptRefs.flatMap((ref) => {
+            const id = ids.get(`${ref.origin}\u0000${ref.sourceRef}`);
+            return id ? [id] : [];
+          });
+          await this.openTurn({ ...turn.row, promptIds }, tx);
+        }
+        await tx.workspaceActivity.upsert({
+          where: { workspaceId: input.snapshot.workspaceId },
+          create: input.snapshot,
+          update: {},
         });
-        await this.openTurn({ ...turn.row, promptIds }, tx);
-      }
-      await tx.workspaceActivity.upsert({
-        where: { workspaceId: input.snapshot.workspaceId },
-        create: input.snapshot,
-        update: {},
-      });
-    });
+      },
+      // A large workspace has many rows; the default 5 s would roll it back and retry hourly.
+      { timeout: 60_000 }
+    );
   },
 
   /** Marks an existing snapshot archived without touching its identity or PR facts. */
