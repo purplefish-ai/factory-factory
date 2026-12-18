@@ -137,10 +137,21 @@ describe('archive activity finalization', () => {
 
   it('snapshots before the removal checkpoint and finalizes only after ARCHIVED commits', async () => {
     const activityLedger = ledger();
-    await archiveWorkspaceWithServices(makeWorkspace(), defaultOptions, {
+    let commit!: () => void;
+    vi.mocked(workspaceStateMachine.markArchived).mockReturnValueOnce(
+      new Promise((resolve) => {
+        commit = () => resolve(unsafeCoerce({ id: 'ws-1', status: 'ARCHIVED' }));
+      })
+    );
+    const archiving = archiveWorkspaceWithServices(makeWorkspace(), defaultOptions, {
       ...services,
       activityLedger,
     });
+    await vi.waitFor(() => expect(workspaceStateMachine.markArchived).toHaveBeenCalled());
+    // The commit is still pending: nothing may say the workspace is archived yet.
+    expect(activityLedger.finalizeWorkspace).not.toHaveBeenCalled();
+    commit();
+    await archiving;
 
     const { snapshotWorkspace, finalizeWorkspace } = activityLedger;
     expect(snapshotWorkspace).toHaveBeenCalledExactlyOnceWith('ws-1');
@@ -170,6 +181,7 @@ describe('archive activity finalization', () => {
     ).rejects.toThrow();
     expect(activityLedger.snapshotWorkspace).toHaveBeenCalledOnce();
     expect(activityLedger.finalizeWorkspace).not.toHaveBeenCalled();
+    expect(workspaceStateMachine.markArchived).not.toHaveBeenCalled();
 
     // The retry succeeds and only now records the archive.
     await archiveWorkspaceWithServices(makeWorkspace(), defaultOptions, {

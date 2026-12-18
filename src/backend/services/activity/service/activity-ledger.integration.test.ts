@@ -202,7 +202,7 @@ describe('prompt and turn recording', () => {
     ledger.abandonTurn(rejected);
     ledger.noteIntervention('s1', { kind: 'APPROVAL', sig: 'git push' });
     ledger.endTurn(running, 'COMPLETED');
-    await settle(running);
+    await Promise.all([settle(running), settle(rejected)]);
     const turn = await db.prisma.activityTurn.findFirstOrThrow();
     expect(turn.interventions).toEqual([{ kind: 'APPROVAL', sig: 'git push' }]);
   });

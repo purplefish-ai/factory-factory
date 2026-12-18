@@ -299,9 +299,12 @@ export class ActivityLedgerService {
   }
 
   async clear() {
+    // Voids writes that have not started, then waits out the ones already past the check, so
+    // nothing can write a row after the delete below.
     this.epoch += 1;
     this.openTurns.clear();
     this.facts.clear();
+    await this.drain();
     return await activityLedgerAccessor.clearAll();
   }
 
