@@ -37,6 +37,7 @@ CREATE TABLE "WorkspaceActivity" (
     "creationSource" TEXT NOT NULL,
     "createdAt" DATETIME NOT NULL,
     "archivedAt" DATETIME,
+    "endedAt" DATETIME,
     "prFacts" JSONB NOT NULL,
     "finalizedAt" DATETIME
 );

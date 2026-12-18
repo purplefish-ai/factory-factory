@@ -1509,6 +1509,7 @@ model WorkspaceActivity {
   creationSource String
   createdAt      DateTime
   archivedAt     DateTime?
+  endedAt        DateTime? // when it was archived or deleted; retention counts from here
   prFacts        Json      // [{ url, state, mergedAt }]
   finalizedAt    DateTime?
 }

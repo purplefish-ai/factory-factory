@@ -40,6 +40,7 @@ export interface WorkspaceActivityRow {
   creationSource: string;
   createdAt: Date;
   archivedAt: Date | null;
+  endedAt: Date | null;
   prFacts: Prisma.InputJsonValue;
   finalizedAt: Date | null;
 }
@@ -63,11 +64,20 @@ export const activityLedgerAccessor = {
     if (existing) {
       return { id: existing.id, inserted: false };
     }
-    const created = await client.activityPrompt.create({
-      data: { ...row, reconstructed: row.reconstructed ?? false },
-      select: { id: true },
-    });
-    return { id: created.id, inserted: true };
+    try {
+      const created = await client.activityPrompt.create({
+        data: { ...row, reconstructed: row.reconstructed ?? false },
+        select: { id: true },
+      });
+      return { id: created.id, inserted: true };
+    } catch (error) {
+      // A concurrent attempt inserted the same prompt first; use its row, which is not ours.
+      const winner = await client.activityPrompt.findUnique({ where, select: { id: true } });
+      if (!winner) {
+        throw error;
+      }
+      return { id: winner.id, inserted: false };
+    }
   },
 
   /** Opens a turn unless it already exists, so a repeated start never reopens a closed turn. */
@@ -159,7 +169,8 @@ export const activityLedgerAccessor = {
       prisma.activityTurn.deleteMany({ where: { startedAt: { lt: cutoff } } }),
       prisma.workspaceActivity.deleteMany({
         where: {
-          OR: [{ archivedAt: { lt: cutoff } }, { archivedAt: null, createdAt: { lt: cutoff } }],
+          // Retention counts from when the workspace ended; live ones from when they began.
+          OR: [{ endedAt: { lt: cutoff } }, { endedAt: null, createdAt: { lt: cutoff } }],
         },
       }),
     ]);
