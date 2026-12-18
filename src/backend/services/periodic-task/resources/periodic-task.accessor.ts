@@ -414,6 +414,8 @@ function buildDispatchedTaskData(task: PeriodicTask, dispatchedAt: Date) {
 
 interface CreatePeriodicTaskInput {
   runOnCreate?: boolean;
+  /** Defaults to true. A task created disabled never runs until someone enables it. */
+  isEnabled?: boolean;
   projectId: string;
   name: string;
   prompt: string;
@@ -514,6 +516,7 @@ export const periodicTaskAccessor = {
         scheduledTime: input.scheduledTime ?? null,
         timezone: input.timezone ?? null,
         scheduledDayOfMonth,
+        isEnabled: input.isEnabled ?? true,
         nextRunAt:
           input.runOnCreate === false
             ? computeFirstRunAfter(

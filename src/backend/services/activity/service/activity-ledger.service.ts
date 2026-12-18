@@ -15,6 +15,7 @@ import {
   type TurnIntervention,
 } from '@/shared/activity-ledger';
 import type { Prisma } from '@prisma-gen/client';
+import { ActivityReportService } from './activity-report.service';
 import { commandSignatures, MAX_SIGNATURES_PER_TURN } from './command-signature';
 
 const logger = createLogger('activity-ledger');
@@ -67,6 +68,8 @@ function cap(text: string, max: number): string {
 
 /** Records prompts, turns and workspace identity. Every method is best effort and never throws. */
 export class ActivityLedgerService {
+  /** Read side for the Chief of Staff tools. */
+  readonly reports = new ActivityReportService();
   private ports: ActivityLedgerPorts | null = null;
   private readonly openTurns = new Map<string, ActivityTurnHandle>();
   private epoch = 0;
