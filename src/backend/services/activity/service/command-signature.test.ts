@@ -118,4 +118,9 @@ describe('commandSignatures', () => {
       'git rev-parse',
     ]);
   });
+
+  it('keeps only the name of a program that shares a name with an object property', () => {
+    expect(commandSignatures('constructor prototype x')).toEqual(['constructor']);
+    expect(commandSignatures('toString valueOf')).toEqual(['toString']);
+  });
 });

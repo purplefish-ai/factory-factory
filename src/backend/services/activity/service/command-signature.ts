@@ -150,7 +150,7 @@ function signatureOfSegment(segment: string): string | null {
     return null;
   }
   // Only words in the program's fixed list are kept, to two levels; everything else is dropped.
-  const known = COMMAND_SUBCOMMANDS[tool];
+  const known = Object.hasOwn(COMMAND_SUBCOMMANDS, tool) ? COMMAND_SUBCOMMANDS[tool] : undefined;
   const kept: string[] = [tool];
   const first = words[0];
   if (known && first && Object.hasOwn(known, first)) {

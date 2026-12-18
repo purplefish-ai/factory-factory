@@ -123,7 +123,7 @@ class WorkspaceDetailReadAccessor {
         creationSource: true,
         createdAt: true,
         project: { select: { name: true } },
-        prs: { where: { detachedAt: null }, select: { url: true, state: true } },
+        prs: { select: { url: true, state: true } },
       },
     });
   }

@@ -20,7 +20,10 @@ it('records the run result, then the activity snapshot, inside the delete transa
   const snapshotDeletedWorkspace = vi.fn().mockResolvedValue(undefined);
   const tx = {} as never;
   await createWorkspaceDeletionCapture({ snapshotDeletedWorkspace })(tx, snapshot);
-  expect(captureWorkspace).toHaveBeenCalledOnce();
+  expect(captureWorkspace).toHaveBeenCalledExactlyOnceWith(
+    tx,
+    expect.objectContaining({ workspaceId: 'w1', projectId: 'p1', originRunId: null })
+  );
   expect(snapshotDeletedWorkspace).toHaveBeenCalledExactlyOnceWith(tx, snapshot);
   expect(captureWorkspace).toHaveBeenCalledBefore(snapshotDeletedWorkspace);
 });

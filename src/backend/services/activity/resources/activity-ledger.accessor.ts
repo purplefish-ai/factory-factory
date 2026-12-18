@@ -47,7 +47,7 @@ export interface WorkspaceActivityRow {
 type Client = Prisma.TransactionClient | typeof prisma;
 
 export const activityLedgerAccessor = {
-  /** Idempotent on (origin, sourceRef): the first row wins. Says whether this call inserted it. */
+  /** Idempotent on (sessionId, origin, sourceRef): the first row wins. Says whether this call inserted it. */
   async recordPrompt(
     row: PromptRow,
     client: Client = prisma
