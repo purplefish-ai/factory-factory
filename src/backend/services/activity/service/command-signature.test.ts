@@ -25,11 +25,32 @@ describe('commandSignatures', () => {
     expect(commandSignatures('ssh deploy-box')).toEqual(['ssh']);
   });
 
-  it('keeps subcommand words only for known multi-command tools and only if they look like one', () => {
-    expect(commandSignatures('git checkout feature-x')).toEqual(['git checkout feature-x']);
-    expect(commandSignatures('git checkout Feature_X')).toEqual(['git checkout']);
+  it('keeps only listed subcommands, to two levels, and drops everything else', () => {
+    expect(commandSignatures('git checkout feature-x')).toEqual(['git checkout']);
+    expect(commandSignatures('git rebase origin/main')).toEqual(['git rebase']);
+    expect(commandSignatures('pnpm test')).toEqual(['pnpm test']);
+    expect(commandSignatures('gh pr create --title x')).toEqual(['gh pr create']);
+    expect(commandSignatures('gh auth login --with-token')).toEqual(['gh auth login']);
     expect(commandSignatures('docker compose up -d')).toEqual(['docker compose up']);
-    expect(commandSignatures('kubectl get pods')).toEqual(['kubectl get pods']);
+    expect(commandSignatures('kubectl get pods')).toEqual(['kubectl get']);
+    expect(commandSignatures('kubectl rollout status deploy/api')).toEqual([
+      'kubectl rollout status',
+    ]);
+  });
+
+  it('never keeps a token or name that merely looks like a subcommand', () => {
+    expect(commandSignatures('cargo login abc123def')).toEqual(['cargo login']);
+    expect(commandSignatures('docker run myimage')).toEqual(['docker run']);
+    expect(commandSignatures('git remote add origin-secret-name')).toEqual(['git remote']);
+    expect(commandSignatures('gh pr hunter2')).toEqual(['gh pr']);
+    expect(commandSignatures('npx some-secret-package')).toEqual(['npx']);
+    expect(commandSignatures('make deploy-prod-key')).toEqual(['make']);
+    expect(commandSignatures('pnpm run my-secret-script')).toEqual(['pnpm run']);
+  });
+
+  it('splits on a single & and parses backtick substitutions', () => {
+    expect(commandSignatures('git fetch & git status')).toEqual(['git fetch', 'git status']);
+    expect(commandSignatures('echo `git rev-parse HEAD`')).toEqual(['echo', 'git rev-parse']);
   });
 
   it('drops env prefixes, flags, paths, numbers and quoted strings', () => {

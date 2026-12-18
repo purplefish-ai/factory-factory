@@ -442,3 +442,77 @@ describe('drain', () => {
     expect((await db.prisma.activityTurn.findFirstOrThrow()).outcome).toBe('COMPLETED');
   });
 });
+
+describe('deleted workspaces', () => {
+  it('snapshots identity and PR facts inside the delete, without archivedAt', async () => {
+    const ledger = makeLedger();
+    await db.prisma.$transaction((tx) =>
+      ledger.snapshotDeletedWorkspace(tx, {
+        workspaceId: 'gone',
+        projectId: 'p1',
+        projectName: 'Example',
+        name: 'Never archived',
+        creationSource: 'MANUAL',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        prs: [{ url: 'https://example.test/pr/9', state: 'OPEN' }],
+      })
+    );
+    const row = await db.prisma.workspaceActivity.findUniqueOrThrow({
+      where: { workspaceId: 'gone' },
+    });
+    expect(row.archivedAt).toBeNull();
+    expect(row.name).toBe('Never archived');
+    expect(row.prFacts).toEqual([{ url: 'https://example.test/pr/9', state: 'OPEN' }]);
+  });
+
+  it('never fails the delete when the snapshot cannot be written', async () => {
+    const ledger = makeLedger();
+    const broken = {
+      workspaceActivity: {
+        updateMany: () => Promise.reject(new Error('disk full')),
+        findUnique: () => Promise.reject(new Error('disk full')),
+      },
+    };
+    await expect(
+      ledger.snapshotDeletedWorkspace(broken as never, {
+        workspaceId: 'gone',
+        projectId: 'p1',
+        projectName: 'Example',
+        name: 'n',
+        creationSource: 'MANUAL',
+        createdAt: new Date(),
+        prs: [],
+      })
+    ).resolves.toBeUndefined();
+  });
+
+  it('gives two prompts of one session sharing a message id one row, and other sessions their own', async () => {
+    const ledger = makeLedger();
+    for (const sessionId of ['s1', 's1', 's2']) {
+      const handle = ledger.beginTurn({
+        sessionId,
+        workspaceId: 'w1',
+        provenance: [{ origin: 'HUMAN', sourceRef: 'shared-id', text: 'hi' }],
+        now: new Date('2026-03-01T00:00:00Z'),
+      });
+      await settle(handle);
+    }
+    expect(await db.prisma.activityPrompt.count()).toBe(2);
+  });
+
+  it('starts consecutive turns of one session at distinct times', async () => {
+    const ledger = makeLedger();
+    const send = (ref: string) =>
+      ledger.beginTurn({
+        sessionId: 's1',
+        workspaceId: 'w1',
+        provenance: [{ origin: 'HUMAN', sourceRef: ref, text: ref }],
+      });
+    const a = send('a');
+    const b = send('b');
+    expect(a?.startedAt.getTime()).toBeLessThan(b?.startedAt.getTime() ?? 0);
+    await settle(a);
+    await settle(b);
+    expect(await db.prisma.activityTurn.count()).toBe(2);
+  });
+});

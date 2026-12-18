@@ -7,7 +7,12 @@ export type WorkspaceDeletionCapture = (
     workspaceId: string;
     projectId: string;
     originRunId: string | null;
-    prs: { url: string; number: number | null }[];
+    /** Identity for the activity ledger, which keeps it after the rows go. */
+    name: string;
+    projectName: string;
+    creationSource: string;
+    createdAt: Date;
+    prs: { url: string; number: number | null; state: string }[];
   }
 ) => Promise<void>;
 

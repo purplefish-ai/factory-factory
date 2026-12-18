@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createLogger } from '@/backend/services/logger.service';
 import { SessionPromptNotSentError } from '@/backend/services/session';
 import type { PromptProvenance } from '@/shared/activity-ledger';
@@ -22,7 +23,7 @@ export function slackFollowupSender(
       [
         {
           origin: 'SYSTEM',
-          sourceRef: `slack-followup-${sessionId}-${Date.now()}`,
+          sourceRef: `slack-followup-${randomUUID()}`,
           text: 'Slack follow-up',
         },
       ],

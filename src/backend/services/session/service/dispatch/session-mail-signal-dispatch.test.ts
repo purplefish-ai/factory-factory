@@ -151,7 +151,7 @@ it('steers only the owned body-free mail signal and settles its receipt separate
   expect(h.steerSessionMessage).toHaveBeenCalledExactlyOnceWith(
     'session',
     signal.text,
-    expect.any(Array),
+    [{ origin: 'MAIL', sourceRef: signal.id, text: 'workspace mail' }],
     expect.objectContaining({
       preserveRuntimeOnTimeout: true,
     })
@@ -559,11 +559,9 @@ it('hands an idle native-steer fallback to ordinary dispatch without dropping it
   });
   const signal = sessionDomainService.peekNextMessage('session')!;
   await h.dispatcher.steerWorkspaceMailSignal('session', signal.id);
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
-    'session',
-    signal.text,
-    expect.any(Array)
-  );
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', signal.text, [
+    { origin: 'MAIL', sourceRef: signal.id, text: 'workspace mail' },
+  ]);
   expect(h.notificationPort.settleWake).toHaveBeenCalledWith(h.wake);
 });
 
@@ -675,11 +673,9 @@ it('keeps unrelated queued work available while ambiguous mail waits for explici
   sessionDomainService.enqueue('session', { ...signal, id: 'ordinary', text: 'Human task' });
   h.runtimeManager.isSessionPromptInFlight.mockReturnValue(false);
   await h.dispatcher.tryDispatchNextMessage('session');
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
-    'session',
-    'Human task',
-    expect.any(Array)
-  );
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'Human task', [
+    { origin: 'HUMAN', sourceRef: expect.any(String), text: 'Human task' },
+  ]);
   expect(h.notifications.isMailSignalQuarantined(signal.id)).toBe(true);
 });
 

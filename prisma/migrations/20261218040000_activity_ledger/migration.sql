@@ -43,7 +43,7 @@ CREATE TABLE "WorkspaceActivity" (
 
 CREATE INDEX "ActivityPrompt_createdAt_idx" ON "ActivityPrompt"("createdAt");
 CREATE INDEX "ActivityPrompt_workspaceId_idx" ON "ActivityPrompt"("workspaceId");
-CREATE UNIQUE INDEX "ActivityPrompt_origin_sourceRef_key" ON "ActivityPrompt"("origin", "sourceRef");
+CREATE UNIQUE INDEX "ActivityPrompt_sessionId_origin_sourceRef_key" ON "ActivityPrompt"("sessionId", "origin", "sourceRef");
 CREATE INDEX "ActivityTurn_startedAt_idx" ON "ActivityTurn"("startedAt");
 CREATE INDEX "ActivityTurn_workspaceId_idx" ON "ActivityTurn"("workspaceId");
 CREATE UNIQUE INDEX "ActivityTurn_sessionId_startedAt_key" ON "ActivityTurn"("sessionId", "startedAt");

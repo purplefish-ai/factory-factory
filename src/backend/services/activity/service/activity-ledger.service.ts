@@ -14,6 +14,7 @@ import {
   type PromptSegment,
   type TurnIntervention,
 } from '@/shared/activity-ledger';
+import type { Prisma } from '@prisma-gen/client';
 import { commandSignatures, MAX_SIGNATURES_PER_TURN } from './command-signature';
 
 const logger = createLogger('activity-ledger');
@@ -65,6 +66,7 @@ export class ActivityLedgerService {
   private ports: ActivityLedgerPorts | null = null;
   private readonly openTurns = new Map<string, ActivityTurnHandle>();
   private epoch = 0;
+  private readonly lastStartMs = new Map<string, number>();
   private readonly inflight = new Set<Promise<void>>();
   private readonly facts = new Map<string, ActivityWorkspaceFacts | null>();
 
@@ -95,6 +97,13 @@ export class ActivityLedgerService {
     await jobRunner.stop(RETENTION_JOB);
   }
 
+  /** Turns of one session are identified by start time, so two never share a millisecond. */
+  private nextStart(sessionId: string): Date {
+    const ms = Math.max(Date.now(), (this.lastStartMs.get(sessionId) ?? 0) + 1);
+    this.lastStartMs.set(sessionId, ms);
+    return new Date(ms);
+  }
+
   /** Called when a prompt is about to be sent. Returns at once; writes happen behind it. */
   beginTurn(input: {
     sessionId: string;
@@ -109,7 +118,7 @@ export class ActivityLedgerService {
     const handle: ActivityTurnHandle = {
       sessionId,
       workspaceId,
-      startedAt: input.now ?? new Date(),
+      startedAt: input.now ?? this.nextStart(sessionId),
       segments: [...provenance],
       chain: Promise.resolve(),
       promptIds: [],
@@ -235,6 +244,46 @@ export class ActivityLedgerService {
    */
   async snapshotWorkspace(workspaceId: string, timeoutMs = 2000): Promise<void> {
     await this.bounded(workspaceId, timeoutMs, () => this.writeSnapshot(workspaceId, false));
+  }
+
+  /**
+   * Inside a workspace's deletion transaction: keeps who it was and its PR links (no `archivedAt`;
+   * it was never archived). Best effort: a failure is logged and the delete goes on.
+   */
+  async snapshotDeletedWorkspace(
+    tx: Prisma.TransactionClient,
+    workspace: {
+      workspaceId: string;
+      projectId: string;
+      projectName: string;
+      name: string;
+      creationSource: string;
+      createdAt: Date;
+      prs: Array<{ url: string; state: string }>;
+    }
+  ): Promise<void> {
+    try {
+      await activityLedgerAccessor.snapshotWorkspace(
+        {
+          workspaceId: workspace.workspaceId,
+          projectId: workspace.projectId,
+          projectName: workspace.projectName,
+          name: workspace.name,
+          creationSource: workspace.creationSource,
+          createdAt: workspace.createdAt,
+          archivedAt: null,
+          prFacts: workspace.prs.map(({ url, state }) => ({ url, state })),
+          finalizedAt: null,
+        },
+        tx
+      );
+    } catch (error) {
+      logger.warn('Activity snapshot failed; delete continues', {
+        workspaceId: workspace.workspaceId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    this.facts.delete(workspace.workspaceId);
   }
 
   /** After the archive committed: marks the workspace archived. The first write wins. */

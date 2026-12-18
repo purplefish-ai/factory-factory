@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { acpRuntimeManager } from '@/backend/services/session/service/acp';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import type {
@@ -79,7 +80,7 @@ export const sessionInterceptorBridge: SessionInterceptorBridge = {
     sessionService.sendSessionMessage(sessionId, message, [
       {
         origin: 'SYSTEM',
-        sourceRef: `interceptor-${sessionId}-${Date.now()}`,
+        sourceRef: `interceptor-${randomUUID()}`,
         text: 'interceptor',
       },
     ]),

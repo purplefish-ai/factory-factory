@@ -38,7 +38,7 @@ export interface PromptSegment {
 
 /**
  * Required on every prompt sent to an agent, so a new send path cannot skip recording.
- * An empty list is allowed only through `NO_PROMPT_PROVENANCE`, which says so explicitly.
+ * An empty list records nothing; production send paths always pass at least one segment.
  */
 export type PromptProvenance = readonly PromptSegment[];
 
