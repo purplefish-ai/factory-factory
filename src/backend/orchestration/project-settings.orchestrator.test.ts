@@ -26,6 +26,7 @@ const project: Project = {
   startupScriptCommand: 'pnpm dev',
   startupScriptPath: null,
   startupScriptTimeout: 60,
+  kind: 'CODE' as const,
   issueProvider: 'LINEAR',
   issueTrackerConfig: { linear },
   createdAt: new Date(0),
