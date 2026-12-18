@@ -355,10 +355,15 @@ its dependencies as ports through the domain bridges.
    rows (from provider history, marked as reconstructed) and logs drift against
    live data.
 
-**Command signatures.** Parse shell input properly: drop heredoc bodies, split
-on `|`, `&&`, `;`, keep the first one to three non-flag tokens, and drop paths,
-numbers, quoted strings and `VAR=value` prefixes. Store tool names and counts,
-never output or arguments.
+**Command signatures.** Parse shell input properly: drop heredoc bodies and
+command substitutions' contents, split on `|`, `||`, `&&`, `;` and newlines,
+skip shell keywords (`for`, `do`, `then`, `done`, `fi`, `if`, `while`) and
+`VAR=value` prefixes. Store the program name. Keep up to two following words
+only for an allowlist of multi-command tools (for example `git`, `gh`, `pnpm`,
+`docker`, `kubectl`, `cargo`) and only when they look like subcommands
+(lowercase letters, digits and hyphens). Any other word may be a secret
+(`echo hunter2`), so for every other program only its name is kept. Store tool
+names and counts, never output or arguments.
 
 **Time zone.** Store the user's time zone in user settings; reports group by
 local day.
