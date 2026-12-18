@@ -72,6 +72,7 @@ function stripQuoted(input: string): string {
   let out = '';
   let quote: '"' | "'" | null = null;
   let depth = 0;
+  let backtick = false;
   for (let i = 0; i < input.length; i++) {
     const ch = input[i] ?? '';
     const next = input[i + 1];
@@ -111,6 +112,12 @@ function stripQuoted(input: string): string {
       if (ch === '"') {
         quote = null;
         out += ' ';
+      } else if (ch === '`') {
+        // Backticks run commands inside double quotes just as `$(...)` does.
+        backtick = !backtick;
+        out += '\n';
+      } else if (backtick) {
+        out += ch;
       }
       continue;
     }

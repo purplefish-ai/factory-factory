@@ -427,3 +427,18 @@ describe('retention and clearing', () => {
     expect(await db.prisma.workspaceActivity.count()).toBe(0);
   });
 });
+
+describe('drain', () => {
+  it('waits for queued writes so shutdown does not lose the last prompt', async () => {
+    const ledger = makeLedger();
+    const handle = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'last', text: 'last prompt' }],
+    });
+    ledger.endTurn(handle, 'COMPLETED');
+    await ledger.drain();
+    expect(await db.prisma.activityPrompt.count({ where: { sourceRef: 'last' } })).toBe(1);
+    expect((await db.prisma.activityTurn.findFirstOrThrow()).outcome).toBe('COMPLETED');
+  });
+});

@@ -344,6 +344,15 @@ export const recoveryMetadataSchema = z
     ) {
       batchModels.forEach((model) => expected.delete(model));
     }
+    // Envelopes written before the activity ledger existed do not classify its models.
+    const activityModels = Object.keys(activityLedgerModelCoverage);
+    if (
+      (metadata.profile === questionResponsesRecoveryProfile ||
+        metadata.profile === promptRecoveryProfile) &&
+      !metadata.coverage.some(({ model }) => activityModels.includes(model))
+    ) {
+      activityModels.forEach((model) => expected.delete(model));
+    }
     // Earlier envelopes of this profile predate registered Claude accounts.
     if (
       metadata.profile === questionResponsesRecoveryProfile &&

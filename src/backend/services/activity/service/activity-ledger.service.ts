@@ -65,6 +65,7 @@ export class ActivityLedgerService {
   private ports: ActivityLedgerPorts | null = null;
   private readonly openTurns = new Map<string, ActivityTurnHandle>();
   private epoch = 0;
+  private readonly inflight = new Set<Promise<void>>();
   private readonly facts = new Map<string, ActivityWorkspaceFacts | null>();
 
   configure(ports: ActivityLedgerPorts): void {
@@ -309,12 +310,24 @@ export class ActivityLedgerService {
         await task();
       }
     };
-    handle.chain = handle.chain.then(guarded).catch((error) => {
+    const next = handle.chain.then(guarded).catch((error) => {
       logger.warn('Activity ledger write failed', {
         sessionId: handle.sessionId,
         error: error instanceof Error ? error.message : String(error),
       });
     });
+    handle.chain = next;
+    this.inflight.add(next);
+    void next.then(() => this.inflight.delete(next));
+  }
+
+  /** Waits for queued writes; shutdown calls this after sessions stop and before SQLite closes. */
+  async drain(): Promise<void> {
+    // Turn-end work is deferred by a microtask; let it queue its write first.
+    await Promise.resolve();
+    while (this.inflight.size > 0) {
+      await Promise.allSettled([...this.inflight]);
+    }
   }
 
   private async workspaceFacts(workspaceId: string): Promise<ActivityWorkspaceFacts | null> {

@@ -73,11 +73,10 @@ describe('session dispatcher queue and lifecycle coordination', () => {
 
     const dispatch = dispatcher.tryDispatchNextMessage('session');
     await sending.started;
-    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
-      'session',
-      'first\n\nsecond',
-      expect.any(Array)
-    );
+    expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'first\n\nsecond', [
+      { origin: 'HUMAN', sourceRef: first.id, text: 'first' },
+      { origin: 'HUMAN', sourceRef: second.id, text: 'second' },
+    ]);
     expect(configureQueuedMessage).toHaveBeenCalledWith('session', second);
     expect(sessionDomainService.getQueueLength('session')).toBe(0);
     expect(sessionDomainService.getTranscriptSnapshot('session').map(({ id }) => id)).toEqual([
@@ -109,7 +108,10 @@ describe('session dispatcher queue and lifecycle coordination', () => {
     expect(sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
       'session',
       'please fix these\n\n<!-- factory-factory-pr-event:batch -->\nPR #1 and PR #2 updates',
-      expect.any(Array)
+      [
+        { origin: 'HUMAN', sourceRef: human.id, text: 'please fix these' },
+        { origin: 'PR_EVENT', sourceRef: `pr-event-batch@${pr.timestamp}`, text: 'PR update' },
+      ]
     );
     expect(backgroundDelivery.complete).toHaveBeenCalledExactlyOnceWith(pr);
     expect(sessionDomainService.getQueueLength('session')).toBe(0);

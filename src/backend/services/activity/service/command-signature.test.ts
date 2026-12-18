@@ -90,4 +90,11 @@ describe('commandSignatures', () => {
     const many = Array.from({ length: 500 }, () => 'ls').join('\n');
     expect(commandSignatures(many).length).toBe(200);
   });
+
+  it('keeps backtick substitutions inside double quotes', () => {
+    expect(commandSignatures('echo "head: `git rev-parse` done"')).toEqual([
+      'echo',
+      'git rev-parse',
+    ]);
+  });
 });
