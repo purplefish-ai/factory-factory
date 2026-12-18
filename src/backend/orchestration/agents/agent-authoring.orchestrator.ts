@@ -55,7 +55,10 @@ async function targetProject(projectId: string, services: Services) {
     throw new ApplicationError('NOT_FOUND', 'Project not found.');
   }
   if (project.isArchived || project.kind === ProjectKind.CHIEF_OF_STAFF) {
-    throw new ApplicationError('PRECONDITION_FAILED', 'Choose an active code project.');
+    throw new ApplicationError(
+      'PRECONDITION_FAILED',
+      'Choose an active code project. cos_list_automation_sources and cos_propose_automation work only for an active project other than the Chief of Staff project.'
+    );
   }
   return project;
 }
