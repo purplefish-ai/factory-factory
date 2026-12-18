@@ -184,11 +184,11 @@ export const ToolSequenceGroup = memo(function ToolSequenceGroup({
     })
   );
   const archiveProposals = calls.flatMap((call) => {
-    const proposal =
+    const reference =
       call.result && !call.result.isError
         ? extractArchiveProposal(call.result.content, call.name)
         : null;
-    return proposal ? [{ key: call.id, proposal }] : [];
+    return reference ? [{ key: call.id, reference }] : [];
   });
   return (
     <div className="min-w-0">
@@ -243,8 +243,8 @@ export const ToolSequenceGroup = memo(function ToolSequenceGroup({
       {[...proposals].map(([key, reference]) => (
         <AgentProposalCard key={key} reference={reference} />
       ))}
-      {archiveProposals.map(({ key, proposal }) => (
-        <ArchiveProposalCard key={key} proposal={proposal} />
+      {archiveProposals.map(({ key, reference }) => (
+        <ArchiveProposalCard key={key} reference={reference} />
       ))}
     </div>
   );

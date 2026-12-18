@@ -548,14 +548,25 @@ class GitOpsService {
    *
    * `hasUnpushedCommits` counts commits reachable from HEAD that no
    * remote-tracking ref reaches. A repository with no remote therefore reports
-   * its commits as unpushed, which errs toward keeping the workspace.
+   * its commits as unpushed, which errs toward keeping the workspace. So does a
+   * squash-merged branch whose remote branch was deleted and pruned: its
+   * commits are on no remote ref, and the PR's recorded head is not read here.
+   *
+   * Submodule changes count as uncommitted. Ignored files are not looked at:
+   * archiving removes them, as a manual archive does.
    */
   async getUnsavedWork(
     worktreePath: string
   ): Promise<{ hasUncommitted: boolean | null; hasUnpushedCommits: boolean | null }> {
     const [status, unpushed] = await Promise.all([
       gitCommand(
-        ['--no-optional-locks', 'status', '--porcelain=v2', '--untracked-files=normal'],
+        [
+          '--no-optional-locks',
+          'status',
+          '--porcelain=v2',
+          '--untracked-files=normal',
+          '--ignore-submodules=none',
+        ],
         worktreePath
       ),
       gitCommand(['rev-list', '--count', 'HEAD', '--not', '--remotes'], worktreePath),

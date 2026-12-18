@@ -114,7 +114,13 @@ describe('gitOpsService', () => {
       hasUnpushedCommits: true,
     });
     expect(mockGitCommand).toHaveBeenCalledWith(
-      ['--no-optional-locks', 'status', '--porcelain=v2', '--untracked-files=normal'],
+      [
+        '--no-optional-locks',
+        'status',
+        '--porcelain=v2',
+        '--untracked-files=normal',
+        '--ignore-submodules=none',
+      ],
       '/tmp/w'
     );
     expect(mockGitCommand).toHaveBeenCalledWith(

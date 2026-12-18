@@ -105,6 +105,18 @@ describe('Chief of Staff MCP tools', () => {
     }
   });
 
+  it('refuses an idle threshold below one day', async () => {
+    await expect(
+      callChiefOfStaffTool(
+        'cos_propose_archive',
+        { workspaceIds: ['w'], idleForDays: 0 },
+        'http://x',
+        token
+      )
+    ).resolves.toMatchObject({ isError: true });
+    expect(mutation).not.toHaveBeenCalled();
+  });
+
   it('refuses archive tools without a grant', async () => {
     for (const name of ['cos_find_archive_candidates', 'cos_propose_archive']) {
       await expect(

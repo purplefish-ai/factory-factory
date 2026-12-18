@@ -40,7 +40,6 @@ function fixture() {
     hasUncommitted: path.includes('dirty'),
     hasUnpushedCommits: false,
   }));
-  const findByIdWithProject = vi.fn(async (id: string) => ({ id }));
   const archiveWorkspace = vi.fn(async () => undefined);
   const fleetForProject = vi.fn(async (projectId: string) =>
     projectId === 'p1'
@@ -49,6 +48,15 @@ function fixture() {
         ? [row('c', 10), { ...row('d', 0), lastActivityAt: null, gitStats: null }]
         : []
   );
+  // The database row of whichever project's fleet currently holds the workspace.
+  const findByIdWithProject = vi.fn(async (id: string) => {
+    for (const projectId of ['p1', 'p2']) {
+      if ((await fleetForProject(projectId)).some((entry) => entry.workspace.id === id)) {
+        return { id, projectId, project: { id: projectId, kind: 'CODE' } };
+      }
+    }
+    return null;
+  });
   const list = vi.fn().mockResolvedValue([
     { id: 'p1', name: 'One', kind: 'CODE' },
     { id: 'p2', name: 'Two', kind: 'CODE' },
@@ -331,12 +339,72 @@ describe('Chief of Staff tools transport', () => {
       });
     });
 
-    it('caps the IDs per click', async () => {
+    it('checks each workspace in its own slot, just before archiving it', async () => {
+      const f = fixture();
+      const busy = new Set<string>();
+      f.fleetForProject.mockImplementation(async (projectId: string) =>
+        projectId === 'p1'
+          ? ['w1', 'w2', 'w3', 'w4'].map((id) =>
+              busy.has(id)
+                ? { ...row(id, 30), derivedState: { kanbanColumn: 'WORKING', isWorking: true } }
+                : row(id, 30)
+            )
+          : []
+      );
+      // Three archives run at once, so w4 is checked only after one finishes.
+      // It becomes busy after the first archive, which a single up-front check
+      // of all four IDs would not see.
+      f.archiveWorkspace.mockImplementation(async () => {
+        busy.add('w4');
+      });
+      const result = await f.caller().confirmArchive({
+        workspaceIds: ['w1', 'w2', 'w3', 'w4'],
+        idleForDays: 14,
+      });
+      expect(result.results.find((r) => r.workspaceId === 'w4')).toMatchObject({
+        outcome: 'skipped',
+        reason: 'An agent session is running.',
+      });
+      expect(f.archiveWorkspace).toHaveBeenCalledTimes(3);
+    });
+
+    it('refuses an idle threshold below one day and caps the IDs per click', async () => {
       const f = fixture();
       const ids = Array.from({ length: 101 }, (_, i) => `w${i}`);
       await expect(
         f.caller().confirmArchive({ workspaceIds: ids, idleForDays: 14 })
       ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      await expect(
+        f.caller().confirmArchive({ workspaceIds: ['a'], idleForDays: 0 })
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      await expect(
+        f.caller(f.authorization).proposeArchive({ workspaceIds: ['a'], idleForDays: 0 })
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    });
+
+    it('describes the IDs a card names from the server, not from tool text', async () => {
+      const f = fixture();
+      const described = await f.caller().describeArchive({
+        workspaceIds: ['a', 'b', 'unknown'],
+        idleForDays: 14,
+      });
+      expect(described.items).toMatchObject([
+        { workspaceId: 'a', name: 'Workspace a', projectName: 'One' },
+      ]);
+      expect(described.rejected.map((item) => item.workspaceId).sort()).toEqual(['b', 'unknown']);
+      expect(f.archiveWorkspace).not.toHaveBeenCalled();
+    });
+
+    it('never archives a Chief of Staff workspace named by ID', async () => {
+      const f = fixture();
+      f.findByIdWithProject.mockResolvedValueOnce({
+        id: 'a',
+        projectId: 'cos',
+        project: { id: 'cos', kind: 'CHIEF_OF_STAFF' },
+      } as never);
+      const result = await f.caller().confirmArchive({ workspaceIds: ['a'], idleForDays: 14 });
+      expect(result.results[0]).toMatchObject({ outcome: 'skipped' });
+      expect(f.archiveWorkspace).not.toHaveBeenCalled();
     });
 
     it('never loads the Chief of Staff project', async () => {

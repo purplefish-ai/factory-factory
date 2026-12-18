@@ -2,8 +2,22 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ArchiveProposalEditor } from './archive-proposal-card';
+import { ArchiveProposalCard, ArchiveProposalEditor } from './archive-proposal-card';
 import { archiveProposalFixture } from './archive-proposal.fixture';
+
+const { describeQuery, confirmMutation } = vi.hoisted(() => ({
+  describeQuery: vi.fn(),
+  confirmMutation: vi.fn(),
+}));
+vi.mock('@/client/data/trpc', () => ({
+  trpc: {
+    useUtils: () => ({ workspace: { listForProject: { invalidate: vi.fn() } } }),
+    chiefOfStaff: {
+      describeArchive: { useQuery: (...args: unknown[]) => describeQuery(...args) },
+      confirmArchive: { useMutation: () => ({ mutateAsync: confirmMutation }) },
+    },
+  },
+}));
 
 let root: Root;
 beforeEach(() => {
@@ -35,7 +49,7 @@ it('lists each workspace with its evidence and rejected IDs, and archives nothin
   await render(onConfirm);
   expect(document.body.textContent).toContain('Fix login redirect');
   expect(document.body.textContent).toContain(
-    'Working tree is clean and every commit is on a remote.'
+    'Working tree is clean and every commit is on a remote. Ignored files are not kept.'
   );
   expect(document.body.textContent).toContain('ws-3: Has uncommitted changes.');
   expect(button()?.textContent).toBe('Archive 2 workspaces');
@@ -60,4 +74,52 @@ it('shows a failed request and keeps the button', async () => {
   await click(button());
   expect(document.body.textContent).toContain('offline');
   expect(button()).not.toBeNull();
+});
+
+it('states the idle threshold in the header', async () => {
+  await render(vi.fn());
+  expect(document.querySelector('section')?.textContent).toContain('idle for at least 14 days');
+});
+
+it('shows what the server describes and confirms only those IDs', async () => {
+  // The tool result may have claimed other names; the card never sees them.
+  describeQuery.mockReturnValue({
+    error: null,
+    isFetching: false,
+    refetch: vi.fn(),
+    data: {
+      ...archiveProposalFixture,
+      items: [{ ...archiveProposalFixture.items[0], name: 'Name from the server' }],
+    },
+  });
+  confirmMutation.mockResolvedValue({ results: [] });
+  await act(async () => {
+    root.render(
+      createElement(ArchiveProposalCard, {
+        reference: { idleForDays: 14, workspaceIds: ['ws-1', 'ws-9'] },
+      })
+    );
+  });
+  expect(describeQuery).toHaveBeenCalledWith(
+    { idleForDays: 14, workspaceIds: ['ws-1', 'ws-9'] },
+    expect.anything()
+  );
+  expect(document.body.textContent).toContain('Name from the server');
+  await click(button());
+  expect(confirmMutation).toHaveBeenCalledWith({ workspaceIds: ['ws-1'], idleForDays: 14 });
+});
+
+it('reports a proposal the server could not describe', async () => {
+  describeQuery.mockReturnValue({
+    error: { message: 'offline' },
+    isFetching: false,
+    refetch: vi.fn(),
+    data: undefined,
+  });
+  await act(async () => {
+    root.render(
+      createElement(ArchiveProposalCard, { reference: { idleForDays: 14, workspaceIds: ['ws-1'] } })
+    );
+  });
+  expect(document.body.textContent).toContain("Couldn't load the archive proposal");
 });
