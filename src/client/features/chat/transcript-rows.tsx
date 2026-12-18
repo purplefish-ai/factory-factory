@@ -244,6 +244,7 @@ export function TranscriptRows({
           !!layout.queuedPRUpdate ||
           !!display.promptReview?.attempts.length ||
           !!display.promptReview?.missing.length ||
+          !!display.promptReview?.failure ||
           !!display.promptReview?.hold ||
           !!display.promptReview?.error
         }

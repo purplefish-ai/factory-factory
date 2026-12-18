@@ -12,6 +12,7 @@ import { type AgentSession, type HumanSubmission, Prisma } from '@prisma-gen/cli
 import {
   cancelledFailure,
   nextFailure,
+  readDeliveryHead,
   settledFailure,
   retryFailure,
   isDeliveryHold,
@@ -783,12 +784,12 @@ export async function arm(
   return id;
 }
 
-export async function observe(attemptId: string, evidence: DeliveryEvidence): Promise<void> {
+export async function observe(attemptId: string, evidence: DeliveryEvidence) {
   const { sessionId, kind, source } = evidence;
   if (kind === 'unknown') {
     return;
   } // The pre-send transaction already reserved this state.
-  await promptTransaction(async (tx) => {
+  return promptTransaction(async (tx) => {
     const attempt = await tx.promptAttempt.findUnique({
       where: { sessionId_id: { sessionId, id: attemptId } },
     });
@@ -817,7 +818,8 @@ export async function observe(attemptId: string, evidence: DeliveryEvidence): Pr
         data: { disposition: 'cancelled', revision: { increment: 1 } },
       });
     }
-    await tx.humanSubmission.updateMany({
+    const updatedRows = await tx.humanSubmission.updateManyAndReturn({
+      select: { messageId: true, revision: true, generation: true },
       where: { sessionId, attemptId, disposition: 'claimed' },
       data: {
         disposition: unsent ? 'queued' : 'settled',
@@ -837,6 +839,7 @@ export async function observe(attemptId: string, evidence: DeliveryEvidence): Pr
         }),
       },
     });
+    return unsent ? updatedRows : undefined;
   });
 }
 
@@ -862,33 +865,15 @@ export function deferDelivery(
   message: QueuedMessage,
   code: 'missing' | 'startup' | 'delivery'
 ) {
-  const generation = message.durable?.generation;
-  if (!generation) {
-    return;
-  }
   return prisma.$transaction(async (tx) => {
-    const authority = await tx.promptAuthority.findUnique({
-      where: {
-        sessionId,
-        generation,
-        hold: null,
-        attempts: { none: { outcome: 'unknown', decision: null } },
-      },
-      include: {
-        submissions: {
-          where: { disposition: 'queued' },
-          orderBy: [{ position: 'asc' }, { sequence: 'asc' }],
-          take: 1,
-        },
-      },
-    });
-    const head = authority?.submissions[0];
-    if (!authority || !head || head.messageId !== message.id || head.generation !== generation) {
+    const current = await readDeliveryHead(tx, sessionId, message);
+    if (!current) {
       return;
     }
-    const { failure, delay } = nextFailure(authority.deliveryFailure, message.id, code);
+    const { head, prior } = current;
+    const { failure, delay } = nextFailure(prior, message.id, code);
     await tx.humanSubmission.update({
-      where: { sequence: head.sequence },
+      where: { sequence: head.sequence, revision: head.revision, disposition: 'queued' },
       data: { retryAt: delay ? new Date(Date.now() + delay) : null },
     });
     await tx.promptAuthority.update({
@@ -960,7 +945,7 @@ export async function rebindWaitingPrompts(tx: Tx, sessionId: string) {
   const session = await tx.agentSession.findUniqueOrThrow({ where: { id: sessionId } });
   await tx.humanSubmission.updateMany({
     where: { sessionId, disposition: 'queued' },
-    data: { binding: promptBinding(session), retryAt: null },
+    data: { binding: promptBinding(session), retryAt: null, revision: { increment: 1 } },
   });
   // A second missing ID must pause, even if the replacement was never used.
   await tx.promptAuthority.update({

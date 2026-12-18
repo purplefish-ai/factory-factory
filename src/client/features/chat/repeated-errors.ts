@@ -1,7 +1,12 @@
 import { type GroupedMessageItem, type AgentMessage, isToolSequence } from '@/lib/chat-protocol';
 
-export type DisplayLifecycle = NonNullable<AgentMessage['lifecycle']> & {
-  repeats?: { count: number; lastAt: string };
+type Lifecycle = NonNullable<AgentMessage['lifecycle']>;
+export type DisplayLifecycle = Lifecycle & {
+  repeats?: {
+    count: number;
+    lastAt: string;
+    occurrences: Pick<Lifecycle, 'eventId' | 'timestamp'>[];
+  };
 };
 
 export function mergeRepeatedError(messages: GroupedMessageItem[], item: GroupedMessageItem) {
@@ -10,6 +15,8 @@ export function mergeRepeatedError(messages: GroupedMessageItem[], item: Grouped
     !previous ||
     isToolSequence(previous) ||
     isToolSequence(item) ||
+    previous.source !== item.source ||
+    previous.subagentId !== item.subagentId ||
     previous.message?.type !== 'session_lifecycle' ||
     item.message?.type !== 'session_lifecycle'
   ) {
@@ -25,10 +32,16 @@ export function mergeRepeatedError(messages: GroupedMessageItem[], item: Grouped
   ) {
     return false;
   }
+  // Only the layout's copy owns this array. Append in place so a long burst
+  // takes linear time and the original transcript events stay untouched.
+  const occurrences = first.repeats?.occurrences ?? [
+    { eventId: first.eventId, timestamp: first.timestamp },
+  ];
+  occurrences.push({ eventId: next.eventId, timestamp: next.timestamp });
   // Retain the first key so an open disclosure stays open during live updates.
   const lifecycle: DisplayLifecycle = {
     ...first,
-    repeats: { count: (first.repeats?.count ?? 1) + 1, lastAt: next.timestamp },
+    repeats: { count: occurrences.length, lastAt: next.timestamp, occurrences },
   };
   messages[messages.length - 1] = {
     ...previous,

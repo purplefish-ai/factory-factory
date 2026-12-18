@@ -64,6 +64,37 @@ it('keeps inline tasks visible alongside sub-agent history recovery', () => {
   }
 });
 
+it.each([
+  ['retrying', 'Retrying delivery…'],
+  ['recovered', 'Message sent'],
+] as const)('shows only the %s delivery status on an empty transcript', (state, label) => {
+  const harness = createHarness({
+    promptReview: {
+      attempts: [],
+      missing: [],
+      hold: null,
+      busy: false,
+      decide: vi.fn(),
+      discard: vi.fn(),
+      replace: vi.fn(),
+      failure: {
+        messageId: 'first',
+        code: 'startup',
+        count: 1,
+        state,
+        firstAt: '2026-12-17T12:00:00Z',
+        lastAt: '2026-12-17T12:00:00Z',
+      },
+    },
+  });
+  try {
+    expect(harness.container.textContent).toContain(label);
+    expect(harness.container.textContent).not.toContain('Ready to start');
+  } finally {
+    harness.cleanup();
+  }
+});
+
 it('shows the duplicate warning and sends the displayed attempt revision', () => {
   const attempt = {
     id: 'a',

@@ -200,7 +200,14 @@ export async function dispatchCollectedBatch(input: {
         );
         const first = messages.find((message) => message.durable);
         if (!stopped && first && error instanceof PromptGateError) {
-          const failure = await deferDelivery(input.sessionId, first, 'delivery');
+          // A gate can fail before the claim or after it. In the latter case, only
+          // the revision released by this attempt is eligible, even if an edit races us.
+          const released = error.released?.find((row) => row.messageId === first.id);
+          const retry =
+            released && first.durable && released.generation === first.durable.generation
+              ? { ...first, durable: { ...first.durable, revision: released.revision } }
+              : first;
+          const failure = await deferDelivery(input.sessionId, retry, 'delivery');
           if (failure?.delay) {
             input.scheduleRetry?.(failure.delay);
           }

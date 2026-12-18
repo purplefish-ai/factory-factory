@@ -37,7 +37,7 @@ export type AcpPromptObservation = {
   ambiguous(): Promise<void>;
   steeringOutcome?(outcome: 'injected' | 'promptRequired'): Promise<void>;
   /** This observer can release a claim when we prove the RPC was never entered. */
-  unsent?(): Promise<void>;
+  unsent?(cause?: unknown): Promise<void>;
 };
 
 export type ObservedAcpPrompt = {
@@ -112,7 +112,7 @@ export class AcpPromptController {
       if (observation && sendingRecorded && !terminalRecorded) {
         // Failed evidence writes must not release the initial-delivery fence.
         const settle =
-          !invoked && observation.unsent ? observation.unsent() : observation.ambiguous();
+          !invoked && observation.unsent ? observation.unsent(error) : observation.ambiguous();
         await settle.catch(() => {
           logger.warn('Initial delivery ambiguity persistence failed', { sessionId });
         });

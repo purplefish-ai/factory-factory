@@ -123,6 +123,7 @@ export function isMethodNotFoundError(error: unknown): boolean {
 export class MissingConversationError extends Error {
   constructor(cause: unknown) {
     super('Conversation unavailable.', { cause });
+    this.name = 'MissingConversationError';
   }
 }
 

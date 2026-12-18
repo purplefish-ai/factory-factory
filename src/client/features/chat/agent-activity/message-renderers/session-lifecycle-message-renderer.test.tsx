@@ -177,6 +177,22 @@ describe('SessionLifecycleMessageRenderer', () => {
   });
 });
 
+it('keeps identical failures from different owners separate', () => {
+  const message = lifecycleMessage('PROVIDER_ERROR', 'Delivery failed');
+  const first = {
+    id: 'first',
+    source: 'agent' as const,
+    subagentId: 'a',
+    timestamp: message.lifecycle.timestamp,
+    order: 1,
+    message,
+  };
+  const next = { ...first, id: 'next', order: 2 };
+  expect(mergeRepeatedError([first], { ...next, subagentId: 'b' })).toBe(false);
+  expect(mergeRepeatedError([first], { ...next, source: 'user' })).toBe(false);
+  expect(mergeRepeatedError([first], { ...next, subagentId: undefined })).toBe(false);
+});
+
 it('collapses a live or replayed burst without changing its first key or source events', () => {
   const first = lifecycleMessage('PROVIDER_ERROR', 'Delivery failed');
   const messages: GroupedMessageItem[] = [
@@ -206,7 +222,17 @@ it('collapses a live or replayed burst without changing its first key or source 
   }
   expect(first.lifecycle).not.toHaveProperty('repeats');
   expect(messages).toMatchObject([
-    { id: 'first', message: { lifecycle: { repeats: { count: 91 } } } },
+    {
+      id: 'first',
+      message: {
+        lifecycle: {
+          repeats: {
+            count: 91,
+            lastAt: new Date(Date.parse(first.lifecycle.timestamp) + 910).toISOString(),
+          },
+        },
+      },
+    },
   ]);
   const row = messages[0];
   if (!row || !('message' in row) || !row.message) {
@@ -237,5 +263,11 @@ it('collapses a live or replayed burst without changing its first key or source 
   flushSync(() => container.querySelector('button')?.click());
   expect(container.textContent).toContain('First');
   expect(container.textContent).toContain('Last');
+  const occurrences = container.querySelectorAll('[aria-label="Error occurrences"] li');
+  expect(occurrences).toHaveLength(91);
+  expect(occurrences[44]?.querySelector('code')?.textContent).toBe('45');
+  expect(occurrences[44]?.querySelector('time')?.dateTime).toBe(
+    new Date(Date.parse(first.lifecycle.timestamp) + 450).toISOString()
+  );
   root.unmount();
 });

@@ -88,10 +88,20 @@ function ErrorLifecycleRow({
           </p>
         )}
         {expanded && repeats && (
-          <p className="text-xs">
-            First <Timestamp value={timestamp} format="datetime" precision="second" /> · Last{' '}
-            <Timestamp value={repeats.lastAt} format="datetime" precision="second" />
-          </p>
+          <div className="text-xs">
+            <p>
+              First <Timestamp value={timestamp} format="datetime" precision="second" /> · Last{' '}
+              <Timestamp value={repeats.lastAt} format="datetime" precision="second" />
+            </p>
+            <ol aria-label="Error occurrences" className="mt-1 max-h-32 overflow-y-auto">
+              {repeats.occurrences.map(({ eventId, timestamp: at }) => (
+                <li key={eventId} className="break-all">
+                  <Timestamp value={at} format="datetime" precision="second" title={at} />{' '}
+                  <code>{eventId}</code>
+                </li>
+              ))}
+            </ol>
+          </div>
         )}
         <DisclosureContent asChild>
           <p className="max-h-80 overflow-y-auto rounded-sm whitespace-pre-wrap focus-ring">

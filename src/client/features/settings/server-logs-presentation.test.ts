@@ -92,6 +92,16 @@ describe('logEntryRowIds', () => {
   it('tells identical entries apart', () => {
     expect(new Set(logEntryRowIds([entry('same'), entry('same')])).size).toBe(2);
   });
+
+  it('keeps the expanded group attached to its context when a repeat moves it first', () => {
+    const warning = { ...entry('same'), level: 'warn' };
+    const a = { ...warning, context: { session: 'a', data: [{ x: 1, y: 2 }] } };
+    const b = { ...warning, context: { session: 'b', data: [{ x: 1, y: 2 }] } };
+    const repeat = { ...warning, context: { data: [{ y: 2, x: 1 }], session: 'b' } };
+    const groups = groupLogEntries([repeat, a, b]);
+    expect(groups.map((group) => group.occurrences)).toEqual([[repeat, b], [a]]);
+    expect(logEntryRowIds([repeat, a])).toEqual(logEntryRowIds([a, b]).reverse());
+  });
 });
 
 describe('formatPageLabel', () => {

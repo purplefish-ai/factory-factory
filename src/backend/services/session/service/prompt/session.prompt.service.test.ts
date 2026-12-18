@@ -184,6 +184,7 @@ it('does not turn a missing delivery claim into a provider interruption or anoth
   const rejection = new PromptGateError('missing-attempt');
   h.runtimeManager.sendPrompt.mockRejectedValue(rejection);
   await expect(h.service.sendSessionMessage('session-1', 'First message')).rejects.toBe(rejection);
+  expect(h.runtimeManager.sendPrompt).toHaveBeenCalledOnce();
   expect(h.lifecycleEventService.record).not.toHaveBeenCalled();
   expect(h.promptTurnCompletionService.schedule).not.toHaveBeenCalled();
 });

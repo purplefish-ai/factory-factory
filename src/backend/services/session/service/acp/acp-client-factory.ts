@@ -559,10 +559,12 @@ export class AcpClientFactory {
         ? {
             kind: 'resume_fallback',
             previousProviderSessionId: storedId,
-            reason:
-              replacement?.reason ??
-              (agentCapabilities.loadSession === true ? 'load_failed' : 'load_unsupported'),
-            ...(replacement && { replacementRevision: replacement.revision }),
+            ...(replacement
+              ? { reason: replacement.reason, replacementRevision: replacement.revision }
+              : {
+                  reason:
+                    agentCapabilities.loadSession === true ? 'load_failed' : 'load_unsupported',
+                }),
           }
         : { kind: 'new' },
       configOptions: requireSessionConfigOptions(options.provider, 'newSession', sessionResult),

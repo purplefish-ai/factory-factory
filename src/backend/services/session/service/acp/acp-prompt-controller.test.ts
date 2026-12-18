@@ -223,7 +223,9 @@ describe('AcpPromptController', () => {
       controller.sendPrompt(sessionId, handle, prompt, 100, observation)
     ).rejects.toThrow('stale');
     expect(connection.prompt).not.toHaveBeenCalled();
-    expect(observation.unsent).toHaveBeenCalledOnce();
+    expect(observation.unsent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'stale' })
+    );
     expect(observation.ambiguous).not.toHaveBeenCalled();
   });
 

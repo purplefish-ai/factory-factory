@@ -45,6 +45,10 @@ it('replaces only a confirmed unused, missing conversation', async () => {
     reason: 'unused',
     replacementRevision: 7,
   });
+  expect(mocks.loadSession).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ sessionId: 'old' })
+  );
+  expect(mocks.loadSession).toHaveBeenCalledBefore(mocks.newSession);
   expect(mocks.newSession).toHaveBeenCalledOnce();
 });
 
@@ -57,9 +61,12 @@ it('honors explicit replacement without loading the old session', async () => {
 it.each([null, 'unused'] as const)(
   'pauses missing history when replacement is forbidden (%s)',
   async (permission) => {
-    await expect(restore(permission, missing, !!permission)).rejects.toBeInstanceOf(
-      MissingConversationError
-    );
+    const result = restore(permission, missing, !!permission);
+    await expect(result).rejects.toBeInstanceOf(MissingConversationError);
+    await expect(result).rejects.toMatchObject({
+      name: 'MissingConversationError',
+      cause: missing,
+    });
     expect(mocks.newSession).not.toHaveBeenCalled();
   }
 );

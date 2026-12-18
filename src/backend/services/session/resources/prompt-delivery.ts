@@ -1,3 +1,4 @@
+import type { QueuedMessage } from '@/shared/acp-protocol';
 import { DeliveryFailureSchema } from '@/shared/acp-protocol/protocol/chat-server-message-schema';
 import { Prisma } from '@prisma-gen/client';
 
@@ -50,4 +51,44 @@ export function settledFailure(value: Prisma.JsonValue, members: Prisma.JsonValu
 
 export function cancelledFailure(value: Prisma.JsonValue, messageId: string) {
   return DeliveryFailureSchema.safeParse(value).data?.messageId === messageId;
+}
+
+/** Check the oldest queued submission, even when a later row matches the dispatch. */
+export async function readDeliveryHead(
+  tx: Prisma.TransactionClient,
+  sessionId: string,
+  message: QueuedMessage
+) {
+  const { durable } = message;
+  if (!durable) {
+    return;
+  }
+  const authority = await tx.promptAuthority.findUnique({
+    where: {
+      sessionId,
+      generation: durable.generation,
+      hold: null,
+      attempts: { none: { outcome: 'unknown', decision: null } },
+    },
+    select: {
+      deliveryFailure: true,
+      submissions: {
+        where: { disposition: 'queued' },
+        orderBy: [{ position: 'asc' }, { sequence: 'asc' }],
+        take: 1,
+        select: { sequence: true, messageId: true, revision: true, generation: true },
+      },
+    },
+  });
+  const head = authority?.submissions[0];
+  if (
+    !authority ||
+    !head ||
+    head.messageId !== message.id ||
+    head.generation !== durable.generation ||
+    head.revision !== durable.revision
+  ) {
+    return;
+  }
+  return { head, prior: authority.deliveryFailure };
 }

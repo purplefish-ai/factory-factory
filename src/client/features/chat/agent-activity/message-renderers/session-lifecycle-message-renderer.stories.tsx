@@ -45,7 +45,15 @@ export const Http529Overload: Story = {
 const repeated = lifecycleMessage('PROVIDER_ERROR', 'The agent could not start.');
 const repeatedLifecycle = {
   ...repeated.lifecycle,
-  repeats: { count: 3, lastAt: '2026-07-30T12:22:26.353Z' },
+  repeats: {
+    count: 3,
+    lastAt: '2026-07-30T12:22:26.353Z',
+    occurrences: [
+      { eventId: repeated.lifecycle.eventId, timestamp: repeated.lifecycle.timestamp },
+      { eventId: 'second', timestamp: '2026-07-30T12:22:24.353Z' },
+      { eventId: 'third', timestamp: '2026-07-30T12:22:26.353Z' },
+    ],
+  },
 };
 export const RepeatedProviderError: Story = {
   args: { message: { ...repeated, lifecycle: repeatedLifecycle } },
@@ -54,6 +62,9 @@ export const RepeatedProviderError: Story = {
     await expect(canvas.getByText('×3')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Show full error' }));
     await expect(canvas.getByText(/First.*Last/)).toBeVisible();
+    await expect(canvas.getByRole('list', { name: 'Error occurrences' })).toHaveTextContent(
+      'second'
+    );
   },
 };
 

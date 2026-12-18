@@ -18,7 +18,7 @@ import { EventSessionFenceError } from '@/backend/services/session/service/event
 import { DEBUG_CHAT_WS } from '@/backend/services/session/service/logging/chat-websocket-debug';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import { MessageState, type QueuedMessage } from '@/shared/acp-protocol';
-import { humanDispatchGuard } from './human-attempt';
+import { humanDispatchGuard, refreshPrompts } from './human-attempt';
 import {
   acknowledgeSentBatch,
   publishDispatch,
@@ -619,6 +619,11 @@ export class SessionDispatchService {
       const started = await this.autoStartClientForQueue(dbSessionId, msg, guard);
       if (!started) {
         return msg.source ? { blocked: 'resume_failed' } : null;
+      }
+      // Replacement during startup invalidates the old selection. Collection
+      // will restart from the freshly projected queue if the head changed.
+      if (msg.durable) {
+        await refreshPrompts(dbSessionId);
       }
       client = this.lifecycle.startup.getSessionClient(dbSessionId);
     }

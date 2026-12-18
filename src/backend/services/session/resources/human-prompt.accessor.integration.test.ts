@@ -18,6 +18,7 @@ import {
   sessionAuthority,
   checkReplacement,
   deferDelivery,
+  editQueuedPrompts,
   recordConversation,
   resumeDelivery,
 } from './human-prompt.accessor';
@@ -458,17 +459,54 @@ it('rebinds an unused conversation once after restart and keeps the queue intact
   for (const row of rows) {
     expect(row).toMatchObject({
       binding: { providerSessionId: 'replacement' },
+      revision: 3,
       disposition: 'queued',
       retryAt: null,
     });
   }
-  expect(
-    await claim({
+  const afterRollover = (revision: number) =>
+    claim({
       ...call,
       source: { ...source, providerSessionId: 'replacement' },
-      members: call.members.map((m) => ({ ...m, revision: 2 })),
-    })
-  ).toBeTruthy();
+      members: call.members.map((m) => ({ ...m, revision })),
+    });
+  expect(await afterRollover(2)).toBeNull();
+  expect(await afterRollover(3)).toBeTruthy();
+});
+
+it('ignores a startup failure from before a queued edit', async () => {
+  await prepare(['first']);
+  const stale = await queuedHead();
+  expect(await editQueuedPrompts(sessionId, Date.now() + 1000, { planModeEnabled: true })).toBe(
+    true
+  );
+  const before = await sessionAuthority(db.prisma, sessionId);
+  expect(await deferDelivery(sessionId, stale, 'missing')).toBeUndefined();
+  expect(await sessionAuthority(db.prisma, sessionId)).toEqual(before);
+  expect(await readSubmission(db.prisma, { sessionId, messageId: 'first' })).toMatchObject({
+    revision: 1,
+    retryAt: null,
+    disposition: 'queued',
+  });
+});
+
+it('retries a gate refusal only at the revision released by that attempt', async () => {
+  const call = await prepare(['first']);
+  const original = await queuedHead();
+  const attemptId = await claim(call);
+  const released = await observe(attemptId!, {
+    sessionId,
+    source,
+    kind: 'unsent',
+    retryAt: new Date(),
+  });
+  expect(released).toEqual([{ messageId: 'first', revision: 2, generation: call.generation }]);
+  expect(await deferDelivery(sessionId, original, 'delivery')).toBeUndefined();
+  const current = await queuedHead();
+  expect(current.durable?.revision).toBe(released?.[0]?.revision);
+  expect(await deferDelivery(sessionId, current, 'delivery')).toEqual({ delay: 1000, count: 1 });
+  await editQueuedPrompts(sessionId, Date.now() + 1000, { planModeEnabled: true });
+  expect(await deferDelivery(sessionId, current, 'delivery')).toBeUndefined();
 });
 
 it('pauses a missing conversation until a current explicit choice and never moves uncertain work', async () => {
