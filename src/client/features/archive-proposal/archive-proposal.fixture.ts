@@ -20,7 +20,7 @@ const checks = (idle: number) => [
   {
     condition: 'NO_UNSAVED_WORK' as const,
     met: true,
-    detail: 'Working tree is clean and every commit is on a remote.',
+    detail: 'Working tree is clean and every commit is on a remote. Ignored files are not kept.',
   },
 ];
 

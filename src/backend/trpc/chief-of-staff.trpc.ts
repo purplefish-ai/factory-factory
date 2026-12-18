@@ -7,6 +7,7 @@ import {
 } from '@/backend/orchestration/chief-of-staff/archive-candidates.orchestrator';
 import {
   type ArchiveCandidate,
+  archiveProposalReferenceSchema,
   archiveProposalSchema,
   type ConfirmArchiveResult,
   confirmArchiveInputSchema,
@@ -140,6 +141,40 @@ async function evaluateIds(services: Services, ids: string[], idleForDays: numbe
   );
 }
 
+async function buildProposal(services: Services, ids: string[], idleForDays: number) {
+  const evaluated = await evaluateIds(services, ids, idleForDays);
+  return {
+    type: 'archive_proposal' as const,
+    idleForDays,
+    items: evaluated.flatMap((entry) => (entry.eligible ? [entry.candidate] : [])),
+    rejected: evaluated.flatMap((entry) =>
+      entry.eligible ? [] : [{ workspaceId: entry.id, reason: entry.reason }]
+    ),
+  };
+}
+
+/**
+ * One workspace's rule facts as they are now, or why it cannot be archived.
+ * Read per workspace, inside its archive slot, so the check is as close to the
+ * archive as the pipeline allows.
+ */
+async function freshArchiveFacts(services: Services, id: string) {
+  const workspace = await services.workspaceDataService.findByIdWithProject(id);
+  if (!workspace) {
+    return { reason: 'Workspace not found.' };
+  }
+  if (workspace.project.kind === ProjectKind.CHIEF_OF_STAFF) {
+    return { reason: 'Workspaces of the Chief of Staff project are never archived here.' };
+  }
+  const facts = (await loadArchiveFacts(services, workspace.projectId)).find(
+    (candidate) => candidate.workspaceId === id
+  );
+  if (!facts) {
+    return { reason: 'Workspace not found or not archivable.' };
+  }
+  return { workspace, facts };
+}
+
 export const chiefOfStaffRouter = router({
   findArchiveCandidates: trustedLocalProcedure
     .input(findArchiveCandidatesInputSchema)
@@ -180,21 +215,23 @@ export const chiefOfStaffRouter = router({
     .output(archiveProposalSchema)
     .mutation(async ({ ctx, input }) => {
       const { isCurrent } = authorize(ctx);
-      const evaluated = await evaluateIds(
+      const proposal = await buildProposal(
         ctx.appContext.services,
         input.workspaceIds,
         input.idleForDays
       );
       requireCurrent(isCurrent);
-      return {
-        type: 'archive_proposal' as const,
-        idleForDays: input.idleForDays,
-        items: evaluated.flatMap((entry) => (entry.eligible ? [entry.candidate] : [])),
-        rejected: evaluated.flatMap((entry) =>
-          entry.eligible ? [] : [{ workspaceId: entry.id, reason: entry.reason }]
-        ),
-      };
+      return proposal;
     }),
+
+  // What the card displays: the server's own current view of each workspace, so
+  // text in a tool result can never label a row. Read-only, for the card.
+  describeArchive: trustedLocalProcedure
+    .input(archiveProposalReferenceSchema)
+    .output(archiveProposalSchema)
+    .query(({ ctx, input }) =>
+      buildProposal(ctx.appContext.services, input.workspaceIds, input.idleForDays)
+    ),
 
   // Called by the confirmation card only. It takes no grant and no tool exposes
   // it; the rule is re-evaluated here, so the IDs it receives are requests, not
@@ -204,28 +241,31 @@ export const chiefOfStaffRouter = router({
     .output(confirmArchiveResultSchema)
     .mutation(async ({ ctx, input }) => {
       const services = ctx.appContext.services;
-      const evaluated = await evaluateIds(services, input.workspaceIds, input.idleForDays);
+      const deps = ruleDeps(services);
       const limit = createConcurrencyLimit(ARCHIVE_CONCURRENCY);
+      // Each ID is checked and archived in the same slot, so the last of 100 is
+      // not archived minutes after a check made at the start.
       const results = await Promise.all(
-        evaluated.map((entry) =>
+        [...new Set(input.workspaceIds)].map((workspaceId) =>
           limit(async (): Promise<ConfirmArchiveResult['results'][number]> => {
-            if (!entry.eligible) {
-              return { workspaceId: entry.id, outcome: 'skipped', reason: entry.reason };
-            }
             try {
-              const workspace = await services.workspaceDataService.findByIdWithProject(entry.id);
-              if (!workspace) {
-                return {
-                  workspaceId: entry.id,
-                  outcome: 'skipped',
-                  reason: 'Workspace not found.',
-                };
+              const fresh = await freshArchiveFacts(services, workspaceId);
+              if (!fresh.facts) {
+                return { workspaceId, outcome: 'skipped', reason: fresh.reason };
               }
-              await services.archiveWorkspace(workspace, {}, services);
-              return { workspaceId: entry.id, outcome: 'archived' };
+              const evaluation = await evaluateArchiveCandidate(
+                fresh.facts,
+                input.idleForDays,
+                deps
+              );
+              if (!evaluation.eligible) {
+                return { workspaceId, outcome: 'skipped', reason: evaluation.reason };
+              }
+              await services.archiveWorkspace(fresh.workspace, {}, services);
+              return { workspaceId, outcome: 'archived' };
             } catch (error) {
               return {
-                workspaceId: entry.id,
+                workspaceId,
                 outcome: 'failed',
                 error: error instanceof Error ? error.message : String(error),
               };

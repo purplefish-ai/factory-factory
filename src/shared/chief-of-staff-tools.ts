@@ -50,10 +50,13 @@ export const listFleetWorkspacesResultSchema = z.object({
 
 export const archiveIdleDaysDefault = 14;
 
+/** Archiving never applies to work from the last day, whatever the model asks. */
+export const archiveIdleDaysMin = 1;
+
 const idleDaysSchema = z
   .number()
   .int()
-  .min(0)
+  .min(archiveIdleDaysMin)
   .max(3650)
   .default(archiveIdleDaysDefault)
   .describe('A workspace must have had no activity for at least this many days.');
@@ -113,7 +116,7 @@ export const proposeArchiveInputSchema = z.strictObject({
  */
 export const archiveProposalSchema = z.object({
   type: z.literal('archive_proposal'),
-  idleForDays: z.number().int().min(0).max(3650),
+  idleForDays: z.number().int().min(archiveIdleDaysMin).max(3650),
   items: z.array(archiveCandidateSchema),
   /** Requested workspaces that do not qualify, with the first failed condition. */
   rejected: z.array(z.object({ workspaceId: z.string(), reason: z.string() })),
@@ -123,7 +126,7 @@ export type ArchiveProposal = z.infer<typeof archiveProposalSchema>;
 /** Input of the click-time procedure. Only the card calls it. */
 export const confirmArchiveInputSchema = z.object({
   workspaceIds: z.array(z.string().min(1)).min(1).max(ARCHIVE_MANY_MAX_IDS),
-  idleForDays: z.number().int().min(0).max(3650),
+  idleForDays: z.number().int().min(archiveIdleDaysMin).max(3650),
 });
 
 export const confirmArchiveResultSchema = z.object({
@@ -136,3 +139,13 @@ export const confirmArchiveResultSchema = z.object({
   ),
 });
 export type ConfirmArchiveResult = z.infer<typeof confirmArchiveResultSchema>;
+
+/**
+ * All the card takes from the model's tool result. Names, projects and
+ * evidence come from the server by ID, never from this text.
+ */
+export const archiveProposalReferenceSchema = z.object({
+  idleForDays: z.number().int().min(archiveIdleDaysMin).max(3650),
+  workspaceIds: z.array(z.string().min(1)).min(1).max(ARCHIVE_MANY_MAX_IDS),
+});
+export type ArchiveProposalReference = z.infer<typeof archiveProposalReferenceSchema>;

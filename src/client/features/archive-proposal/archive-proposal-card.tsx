@@ -1,9 +1,15 @@
 import { useState } from 'react';
+import { QueryState } from '@/client/components/query-state';
 import { StatusCallout } from '@/client/components/status-callout';
+import { STALE_TIME_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import type { ArchiveProposal, ConfirmArchiveResult } from '@/shared/chief-of-staff-tools';
+import type {
+  ArchiveProposal,
+  ArchiveProposalReference,
+  ConfirmArchiveResult,
+} from '@/shared/chief-of-staff-tools';
 
 type Props = {
   proposal: ArchiveProposal;
@@ -57,6 +63,10 @@ export function ArchiveProposalEditor({ proposal, onConfirm }: Props) {
       className="mt-2 space-y-3 rounded-lg border bg-card p-3 text-sm"
     >
       <h3 className="font-medium">Proposed archive</h3>
+      <p className="text-xs text-muted-foreground">
+        Workspaces idle for at least {proposal.idleForDays} day
+        {proposal.idleForDays === 1 ? '' : 's'}. Each is checked again when you click Archive.
+      </p>
       {proposal.items.length === 0 ? (
         <p className="text-muted-foreground">No workspace qualifies for archiving.</p>
       ) : (
@@ -122,19 +132,28 @@ export function ArchiveProposalEditor({ proposal, onConfirm }: Props) {
   );
 }
 
-/** Wired card for chat: confirms through the trusted-local procedure. */
-export function ArchiveProposalCard({ proposal }: { proposal: ArchiveProposal }) {
+/**
+ * Wired card for chat. It displays only what the server says about the IDs the
+ * tool named, and confirms through the trusted-local procedure.
+ */
+export function ArchiveProposalCard({ reference }: { reference: ArchiveProposalReference }) {
   const utils = trpc.useUtils();
+  const described = trpc.chiefOfStaff.describeArchive.useQuery(reference, {
+    meta: { errorToast: false },
+    staleTime: STALE_TIME_MS.none,
+  });
   const mutation = trpc.chiefOfStaff.confirmArchive.useMutation({
     meta: { errorToast: false },
   });
+  const idleForDays = reference.idleForDays;
   const onConfirm = async (workspaceIds: string[]) => {
-    const result = await mutation.mutateAsync({
-      workspaceIds,
-      idleForDays: proposal.idleForDays,
-    });
+    const result = await mutation.mutateAsync({ workspaceIds, idleForDays });
     await utils.workspace.listForProject.invalidate();
     return result;
   };
-  return <ArchiveProposalEditor proposal={proposal} onConfirm={onConfirm} />;
+  return (
+    <QueryState query={described} errorTitle="Couldn't load the archive proposal">
+      {(proposal) => <ArchiveProposalEditor proposal={proposal} onConfirm={onConfirm} />}
+    </QueryState>
+  );
 }

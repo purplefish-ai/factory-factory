@@ -111,7 +111,7 @@ async function checkUnsavedWork(
     met: found.length === 0,
     detail:
       found.length === 0
-        ? 'Working tree is clean and every commit is on a remote.'
+        ? 'Working tree is clean and every commit is on a remote. Ignored files are not kept.'
         : `Has ${found.join(' and ')}.`,
   };
 }
