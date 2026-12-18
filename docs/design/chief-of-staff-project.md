@@ -371,16 +371,17 @@ its dependencies as ports through the domain bridges.
    rows (from provider history, marked as reconstructed) and logs drift against
    live data.
 
-**Command signatures.** Parse shell input properly: drop heredoc bodies and the
-contents of command substitutions, both `$(…)` and backticks; split on `|`,
-`||`, `&`, `&&`, `;` and newlines; skip shell keywords (`for`, `do`, `then`,
-`done`, `fi`, `if`, `while`) and `VAR=value` prefixes. Store the program name. A
-following word is kept only if it appears in that tool's fixed subcommand list
-(for example `pr` and `create` for `gh`, `test` for `pnpm`, `rebase` for `git`),
-for at most two levels; any other word is dropped, because it may be a secret
-(`echo hunter2`, `cargo login <token>`). Words that look like subcommands but
-aren't on the list are dropped too. Subcommands from those lists are the only
-words kept: never arguments, paths, flags or output.
+**Command signatures.** Parse shell input properly: drop heredoc bodies; parse
+the contents of command substitutions, both `$(…)` and backticks, as commands of
+their own under the same rules (they really ran); split on `|`, `||`, `&`, `&&`,
+`;` and newlines; skip shell keywords (`for`, `do`, `then`, `done`, `fi`, `if`,
+`while`) and `VAR=value` prefixes. Store the program name. A following word is
+kept only if it appears in that tool's fixed subcommand list (for example `pr`
+and `create` for `gh`, `test` for `pnpm`, `rebase` for `git`), for at most two
+levels; any other word is dropped, because it may be a secret (`echo hunter2`,
+`cargo login <token>`). Words that look like subcommands but aren't on the list
+are dropped too. Subcommands from those lists are the only words kept: never
+arguments, paths, flags or output.
 
 **Time zone.** Store the user's time zone in user settings; reports group by
 local day.
