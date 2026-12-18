@@ -159,6 +159,9 @@ export async function reconcileActivity(
         continue;
       }
       const written = await backfill(ports, workspace, since, result, signal);
+      if (written === null) {
+        break;
+      }
       result.backfilled += 1;
       result.promptsWritten += written;
     }
@@ -175,7 +178,7 @@ async function backfill(
   since: Date,
   result: ReconcileResult,
   signal: AbortSignal
-): Promise<number> {
+): Promise<number | null> {
   const prompts = [];
   const turns = [];
   const sessions = [...workspace.sessions].sort(
@@ -190,6 +193,10 @@ async function backfill(
         workspaceId: workspace.id,
         error: error instanceof Error ? error.message : String(error),
       });
+    }
+    if (signal.aborted) {
+      // Stopped mid-read: the history was not seen, so the workspace must stay unscanned.
+      return null;
     }
     if (!history) {
       result.historyMissing += 1;

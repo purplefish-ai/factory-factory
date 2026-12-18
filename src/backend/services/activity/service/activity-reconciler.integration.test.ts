@@ -258,6 +258,8 @@ describe('reconcileActivity', () => {
     };
     const run = reconcile(hanging, controller.signal, NOW);
     setTimeout(() => controller.abort(), 20);
-    await expect(run).resolves.toBeDefined();
+    await expect(run).resolves.toMatchObject({ backfilled: 0, historyMissing: 0 });
+    // Cut short mid-read, so the workspace is left unscanned for the next run.
+    expect(await db.prisma.workspaceActivity.count({ where: { workspaceId: 'w8' } })).toBe(0);
   });
 });
