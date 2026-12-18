@@ -133,6 +133,9 @@ function untilAborted<T>(read: Promise<T>, signal: AbortSignal): Promise<T | nul
  * scanned only after every read and write for it succeeded, or its history is plainly gone; an
  * aborted or failed read leaves it for the next run.
  */
+/** Where the last drift check stopped, so successive runs look at different workspaces. */
+const driftCursor = { after: '' };
+
 export async function reconcileActivity(
   ports: ActivityReconcilerPorts,
   signal: AbortSignal,
@@ -195,9 +198,11 @@ export async function reconcileActivity(
       if (
         live.has(workspace.id) &&
         workspace.updatedAt >= recent &&
+        workspace.id > driftCursor.after &&
         driftChecks < MAX_DRIFT_CHECKS_PER_RUN
       ) {
         driftChecks += 1;
+        driftCursor.after = workspace.id;
         if (await checkDrift(ports, workspace, since, signal)) {
           result.drifted += 1;
         }
@@ -206,6 +211,10 @@ export async function reconcileActivity(
     if (page.length < PAGE_SIZE) {
       break;
     }
+  }
+  if (driftChecks === 0 && !signal.aborted) {
+    // Reached the end without finding one: start over from the first workspace next run.
+    driftCursor.after = '';
   }
   return result;
 }

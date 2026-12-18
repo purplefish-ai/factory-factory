@@ -77,4 +77,5 @@ it('rebuilds one prompt from a Codex rollout that records each message twice', a
   });
   expect(prompts.map((p) => p.text)).toEqual(['fix the build']);
   expect(turns).toHaveLength(1);
+  expect(turns[0]?.row.commandSigs).toEqual(['pnpm test']);
 });

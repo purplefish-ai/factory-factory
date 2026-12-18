@@ -178,3 +178,10 @@ export function commandSignatures(input: string): string[] {
   }
   return signatures;
 }
+
+/** `['bash', '-lc', 'pnpm test']` runs the script in its third element; otherwise the words are the command. */
+export function joinCommandArray(parts: unknown[]): string {
+  const words = parts.filter((part): part is string => typeof part === 'string');
+  const script = words.length >= 3 && /^-\w*c$/.test(words[1] ?? '') ? words[2] : undefined;
+  return script ?? words.join(' ');
+}

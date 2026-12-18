@@ -9,7 +9,7 @@ import {
   ACTIVITY_PROMPT_TEXT_CAP,
   type ActivityOrigin,
 } from '@/shared/activity-ledger';
-import { commandSignatures, MAX_SIGNATURES_PER_TURN } from './command-signature';
+import { commandSignatures, joinCommandArray, MAX_SIGNATURES_PER_TURN } from './command-signature';
 import { classifyHistoryUserMessage } from './history-origin';
 
 const SHELL_TOOL_NAMES =
@@ -66,7 +66,7 @@ function shellCommand(message: Extract<HistoryMessage, { type: 'tool_use' }>): s
   if (typeof value === 'string') {
     return value;
   }
-  return Array.isArray(value) ? value.filter((p) => typeof p === 'string').join(' ') : null;
+  return Array.isArray(value) ? joinCommandArray(value) : null;
 }
 
 interface OpenTurn {
