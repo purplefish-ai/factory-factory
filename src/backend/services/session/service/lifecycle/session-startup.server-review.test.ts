@@ -145,7 +145,11 @@ describe('server review startup ownership contracts', () => {
     expect(h.complete).toHaveBeenCalledOnce();
     expect(h.fail).not.toHaveBeenCalled();
     expect(h.runtimeManager.stopClient).not.toHaveBeenCalled();
-    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(h.session.id, 'Current prompt');
+    expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+      h.session.id,
+      'Current prompt',
+      expect.any(Array)
+    );
   });
 });
 

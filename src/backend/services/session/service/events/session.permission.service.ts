@@ -52,6 +52,20 @@ export class SessionPermissionService {
   private readonly getProviderSessionId?: SessionPermissionServiceDependencies['getProviderSessionId'];
   private readonly persistQuestionResponse?: SessionPermissionServiceDependencies['persistQuestionResponse'];
   private readonly acpPermissionBridges = new Map<string, AcpPermissionBridge>();
+  private interventionObserver:
+    | ((
+        sessionId: string,
+        intervention: {
+          kind: 'APPROVAL' | 'QUESTION';
+          toolName: string;
+          input: Record<string, unknown>;
+        }
+      ) => void)
+    | null = null;
+  /** Lets the activity ledger count approvals and questions. Persisted nowhere else for approvals. */
+  setInterventionObserver(observer: typeof this.interventionObserver): void {
+    this.interventionObserver = observer;
+  }
   /**
    * Outstanding user-facing requests per session, oldest first. Only the newest is the
    * session's pending interactive request; resolving it promotes the next one.
@@ -206,6 +220,15 @@ export class SessionPermissionService {
     };
 
     this.registerInteractiveRequest(sessionId, request);
+    try {
+      this.interventionObserver?.(sessionId, {
+        kind: isUserQuestion ? 'QUESTION' : 'APPROVAL',
+        toolName,
+        input: isUserQuestion ? {} : toolInput,
+      });
+    } catch {
+      // Observation must never affect the request.
+    }
   }
 
   private registerInteractiveRequest(sessionId: string, request: InteractiveRequest): void {

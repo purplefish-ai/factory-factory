@@ -211,6 +211,8 @@ function createBridgeServices(
     reconciliationService,
     sessionLifecycleEventService,
     sessionPromptTurnCompletionService,
+    sessionPermissionService: { setInterventionObserver: vi.fn() },
+    activityLedger: { configure: vi.fn(), noteIntervention: vi.fn() } as never,
     sessionService,
     startupScriptService,
     terminalSessionService,

@@ -1,3 +1,4 @@
+import { activityRouter } from './activity.trpc';
 import { adminRouter } from './admin.trpc';
 import { adversarialReviewRouter } from './adversarial-review.trpc';
 import { agentRouter } from './agent.trpc';
@@ -47,6 +48,7 @@ export const appRouter = router({
   slackThread: slackThreadRouter,
   widget: widgetRouter,
   workspacePrTools: workspacePrToolsRouter,
+  activity: activityRouter,
   chiefOfStaff: chiefOfStaffRouter,
   workspacePrRecovery: workspacePrRecoveryRouter,
 });

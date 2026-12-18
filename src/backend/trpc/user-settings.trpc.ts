@@ -15,6 +15,7 @@ import {
   hexColorSchema,
 } from '@/shared/appearance';
 import { idleSessionSuspendMinutesSchema } from '@/shared/idle-session-suspension';
+import { timeZoneSchema } from '@/shared/time-zone';
 import { turnLimitMinutesSchema } from '@/shared/turn-limit';
 import {
   RatchetReviewTriggerMode,
@@ -236,6 +237,8 @@ export const userSettingsRouter = router({
       z.object({
         turnLimitMinutes: turnLimitMinutesSchema.optional(),
         idleSessionSuspendMinutes: idleSessionSuspendMinutesSchema.optional(),
+        // IANA zone for grouping activity by local day; null falls back to the server's zone.
+        timeZone: timeZoneSchema.optional(),
         preferredIde: z.enum(['cursor', 'vscode', 'custom']).optional(),
         customIdeCommand: z
           .string()

@@ -274,7 +274,13 @@ async function runAdversarialReviewTurn(
       checkoutContext: checkout.context,
     });
 
-    await sessionService.sendSessionMessage(sessionId, prompt);
+    await sessionService.sendSessionMessage(sessionId, prompt, [
+      {
+        origin: 'SYSTEM',
+        sourceRef: `adversarial-review-${sessionId}`,
+        text: 'adversarial review',
+      },
+    ]);
 
     const finalMessage = getLastAssistantMessageText(sessionId);
     if (!finalMessage) {

@@ -126,7 +126,7 @@ it.each([
     releaseLookup();
     await dispatch;
 
-    expect(sendSessionMessage).toHaveBeenCalledWith(SESSION_ID, 'hello');
+    expect(sendSessionMessage).toHaveBeenCalledWith(SESSION_ID, 'hello', expect.any(Array));
     expect(sessionDomainService.getQueueLength(SESSION_ID)).toBe(0);
   }
 );

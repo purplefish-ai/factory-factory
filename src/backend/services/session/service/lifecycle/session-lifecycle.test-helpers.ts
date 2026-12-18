@@ -16,6 +16,7 @@ import type { SessionDomainService } from '@/backend/services/session/service/st
 import type { userSettingsService } from '@/backend/services/settings';
 import { workspaceNotificationService } from '@/backend/services/workspace';
 import type { ChatMessage } from '@/shared/acp-protocol';
+import type { PromptProvenance } from '@/shared/activity-ledger';
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { SessionStatus, WorkspaceStatus } from '@/shared/core';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
@@ -172,7 +173,9 @@ export type LifecycleHarness = {
   session: AgentSessionRecord;
   workspace: LifecycleTestWorkspace;
   handle: AcpProcessHandle;
-  sendSessionMessage: Mock<(sessionId: string, content: string) => Promise<void>>;
+  sendSessionMessage: Mock<
+    (sessionId: string, content: string, provenance: PromptProvenance) => Promise<void>
+  >;
   tryDispatchNextMessage: Mock<SessionLifecycleMessageQueueBridge['tryDispatchNextMessage']>;
 };
 

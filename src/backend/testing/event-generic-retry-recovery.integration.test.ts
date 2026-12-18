@@ -604,7 +604,7 @@ it.each([
     const dispatch = (
       entry === 'dispatch'
         ? h.session.sessionDispatchService.tryDispatchNextMessage(other.id, { guard })
-        : h.session.sessionService.sendSessionMessage(other.id, 'Direct follow-up', guard)
+        : h.session.sessionService.sendSessionMessage(other.id, 'Direct follow-up', [], guard)
     ).catch((error: unknown) => error);
     let independent: Awaited<ReturnType<typeof beginIndependentPrompt>> | undefined;
     try {

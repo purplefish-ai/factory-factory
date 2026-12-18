@@ -10,6 +10,7 @@ import type {
   NotificationDispatchClaim,
 } from '@/backend/services/session/service/delivery/session-notification-delivery.service';
 import type { AgentContentItem, QueuedMessage } from '@/shared/acp-protocol';
+import type { PromptProvenance } from '@/shared/activity-ledger';
 
 export type DispatchOptions = { bypassTurnInProgressBackoff?: boolean; guard?: SessionCallerGuard };
 
@@ -81,11 +82,13 @@ export interface SessionDispatchDependencies {
     steerSessionMessage(
       sessionId: string,
       content: string | AgentContentItem[],
+      provenance: PromptProvenance,
       options?: AcpSteeringOptions
     ): Promise<{ outcome: 'injected' | 'promptRequired' }>;
     sendSessionMessage(
       sessionId: string,
       content: string | AgentContentItem[],
+      provenance: PromptProvenance,
       guard?: SessionCallerGuard
     ): Promise<void>;
   };

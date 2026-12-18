@@ -171,7 +171,7 @@ it('observes durable steering without terminating the original turn on timeout',
   expect(f.dispatch).not.toHaveBeenCalled();
   expect(f.steering.isPending('session')).toBe(false);
   expect(sessionDomainService.peekNextMessage('session')).toBe(message);
-  expect(f.send.mock.calls[0]?.[2]).toMatchObject({
+  expect(f.send.mock.calls[0]?.[3]).toMatchObject({
     preserveRuntimeOnTimeout: true,
     observePrompt: expect.any(Function),
   });
@@ -187,7 +187,7 @@ it('commits a late durable injection in the captured store and resumes dispatch'
   await expect(pending).rejects.toBeInstanceOf(AcpSteeringTimeoutError);
   const emit = vi.spyOn(sessionDomainService, 'emitDelta');
   try {
-    await f.send.mock.calls[0]?.[2].onLateInjected();
+    await f.send.mock.calls[0]?.[3].onLateInjected();
     expect(sessionDomainService.peekNextMessage('session')).toBeUndefined();
     expect(sessionDomainService.getTranscriptSnapshot('session').map(({ id }) => id)).toEqual([
       'message',

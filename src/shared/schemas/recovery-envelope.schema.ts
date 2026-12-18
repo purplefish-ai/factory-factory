@@ -160,10 +160,22 @@ const batchModelCoverage = {
   AgentBatch: excluded('Slack collection state and worker leases absent.'),
   AgentBatchEvent: excluded('Slack batch membership absent.'),
 };
+// Local analysis data with its own retention and clear action. It holds the user's prompt text
+// and is rebuilt from provider history, so a backup does not carry it.
+const activityLedgerModelCoverage = {
+  ActivityPrompt: excluded(
+    'activity ledger prompt text is local analysis data with its own retention.'
+  ),
+  ActivityTurn: excluded(
+    'activity ledger turns are local analysis data, rebuilt from provider history.'
+  ),
+  WorkspaceActivity: excluded('activity ledger identity snapshots are local analysis data.'),
+};
 export const questionResponsesModelCoverage = {
   ...slackReactionModelCoverage,
   ...slackFollowupModelCoverage,
   ...batchModelCoverage,
+  ...activityLedgerModelCoverage,
   ...slackConnectionsModelCoverage,
   ClaudeAccount: partial(
     'identity and label metadata; local profile directory, credentials and timestamps excluded.'

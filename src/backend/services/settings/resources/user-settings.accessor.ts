@@ -1,6 +1,7 @@
 import { prisma } from '@/backend/db';
 import { normalizeSessionModelForProvider } from '@/backend/lib/session-model';
 import { workspaceOrderMapSchema } from '@/shared/schemas/persisted-stores.schema';
+import { isValidTimeZone, serverTimeZone } from '@/shared/time-zone';
 import type {
   RatchetReviewTriggerMode,
   SessionPermissionPreset,
@@ -12,6 +13,7 @@ import { Prisma } from '@prisma-gen/client';
 export interface UpdateUserSettingsInput {
   turnLimitMinutes?: number | null;
   idleSessionSuspendMinutes?: number | null;
+  timeZone?: string | null;
   preferredIde?: string;
   customIdeCommand?: string | null;
   newProjectDirectory?: string | null;
@@ -199,6 +201,16 @@ class UserSettingsAccessor {
       select: { turnLimitMinutes: true },
     });
     return (settings ?? (await this.createDefaultSettings())).turnLimitMinutes;
+  }
+
+  /** The user's IANA time zone, or the server's when none is stored or the stored one is invalid. */
+  async getTimeZone(): Promise<string> {
+    const settings = await prisma.userSettings.findUnique({
+      where: { userId: 'default' },
+      select: { timeZone: true },
+    });
+    const stored = settings?.timeZone;
+    return stored && isValidTimeZone(stored) ? stored : serverTimeZone();
   }
 
   async getIdleSessionSuspendMinutes(): Promise<number | null> {
