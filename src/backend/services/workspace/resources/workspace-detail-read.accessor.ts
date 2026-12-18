@@ -156,6 +156,7 @@ class WorkspaceDetailReadAccessor {
             id: true,
             provider: true,
             providerSessionId: true,
+            workflow: true,
             claudeAccountId: true,
             codexAccountId: true,
             createdAt: true,

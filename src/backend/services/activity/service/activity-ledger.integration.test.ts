@@ -677,3 +677,41 @@ describe('steered prompts and a turn that already ended', () => {
     expect(turn.promptIds).toContain(steered.id);
   });
 });
+
+describe('clearing and the reconcile job', () => {
+  it('stops the reconcile job and waits for it before deleting, then restarts it', async () => {
+    const { jobRunner } = await vi.importActual<
+      typeof import('@/backend/services/job-runner.service')
+    >('@/backend/services/job-runner.service');
+    const calls: string[] = [];
+    const stop = vi.spyOn(jobRunner, 'stop').mockImplementation(async (name) => {
+      calls.push(`stop:${name}`);
+    });
+    const start = vi.spyOn(jobRunner, 'start').mockImplementation((name) => {
+      calls.push(`start:${name}`);
+    });
+    try {
+      const ledger = makeLedger();
+      ledger.startMaintenance();
+      calls.length = 0;
+      await ledger.clear();
+      expect(calls).toEqual(['stop:activity-ledger-reconcile', 'start:activity-ledger-reconcile']);
+    } finally {
+      stop.mockRestore();
+      start.mockRestore();
+    }
+  });
+});
+
+describe('the cleared marker', () => {
+  it('is not a workspace: reads of it come back empty', async () => {
+    const { activityLedgerAccessor } = await vi.importActual<
+      typeof import('@/backend/services/activity/resources/activity-ledger.accessor')
+    >('@/backend/services/activity/resources/activity-ledger.accessor');
+    await makeLedger().clear();
+    expect(await activityLedgerAccessor.clearedAt()).not.toBeNull();
+    expect(
+      await activityLedgerAccessor.findWorkspaceActivity('activity-ledger:cleared')
+    ).toBeNull();
+  });
+});

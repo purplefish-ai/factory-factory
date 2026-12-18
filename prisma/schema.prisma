@@ -1510,6 +1510,7 @@ model WorkspaceActivity {
   createdAt      DateTime
   archivedAt     DateTime?
   endedAt        DateTime? // when it was archived or deleted; retention counts from here
+  reconstructedAt DateTime? // when provider history was last read to rebuild missing rows
   prFacts        Json      // [{ url, state, mergedAt }]
   finalizedAt    DateTime?
 }

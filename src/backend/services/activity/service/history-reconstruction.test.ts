@@ -9,6 +9,7 @@ const ctx = {
   creationSource: 'MANUAL',
   firstSession: true,
   since: new Date('2026-01-01T00:00:00Z'),
+  textCertain: true,
 };
 const at = (minutes: number) => new Date(Date.UTC(2026, 5, 1, 0, minutes)).toISOString();
 const user = (minutes: number, content: string): HistoryMessage => ({

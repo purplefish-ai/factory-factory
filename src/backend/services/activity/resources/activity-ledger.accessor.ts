@@ -221,58 +221,108 @@ export const activityLedgerAccessor = {
     return marker?.createdAt ?? null;
   },
 
-  /** Which of these workspaces already have ledger rows, recorded or reconstructed. */
-  async workspacesWithRows(workspaceIds: string[]): Promise<Set<string>> {
-    const [prompts, snapshots] = await Promise.all([
-      prisma.activityPrompt.findMany({
-        where: { workspaceId: { in: workspaceIds } },
-        select: { workspaceId: true },
-        distinct: ['workspaceId'],
-      }),
-      prisma.workspaceActivity.findMany({
-        where: { workspaceId: { in: workspaceIds } },
-        select: { workspaceId: true },
-      }),
-    ]);
-    return new Set([...prompts, ...snapshots].map((row) => row.workspaceId));
+  /** Which of these workspaces have had their provider history read. */
+  async scannedWorkspaces(workspaceIds: string[]): Promise<Set<string>> {
+    const rows = await prisma.workspaceActivity.findMany({
+      where: { workspaceId: { in: workspaceIds }, reconstructedAt: { not: null } },
+      select: { workspaceId: true },
+    });
+    return new Set(rows.map((row) => row.workspaceId));
+  },
+
+  /** Which of these workspaces have rows recorded at the source. */
+  async workspacesWithLiveRows(workspaceIds: string[]): Promise<Set<string>> {
+    const rows = await prisma.activityPrompt.findMany({
+      where: { workspaceId: { in: workspaceIds }, reconstructed: false },
+      select: { workspaceId: true },
+      distinct: ['workspaceId'],
+    });
+    return new Set(rows.map((row) => row.workspaceId));
   },
 
   /**
-   * Saves rebuilt rows and a snapshot row marking the workspace as scanned, so it is not read
-   * again. Never overwrites rows recorded at the source.
+   * Saves one small batch of rebuilt rows in its own short transaction. Inside it, history from
+   * before the last clear is dropped, and so is anything at or after a session's first row recorded
+   * at the source, so a rebuild can neither undo a clear nor duplicate a live row. The unique keys
+   * make a repeated or partial write safe.
    */
-  async saveReconstructed(input: {
+  async saveReconstructedBatch(input: {
     prompts: PromptRow[];
     turns: Array<{
       promptRefs: Array<{ origin: string; sourceRef: string }>;
       row: Omit<TurnRow, 'promptIds'>;
     }>;
-    snapshot: WorkspaceActivityRow;
-  }): Promise<void> {
-    await prisma.$transaction(
-      async (tx) => {
-        const ids = new Map<string, string>();
-        for (const prompt of input.prompts) {
+    /** When the run began; a clear after this means the run is working from stale permission. */
+    runStartedAt: Date;
+  }): Promise<{ saved: boolean }> {
+    return await prisma.$transaction(async (tx) => {
+      const marker = await tx.workspaceActivity.findUnique({
+        where: { workspaceId: CLEARED_MARKER_ID },
+        select: { createdAt: true },
+      });
+      if (marker && marker.createdAt > input.runStartedAt) {
+        return { saved: false };
+      }
+      const sessionIds = [...new Set(input.prompts.map((prompt) => prompt.sessionId))];
+      const live = await tx.activityPrompt.groupBy({
+        by: ['sessionId'],
+        where: { sessionId: { in: sessionIds }, reconstructed: false },
+        _min: { createdAt: true },
+      });
+      const liveFrom = new Map(live.map((row) => [row.sessionId, row._min.createdAt]));
+      const keep = (sessionId: string, at: Date) => {
+        const from = liveFrom.get(sessionId);
+        return !(from && at >= from);
+      };
+      const ids = new Map<string, string>();
+      for (const prompt of input.prompts) {
+        if (keep(prompt.sessionId, prompt.createdAt)) {
           ids.set(
             `${prompt.origin}\u0000${prompt.sourceRef}`,
             (await this.recordPrompt(prompt, tx)).id
           );
         }
-        for (const turn of input.turns) {
-          const promptIds = turn.promptRefs.flatMap((ref) => {
-            const id = ids.get(`${ref.origin}\u0000${ref.sourceRef}`);
-            return id ? [id] : [];
-          });
+      }
+      for (const turn of input.turns) {
+        const promptIds = turn.promptRefs.flatMap((ref) => {
+          const id = ids.get(`${ref.origin}\u0000${ref.sourceRef}`);
+          return id ? [id] : [];
+        });
+        if (promptIds.length > 0) {
           await this.openTurn({ ...turn.row, promptIds }, tx);
         }
-        await tx.workspaceActivity.upsert({
-          where: { workspaceId: input.snapshot.workspaceId },
-          create: input.snapshot,
-          update: {},
-        });
-      },
-      // A large workspace has many rows; the default 5 s would roll it back and retry hourly.
-      { timeout: 60_000 }
+      }
+      return { saved: true };
+    });
+  },
+
+  /**
+   * Records that provider history was read for this workspace, last, after its rows are saved. An
+   * existing snapshot keeps its identity and PR facts.
+   */
+  async markScanned(row: WorkspaceActivityRow, at: Date): Promise<void> {
+    const updated = await prisma.workspaceActivity.updateMany({
+      where: { workspaceId: row.workspaceId },
+      data: { reconstructedAt: at },
+    });
+    if (updated.count === 0) {
+      await prisma.workspaceActivity
+        .create({ data: { ...row, reconstructedAt: at } })
+        .catch(() => undefined);
+    }
+  },
+
+  /** The earliest prompt each of these sessions recorded at the source. */
+  async firstLivePromptBySession(sessionIds: string[]): Promise<Map<string, Date>> {
+    const rows = await prisma.activityPrompt.groupBy({
+      by: ['sessionId'],
+      where: { sessionId: { in: sessionIds }, reconstructed: false },
+      _min: { createdAt: true },
+    });
+    return new Map(
+      rows.flatMap((row) =>
+        row._min.createdAt ? [[row.sessionId, row._min.createdAt] as const] : []
+      )
     );
   },
 
@@ -332,7 +382,11 @@ export const activityLedgerAccessor = {
     });
   },
 
+  /** A workspace's snapshot. The reserved cleared marker is not a workspace and reads as absent. */
   findWorkspaceActivity(workspaceId: string) {
+    if (workspaceId === CLEARED_MARKER_ID) {
+      return Promise.resolve(null);
+    }
     return prisma.workspaceActivity.findUnique({ where: { workspaceId } });
   },
 };
