@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { slackFollowupSender } from './slack-followup-dispatch.orchestrator';
+import { slackFollowupSender } from './slack-followup-sender';
 
 it('sends a Slack follow-up with a system origin and a label, not the reply text', async () => {
   const sendSessionMessage = vi.fn().mockResolvedValue(undefined);

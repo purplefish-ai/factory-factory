@@ -6,10 +6,7 @@ import type { createWorkspacePrMcpGrants } from '@/backend/lib/workspace-pr-mcp-
 import { createAgentAuthoring } from '@/backend/orchestration/agents/agent-authoring.orchestrator';
 import { createAgentManagement } from '@/backend/orchestration/agents/agent-management.orchestrator';
 import { createAgentRuntime } from '@/backend/orchestration/agents/agent-runtime.orchestrator';
-import {
-  createSlackFollowupDispatch,
-  slackFollowupSender,
-} from '@/backend/orchestration/agents/slack-followup-dispatch.orchestrator';
+import { createSlackFollowupDispatch } from '@/backend/orchestration/agents/slack-followup-dispatch.orchestrator';
 import { createSlackFollowupRouting } from '@/backend/orchestration/agents/slack-followup-routing.orchestrator';
 import {
   createSlackThreadActions,
@@ -97,7 +94,7 @@ import {
 } from './orchestration/new-project.orchestrator';
 import { updateProjectSettings } from './orchestration/project-settings.orchestrator';
 import { getQuickAction, listQuickActions } from './prompts/quick-actions';
-import { ActivityLedgerService } from './services/activity';
+import { ActivityLedgerService, slackFollowupSender } from './services/activity';
 import { agentManagementService, type AgentManagementService } from './services/agent-definition';
 import {
   agentProposalService,

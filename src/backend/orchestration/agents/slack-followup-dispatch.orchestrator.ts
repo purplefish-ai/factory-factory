@@ -1,35 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { createLogger } from '@/backend/services/logger.service';
 import { SessionPromptNotSentError } from '@/backend/services/session';
-import type { PromptProvenance } from '@/shared/activity-ledger';
 
 const logger = createLogger('slack-followup-dispatch');
 
-/** Sends a follow-up as a system prompt: the Slack reply is not the user typing in the app. */
-export function slackFollowupSender(
-  sessions: () => {
-    sendSessionMessage(
-      sessionId: string,
-      message: string,
-      provenance: PromptProvenance,
-      guard: PromptGuard
-    ): Promise<void>;
-  }
-) {
-  return (sessionId: string, message: string, guard: PromptGuard) =>
-    sessions().sendSessionMessage(
-      sessionId,
-      message,
-      [
-        {
-          origin: 'SYSTEM',
-          sourceRef: `slack-followup-${randomUUID()}`,
-          text: 'Slack follow-up',
-        },
-      ],
-      guard
-    );
-}
 const MAX_ACTIVE_TURNS = 4;
 const RETRY_DELAY_MS = 5000;
 const DRAIN_TIMEOUT_MS = 5000;
