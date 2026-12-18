@@ -8,7 +8,9 @@ import { chiefOfStaffRouter } from './chief-of-staff.trpc';
 import { createContext } from './trpc';
 
 const DAY = 24 * 60 * 60 * 1000;
-const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * DAY).toISOString();
+// Fixed once: rows rebuilt for each page must keep the same sort keys.
+const NOW = Date.now();
+const iso = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString();
 
 function row(id: string, daysIdle: number, overrides: Record<string, unknown> = {}) {
   return {
@@ -17,7 +19,7 @@ function row(id: string, daysIdle: number, overrides: Record<string, unknown> = 
       name: `Workspace ${id}`,
       status: 'READY',
       parentWorkspaceId: null,
-      createdAt: new Date(Date.now() - 100 * DAY),
+      createdAt: new Date(NOW - 100 * DAY),
       prs: [{ url: `https://github.com/o/r/pull/${id.length}`, state: 'MERGED' }],
       ...overrides,
     },
