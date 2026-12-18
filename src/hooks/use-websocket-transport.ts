@@ -15,7 +15,12 @@ import {
   ConnectionHealthContext,
   type ConnectionHealthStore,
 } from './websocket-connection-health';
-import { ConnectionLiveness, setTrustedTimeout } from './websocket-liveness';
+import {
+  ConnectionLiveness,
+  isDocumentHidden,
+  setTrustedTimeout,
+  watchSocketProgress,
+} from './websocket-liveness';
 
 // =============================================================================
 // Constants
@@ -45,6 +50,10 @@ export interface WebSocketSendOptions {
 }
 
 export type WebSocketSend = (message: unknown, options?: WebSocketSendOptions) => boolean;
+
+function freshRetryState() {
+  return { attempts: 0, retriedOnHello: false, useFullUpgradeTimeout: false };
+}
 
 function isStaleReplayMessage(message: unknown): boolean {
   const messageType =
@@ -199,7 +208,8 @@ export function useWebSocketTransport(
   const channelId = useId();
   const [connected, setConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectAttemptsRef = useRef(0);
+  const retryRef = useRef(freshRetryState());
+  const upgradeStartedAtRef = useRef(0);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   // Track intentional closes to prevent reconnection during React Strict Mode unmount
   const intentionalCloseRef = useRef(false);
@@ -279,8 +289,8 @@ export function useWebSocketTransport(
 
       if (!intentionalCloseRef.current) {
         reportState('reconnecting');
-        const delay = getReconnectDelay(reconnectAttemptsRef.current);
-        reconnectAttemptsRef.current += 1;
+        const delay = getReconnectDelay(retryRef.current.attempts, isDocumentHidden());
+        retryRef.current.attempts += 1;
         reconnectTimeoutRef.current = setTimeout(() => {
           connectRef.current();
         }, delay);
@@ -303,7 +313,7 @@ export function useWebSocketTransport(
   const handleTransportFrame = useCallback((frame: unknown) => {
     const parsed = TransportServerFrameSchema.safeParse(frame);
     if (parsed.success && parsed.data.ffTransport === 'hello') {
-      healthRef.current?.reportServerVersion(parsed.data.version);
+      healthRef.current?.reportServerHello(parsed.data.version);
       // The server answers pings, so liveness can start.
       livenessRef.current?.start();
     }
@@ -350,7 +360,7 @@ export function useWebSocketTransport(
         cancelStabilityWindow();
         const handle = setTimeout(() => {
           cancelSocketTimerRef.current = null;
-          reconnectAttemptsRef.current = 0;
+          retryRef.current = freshRetryState();
         }, STABLE_CONNECTION_MS);
         cancelSocketTimerRef.current = () => clearTimeout(handle);
       };
@@ -415,10 +425,17 @@ export function useWebSocketTransport(
 
     const ws = new WebSocket(withTransportOptIn(url));
     wsRef.current = ws;
-    // An attempt can hang while opening, for example when a stopped server's
-    // kernel still accepts the connection; give up on it and try again.
-    cancelSocketTimerRef.current = setTrustedTimeout(() => {
+    upgradeStartedAtRef.current = Date.now();
+    // HTTP can consistently be faster than an upgrade. Give the replacement
+    // the full window so a slow but working route can eventually connect.
+    const watchUpgrade = retryRef.current.useFullUpgradeTimeout
+      ? setTrustedTimeout
+      : watchSocketProgress;
+    retryRef.current.useFullUpgradeTimeout = false;
+    cancelSocketTimerRef.current = watchUpgrade(() => {
       if (ws.readyState === WebSocket.CONNECTING) {
+        retryRef.current.useFullUpgradeTimeout =
+          Date.now() - upgradeStartedAtRef.current < CONNECT_TIMEOUT_MS;
         abandonSocket(ws);
       }
     }, CONNECT_TIMEOUT_MS);
@@ -461,30 +478,56 @@ export function useWebSocketTransport(
     connectRef.current = connect;
   }, [connect]);
 
+  // The banner waits for both chat and snapshots. Once one socket hears
+  // from the backend, let the other skip a pending delay once per outage.
+  // Keep the failure count so flapping channels cannot drive a retry loop.
+  useEffect(() => {
+    if (!announceConnectionLoss || !health) {
+      return;
+    }
+    return health.onServerHello(() => {
+      if (
+        reconnectTimeoutRef.current === null ||
+        retryRef.current.retriedOnHello ||
+        isDocumentHidden()
+      ) {
+        return;
+      }
+      retryRef.current.retriedOnHello = true;
+      connectRef.current();
+    });
+  }, [announceConnectionLoss, health]);
+
   // Attempt immediate recovery when the app returns to the foreground or network.
-  const recoverConnection = useCallback(() => {
-    if (!url) {
-      return;
-    }
+  const recoverConnection = useCallback(
+    (networkChanged = false) => {
+      if (!url) {
+        return;
+      }
 
-    // Avoid connection churn while offline.
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return;
-    }
+      // Avoid connection churn while offline.
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return;
+      }
 
-    // If already connected or connecting, no recovery needed.
-    if (
-      wsRef.current?.readyState === WebSocket.OPEN ||
-      wsRef.current?.readyState === WebSocket.CONNECTING
-    ) {
-      return;
-    }
+      // A suspended tab can wake up with an overdue upgrade whose timer
+      // never ran. Keep a recent attempt unless the network changed.
+      if (
+        wsRef.current?.readyState === WebSocket.OPEN ||
+        (!networkChanged &&
+          wsRef.current?.readyState === WebSocket.CONNECTING &&
+          Date.now() - upgradeStartedAtRef.current < CONNECT_TIMEOUT_MS)
+      ) {
+        return;
+      }
 
-    // Treat lifecycle recovery as a fresh retry window.
-    reconnectAttemptsRef.current = 0;
-    intentionalCloseRef.current = false;
-    connect();
-  }, [connect, url]);
+      // Treat lifecycle recovery as a fresh retry window.
+      retryRef.current = freshRetryState();
+      intentionalCloseRef.current = false;
+      connect();
+    },
+    [connect, url]
+  );
 
   // Connect when URL becomes available, disconnect when it becomes null
   useEffect(() => {
@@ -493,7 +536,7 @@ export function useWebSocketTransport(
 
     if (previousUrl !== null && url !== null && previousUrl !== url) {
       messageQueueRef.current = [];
-      reconnectAttemptsRef.current = 0;
+      retryRef.current = freshRetryState();
     }
 
     if (url) {
@@ -509,7 +552,7 @@ export function useWebSocketTransport(
         wsRef.current = null;
       }
       setConnected(false);
-      reconnectAttemptsRef.current = 0;
+      retryRef.current = freshRetryState();
     }
 
     return () => {
@@ -557,7 +600,7 @@ export function useWebSocketTransport(
     };
     const handleOnline = () => {
       livenessRef.current?.checkNow();
-      recoverConnection();
+      recoverConnection(true);
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);

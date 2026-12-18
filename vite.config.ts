@@ -97,6 +97,10 @@ export default defineConfig({
   server: {
     allowedHosts: 'all',
     proxy: {
+      '/health': {
+        target: backendUrl,
+        changeOrigin: true,
+      },
       '/api': {
         target: backendUrl,
         changeOrigin: true,

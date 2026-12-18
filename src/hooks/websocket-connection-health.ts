@@ -49,6 +49,7 @@ function worstState(states: Iterable<ChannelConnectionState>): AppConnectionStat
 export class ConnectionHealthStore {
   private readonly channels = new Map<string, ChannelConnectionState>();
   private readonly listeners = new Set<() => void>();
+  private readonly helloListeners = new Set<() => void>();
   private health: ConnectionHealth = INITIAL_HEALTH;
   private serverVersion: string | null = null;
 
@@ -70,9 +71,18 @@ export class ConnectionHealthStore {
     }
   }
 
-  reportServerVersion(version: string): void {
+  /** A fresh hello proves the backend accepts upgrades even when the version is unchanged. */
+  onServerHello(listener: () => void): () => void {
+    this.helloListeners.add(listener);
+    return () => this.helloListeners.delete(listener);
+  }
+
+  reportServerHello(version: string): void {
     this.serverVersion = version;
     this.publish();
+    for (const listener of this.helloListeners) {
+      listener();
+    }
   }
 
   private publish(): void {

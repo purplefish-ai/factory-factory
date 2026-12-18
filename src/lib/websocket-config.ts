@@ -3,32 +3,11 @@
  * This centralizes the WebSocket connection settings used by chat and agent-activity hooks.
  */
 
-/**
- * Base delay in milliseconds for exponential backoff.
- */
-export const RECONNECT_BASE_DELAY_MS = 1000;
+/** Foreground retries wait 0.5, 1, 2, then 4 seconds, plus up to 25% jitter. */
+export const RECONNECT_BASE_DELAY_MS = 500;
+const RECONNECT_MAX_DELAY_MS = 4000;
 
-/**
- * Maximum delay in milliseconds for exponential backoff.
- *
- * The transport never stops retrying, so this cap is how long a tab can lag
- * behind a server that has come back: 1s, 2s, 4s, 8s, then 10s (plus up to 25%
- * jitter). An attempt against a local or tailnet server costs one failed
- * connection, so a short cap is cheap, and returning to the tab or the network
- * coming back retries at once regardless.
- */
-export const RECONNECT_MAX_DELAY_MS = 10_000;
-
-/**
- * How long one attempt may stay opening before it is abandoned and retried. A
- * stopped server's kernel still accepts connections, so without this an
- * attempt could hang with the browser's own, much longer, timeout. It matches
- * the 30 s the transport gives an open connection that stopped answering
- * (`LIVENESS_ABANDON_AFTER_MS`): an overloaded server that is slow to finish
- * an upgrade is not handed a fresh one every few seconds. Closing an abandoned
- * attempt is all the client can do; a server that completes the upgrade later
- * sees the client's close at once.
- */
+/** Give a busy backend up to 30 s to finish an upgrade unless HTTP proves it is responsive. */
 export const CONNECT_TIMEOUT_MS = 30_000;
 
 /**
@@ -37,17 +16,12 @@ export const CONNECT_TIMEOUT_MS = 30_000;
  */
 export const STABLE_CONNECTION_MS = 10_000;
 
-/**
- * Calculate reconnection delay with exponential backoff and jitter.
- * @param attempt - The current reconnection attempt number (0-indexed)
- * @returns Delay in milliseconds
- */
-export function getReconnectDelay(attempt: number): number {
-  // Exponential backoff: 1s, 2s, 4s, 8s, capped at 10s
-  const baseDelay = Math.min(RECONNECT_BASE_DELAY_MS * 2 ** attempt, RECONNECT_MAX_DELAY_MS);
-  // Add jitter (0-25%) to prevent thundering herd
-  const jitter = Math.random() * baseDelay * 0.25;
-  return baseDelay + jitter;
+/** Keep the slower retry schedule for hidden tabs. Returning to a tab bypasses the wait. */
+export function getReconnectDelay(attempt: number, hidden = false): number {
+  const initial = hidden ? 1000 : RECONNECT_BASE_DELAY_MS;
+  const cap = hidden ? 10_000 : RECONNECT_MAX_DELAY_MS;
+  const baseDelay = Math.min(initial * 2 ** attempt, cap);
+  return baseDelay * (1 + Math.random() * 0.25);
 }
 
 /**
