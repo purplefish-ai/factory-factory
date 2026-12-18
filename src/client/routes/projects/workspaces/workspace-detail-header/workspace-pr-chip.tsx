@@ -74,9 +74,6 @@ export function WorkspacePrChip({
                 enabled={enabled}
                 animated={workspace.ratchetButtonAnimated ?? false}
               />
-              <span className="hidden text-xs @[88rem]/header:inline">
-                PR updates {enabled ? 'on' : 'off'}
-              </span>
               {pr && status ? (
                 <>
                   <span className="font-medium tabular-nums">
