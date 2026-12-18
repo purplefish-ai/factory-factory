@@ -30,8 +30,8 @@ function makeLedger(source = 'MANUAL', shellInputs: string[] = []) {
 }
 
 async function settle(handle: { chain: Promise<void> } | null) {
-  // Turn-end work is deferred by a microtask; let it queue its write first.
-  await Promise.resolve();
+  // Turn-end work is deferred past the next timer; wait for it to queue its write.
+  await new Promise((resolve) => setTimeout(resolve, 15));
   await handle?.chain;
 }
 
@@ -514,5 +514,131 @@ describe('deleted workspaces', () => {
     await settle(a);
     await settle(b);
     expect(await db.prisma.activityTurn.count()).toBe(2);
+  });
+});
+
+describe('review follow-ups', () => {
+  it('reads the transcript only after the timer that dispatches the next message', async () => {
+    const order: string[] = [];
+    const ledger = new ledgerModule.ActivityLedgerService();
+    ledger.configure({
+      readWorkspace: async () => facts(),
+      readShellInputs: () => {
+        order.push('transcript');
+        return [];
+      },
+    });
+    const handle = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'm1', text: 'go' }],
+    });
+    ledger.endTurn(handle, 'COMPLETED');
+    setTimeout(() => order.push('dispatch-next'), 0);
+    await ledger.drain();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(order).toEqual(['dispatch-next', 'transcript']);
+  });
+
+  it('does not let a snapshot in flight during clear land afterwards', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const ledger = new ledgerModule.ActivityLedgerService();
+    ledger.configure({
+      readWorkspace: async () => {
+        await gate;
+        return facts();
+      },
+      readShellInputs: () => [],
+    });
+    const snapshot = ledger.snapshotWorkspace('w1', 5000);
+    const clearing = ledger.clear();
+    release();
+    await Promise.all([snapshot, clearing]);
+    expect(await db.prisma.workspaceActivity.count()).toBe(0);
+  });
+
+  it('keeps a deleted workspace snapshot by its end time, not its age', async () => {
+    const ledger = makeLedger();
+    await db.prisma.$transaction((tx) =>
+      ledger.snapshotDeletedWorkspace(tx, {
+        workspaceId: 'old-but-just-deleted',
+        projectId: 'p1',
+        projectName: 'Example',
+        name: 'n',
+        creationSource: 'MANUAL',
+        createdAt: new Date('2025-01-01T00:00:00Z'),
+        prs: [],
+      })
+    );
+    await db.prisma.workspaceActivity.create({
+      data: {
+        workspaceId: 'long-dead',
+        projectId: 'p1',
+        projectName: 'P',
+        name: 'n',
+        creationSource: 'MANUAL',
+        createdAt: new Date('2025-01-01T00:00:00Z'),
+        endedAt: new Date('2025-06-01T00:00:00Z'),
+        prFacts: [],
+      },
+    });
+    await ledger.prune(new Date());
+    const left = (await db.prisma.workspaceActivity.findMany()).map((row) => row.workspaceId);
+    expect(left).toEqual(['old-but-just-deleted']);
+  });
+
+  it('moves a prompt steered during an abandoned attempt onto the running turn', async () => {
+    const ledger = makeLedger();
+    const running = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'a', text: 'first' }],
+    });
+    await settle(running);
+    const doomed = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'b', text: 'retry' }],
+    });
+    ledger.recordSteered({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'MAIL', sourceRef: 'steered', text: 'workspace mail' }],
+    });
+    await settle(doomed);
+    ledger.abandonTurn(doomed);
+    await settle(doomed);
+    ledger.endTurn(running, 'COMPLETED');
+    await settle(running);
+    expect(await db.prisma.activityPrompt.count({ where: { sourceRef: 'steered' } })).toBe(1);
+    const turn = await db.prisma.activityTurn.findFirstOrThrow();
+    const steered = await db.prisma.activityPrompt.findFirstOrThrow({
+      where: { sourceRef: 'steered' },
+    });
+    expect(turn.promptIds).toContain(steered.id);
+  });
+
+  it('uses the winner of a concurrent first insert instead of failing the turn', async () => {
+    const { activityLedgerAccessor } = await vi.importActual<
+      typeof import('@/backend/services/activity/resources/activity-ledger.accessor')
+    >('@/backend/services/activity/resources/activity-ledger.accessor');
+    const row = {
+      sessionId: 's1',
+      workspaceId: 'w1',
+      projectId: 'p1',
+      origin: 'HUMAN',
+      sourceRef: 'race',
+      text: 'x',
+      createdAt: new Date(),
+    };
+    const results = await Promise.all([
+      activityLedgerAccessor.recordPrompt(row),
+      activityLedgerAccessor.recordPrompt(row),
+    ]);
+    expect(results[0].id).toBe(results[1].id);
+    expect(results.filter((r) => r.inserted)).toHaveLength(1);
   });
 });

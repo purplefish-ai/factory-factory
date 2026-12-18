@@ -40,17 +40,6 @@ describe('startup prompt origin', () => {
     ]);
   });
 
-  it('keeps only a label for an automation prompt', async () => {
-    const harness = createLifecycleHarness();
-    await harness.service.startSession('session-1', {
-      initialPrompt: 'Run the audit',
-      initialPromptOrigin: 'AUTOMATION',
-    });
-    expect(harness.sendSessionMessage.mock.calls[0]?.[2]).toEqual([
-      expect.objectContaining({ origin: 'AUTOMATION', text: 'initial prompt' }),
-    ]);
-  });
-
   it('tags the substituted default prompt as system when no options are given', async () => {
     const harness = createLifecycleHarness();
     await harness.service.startSession('session-1');

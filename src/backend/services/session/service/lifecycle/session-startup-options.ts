@@ -22,8 +22,6 @@ export type StartSessionOptions = {
   assertCurrentSync?: () => void;
   initialPrompt?: string;
   initialPromptIsDefault?: boolean;
-  /** Who wrote an explicit initial prompt. Defaults to the user; the default prompt is SYSTEM. */
-  initialPromptOrigin?: 'HUMAN' | 'AUTOMATION' | 'SYSTEM';
   startupModePreset?: SessionStartupModePreset;
 };
 
@@ -33,9 +31,7 @@ export function startupPromptProvenance(
   options: StartSessionOptions | undefined
 ): PromptProvenance {
   const origin =
-    options?.initialPromptIsDefault || options?.initialPrompt === undefined
-      ? 'SYSTEM'
-      : (options?.initialPromptOrigin ?? 'HUMAN');
+    options?.initialPromptIsDefault || options?.initialPrompt === undefined ? 'SYSTEM' : 'HUMAN';
   return [
     {
       origin,

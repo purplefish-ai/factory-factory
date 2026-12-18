@@ -53,6 +53,8 @@ export interface ActivityTurnHandle {
   readonly epoch: number;
   /** Prompt rows this turn inserted, so abandoning it never deletes another attempt's rows. */
   readonly createdPromptIds: string[];
+  /** Prompts steered into this turn; they outlive it if it is abandoned. */
+  readonly steeredPromptIds: string[];
   /** The turn that was open when this one began, restored if this one is abandoned. */
   readonly previous: ActivityTurnHandle | null;
 }
@@ -66,6 +68,8 @@ export class ActivityLedgerService {
   private ports: ActivityLedgerPorts | null = null;
   private readonly openTurns = new Map<string, ActivityTurnHandle>();
   private epoch = 0;
+  /** Turn ends whose transcript scan has not run yet. */
+  private deferred = 0;
   private readonly lastStartMs = new Map<string, number>();
   private readonly inflight = new Set<Promise<void>>();
   private readonly facts = new Map<string, ActivityWorkspaceFacts | null>();
@@ -126,6 +130,7 @@ export class ActivityLedgerService {
       ended: false,
       epoch: this.epoch,
       createdPromptIds: [],
+      steeredPromptIds: [],
       previous: this.openTurns.get(sessionId) ?? null,
     };
     this.openTurns.set(sessionId, handle);
@@ -164,6 +169,7 @@ export class ActivityLedgerService {
         ended: true,
         epoch: this.epoch,
         createdPromptIds: [],
+        steeredPromptIds: [],
         previous: null,
       } satisfies ActivityTurnHandle);
     this.enqueue(target, async () => {
@@ -171,8 +177,10 @@ export class ActivityLedgerService {
       if (!facts) {
         return;
       }
-      const ids = await this.recordSegments(target, facts, provenance);
+      // Steered rows are never deleted with an abandoned attempt: they were delivered.
+      const ids = await this.recordSegments(target, facts, provenance, []);
       target.promptIds = [...target.promptIds, ...ids];
+      target.steeredPromptIds.push(...ids);
     });
   }
 
@@ -192,9 +200,13 @@ export class ActivityLedgerService {
     if (this.openTurns.get(handle.sessionId) === handle) {
       this.openTurns.delete(handle.sessionId);
     }
-    // Reading the transcript and parsing commands wait until the turn's own completion work is
-    // done. The port reads the store that already exists and never creates one.
-    queueMicrotask(() => {
+    // The turn-completion handler dispatches the next queued message from a timer scheduled just
+    // after this call. A timer, then an immediate, runs after every timer already due, so the
+    // transcript scan and command parsing wait until that dispatch has run. The port reads the
+    // store that already exists and never creates one.
+    this.deferred += 1;
+    const defer = (run: () => void) => setTimeout(() => setImmediate(run), 0);
+    defer(() => {
       let sigs: string[] = [];
       try {
         const inputs = this.ports?.readShellInputs(handle.sessionId, handle.startedAt) ?? [];
@@ -210,6 +222,7 @@ export class ActivityLedgerService {
           await this.saveTurn(handle, facts, endedAt, outcome, sigs);
         }
       });
+      this.deferred -= 1;
     });
   }
 
@@ -229,7 +242,12 @@ export class ActivityLedgerService {
         this.openTurns.delete(handle.sessionId);
       }
     }
+    // Prompts steered while this attempt held the slot belong to the turn that is really running.
+    const running = handle.previous && !handle.previous.ended ? handle.previous : null;
     this.enqueue(handle, async () => {
+      if (running && handle.steeredPromptIds.length > 0) {
+        running.promptIds = [...running.promptIds, ...handle.steeredPromptIds];
+      }
       await activityLedgerAccessor.abandonTurn({
         sessionId: handle.sessionId,
         startedAt: handle.startedAt,
@@ -250,7 +268,7 @@ export class ActivityLedgerService {
    * Inside a workspace's deletion transaction: keeps who it was and its PR links (no `archivedAt`;
    * it was never archived). Best effort: a failure is logged and the delete goes on.
    */
-  async snapshotDeletedWorkspace(
+  snapshotDeletedWorkspace(
     tx: Prisma.TransactionClient,
     workspace: {
       workspaceId: string;
@@ -262,7 +280,18 @@ export class ActivityLedgerService {
       prs: Array<{ url: string; state: string }>;
     }
   ): Promise<void> {
+    return this.track(this.writeDeletedSnapshot(tx, workspace));
+  }
+
+  private async writeDeletedSnapshot(
+    tx: Prisma.TransactionClient,
+    workspace: Parameters<ActivityLedgerService['snapshotDeletedWorkspace']>[1]
+  ): Promise<void> {
+    const epoch = this.epoch;
     try {
+      if (epoch !== this.epoch) {
+        return;
+      }
       await activityLedgerAccessor.snapshotWorkspace(
         {
           workspaceId: workspace.workspaceId,
@@ -272,6 +301,8 @@ export class ActivityLedgerService {
           creationSource: workspace.creationSource,
           createdAt: workspace.createdAt,
           archivedAt: null,
+          // Deleted now: retention counts from here, not from when the workspace was created.
+          endedAt: new Date(),
           prFacts: workspace.prs.map(({ url, state }) => ({ url, state })),
           finalizedAt: null,
         },
@@ -330,7 +361,22 @@ export class ActivityLedgerService {
     }
   }
 
-  private async writeSnapshot(workspaceId: string, archived: boolean): Promise<void> {
+  private writeSnapshot(workspaceId: string, archived: boolean): Promise<void> {
+    return this.track(this.writeSnapshotNow(workspaceId, archived));
+  }
+
+  /** Lets `drain` (and so `clear`) wait for a write that is not part of a turn. */
+  private track<T>(work: Promise<T>): Promise<T> {
+    const settled = work.then(
+      () => undefined,
+      () => undefined
+    );
+    this.inflight.add(settled);
+    void settled.then(() => this.inflight.delete(settled));
+    return work;
+  }
+
+  private async writeSnapshotNow(workspaceId: string, archived: boolean): Promise<void> {
     const epoch = this.epoch;
     this.facts.delete(workspaceId);
     const facts = await this.workspaceFacts(workspaceId);
@@ -346,9 +392,13 @@ export class ActivityLedgerService {
       creationSource: facts.creationSource,
       createdAt: facts.createdAt,
       archivedAt: archived ? now : null,
+      endedAt: archived ? now : null,
       prFacts: facts.prFacts.map((fact) => ({ ...fact })),
       finalizedAt: archived ? now : null,
     };
+    if (epoch !== this.epoch) {
+      return;
+    }
     await (archived
       ? activityLedgerAccessor.finalizeWorkspace(row)
       : activityLedgerAccessor.snapshotWorkspace(row));
@@ -375,10 +425,13 @@ export class ActivityLedgerService {
 
   /** Waits for queued writes; shutdown calls this after sessions stop and before SQLite closes. */
   async drain(): Promise<void> {
-    // Turn-end work is deferred by a microtask; let it queue its write first.
-    await Promise.resolve();
-    while (this.inflight.size > 0) {
-      await Promise.allSettled([...this.inflight]);
+    while (this.deferred > 0 || this.inflight.size > 0) {
+      if (this.inflight.size > 0) {
+        await Promise.allSettled([...this.inflight]);
+      } else {
+        // A turn end is waiting for its scan; give the timer a turn to run.
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
     }
   }
 
@@ -438,14 +491,15 @@ export class ActivityLedgerService {
   private async recordSegments(
     handle: ActivityTurnHandle,
     facts: ActivityWorkspaceFacts,
-    segments: readonly PromptSegment[]
+    segments: readonly PromptSegment[],
+    created: string[] = handle.createdPromptIds
   ): Promise<string[]> {
     const ids: string[] = [];
     for (const row of await this.resolveRows(handle, facts, segments)) {
       const saved = await activityLedgerAccessor.recordPrompt(row);
       ids.push(saved.id);
       if (saved.inserted) {
-        handle.createdPromptIds.push(saved.id);
+        created.push(saved.id);
       }
     }
     return ids;
