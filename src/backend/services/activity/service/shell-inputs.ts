@@ -1,4 +1,5 @@
 import type { ChatMessage } from '@/shared/acp-protocol';
+import { joinCommandArray } from './command-signature';
 
 const SHELL_TOOL_NAMES =
   /^(bash|shell|execute|exec|exec_command|execute_command|local_shell|terminal|run_shell_command)$/i;
@@ -17,7 +18,7 @@ function commandText(input: unknown): string | null {
   if (typeof value === 'string') {
     return value;
   }
-  return Array.isArray(value) ? value.filter((part) => typeof part === 'string').join(' ') : null;
+  return Array.isArray(value) ? joinCommandArray(value) : null;
 }
 
 function toolUses(message: ChatMessage['message']): ToolUse[] {
