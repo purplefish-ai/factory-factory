@@ -61,9 +61,34 @@ export interface ActivityWindow {
   end: number;
 }
 
-/** A bound is a local date (midnight in the zone) or an ISO timestamp. */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+/** ISO 8601 with a time and an explicit `Z` or offset, so the instant never depends on the server's zone. */
+const TIMESTAMP_WITH_OFFSET =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/;
+
+/** A real calendar date such as 2026-12-14, not 2026-02-30. */
+export function isCalendarDate(value: string): boolean {
+  const date = new Date(`${value}T00:00:00Z`);
+  return (
+    DATE_ONLY.test(value) &&
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value
+  );
+}
+
+/** True for a calendar date or an ISO timestamp with an offset; anything else is rejected. */
+export function isWindowBound(value: string): boolean {
+  return (
+    isCalendarDate(value) || (TIMESTAMP_WITH_OFFSET.test(value) && !Number.isNaN(Date.parse(value)))
+  );
+}
+
+/** A bound is a local date (midnight in the zone) or an ISO timestamp with an offset; else NaN. */
 export function parseBound(value: string, timeZone: string): number {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? startOfLocalDay(value, timeZone) : Date.parse(value);
+  if (isCalendarDate(value)) {
+    return startOfLocalDay(value, timeZone);
+  }
+  return TIMESTAMP_WITH_OFFSET.test(value) ? Date.parse(value) : Number.NaN;
 }
 
 export function parseWindow(

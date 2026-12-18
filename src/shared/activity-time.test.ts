@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeBlocks,
+  isWindowBound,
+  parseBound,
   localDateKey,
   localDaysIn,
   minutesByDay,
@@ -51,6 +53,27 @@ describe('local days', () => {
       end: startOfLocalDay('2026-03-10', NEW_YORK),
     };
     expect(localDaysIn(window, NEW_YORK)).toEqual(['2026-03-07', '2026-03-08', '2026-03-09']);
+  });
+
+  it('requires a date or a timestamp with an offset', () => {
+    for (const value of [
+      '2026-12-14',
+      '2026-12-14T09:00Z',
+      '2026-12-14T09:00:00+01:00',
+      '2026-12-14T09:00:00.5Z',
+    ]) {
+      expect(isWindowBound(value)).toBe(true);
+    }
+    for (const value of [
+      '2026-12-14T09:00',
+      '2026-12-14T09:00:00',
+      'December 14',
+      '2026-02-30',
+      '14 Dec 2026 09:00 UTC',
+    ]) {
+      expect(isWindowBound(value)).toBe(false);
+      expect(parseBound(value, 'UTC')).toBeNaN();
+    }
   });
 
   it('parses dates as local midnight and timestamps as they are, and rejects bad windows', () => {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isWindowBound } from './activity-time';
 import { KanbanColumn, PRState, WorkspaceStatus } from './core/enums';
 
 export const chiefOfStaffListMaxLimit = 100;
@@ -59,18 +60,15 @@ const windowBoundSchema = z
   .string()
   .min(8)
   .max(40)
-  .refine((value) => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-      const date = new Date(`${value}T00:00:00Z`);
-      return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-    }
-    return /^\d{4}-\d{2}-\d{2}T/.test(value) && !Number.isNaN(Date.parse(value));
-  }, 'Use a local date such as 2026-12-14, or a full ISO timestamp.');
+  .refine(
+    isWindowBound,
+    'Use a local date such as 2026-12-14, or an ISO timestamp with Z or an offset such as 2026-12-14T09:00:00Z.'
+  );
 
 const sinceDescription =
-  'Start of the window, inclusive: a local date (YYYY-MM-DD, midnight in the user time zone) or an ISO timestamp.';
+  'Start of the window, inclusive: a local date (YYYY-MM-DD, midnight in the user time zone) or an ISO timestamp with Z or an offset.';
 const untilDescription =
-  'End of the window, exclusive: a local date (YYYY-MM-DD, midnight in the user time zone) or an ISO timestamp.';
+  'End of the window, exclusive: a local date (YYYY-MM-DD, midnight in the user time zone) or an ISO timestamp with Z or an offset.';
 
 export const activitySummaryInputSchema = z.strictObject({
   since: windowBoundSchema.describe(sinceDescription),
@@ -156,6 +154,9 @@ export const searchActivityResultSchema = z.object({
     })
   ),
   nextCursor: z.string().nullable(),
+  /** The start of the searched window, which is 92 days back when none was given. */
+  searchedSince: z.string(),
+  note: z.string(),
 });
 
 export const findPatternsInputSchema = z.strictObject({

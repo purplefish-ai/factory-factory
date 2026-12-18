@@ -101,6 +101,47 @@ describe('clusterPrompts', () => {
   });
 });
 
+describe('cost at the cap', () => {
+  it('clusters 2000 distinct long prompts quickly', () => {
+    // A seeded generator keeps the prompts the same on every run.
+    let state = 2_463_534_242;
+    const next = () => {
+      // xorshift32
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      return state >>> 0;
+    };
+    const vocabulary = Array.from(
+      { length: 400 },
+      (_, index) =>
+        `w${String.fromCharCode(97 + (index % 20))}${String.fromCharCode(97 + Math.floor(index / 20))}x`
+    );
+    const prompts = Array.from({ length: 2000 }, (_, index) =>
+      makePrompt(
+        Array.from({ length: 170 }, () => vocabulary[next() % vocabulary.length]).join(' '),
+        index
+      )
+    );
+    const started = performance.now();
+    const clusters = clusterPrompts(prompts);
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(clusters).toHaveLength(2000);
+  });
+
+  it('finds sequences in 2000 long turns without storing every candidate', () => {
+    const turns = Array.from({ length: 2000 }, (_, index) =>
+      turn({
+        startedAt: T0 + index * MIN,
+        commandSigs: Array.from({ length: 200 }, (_, sig) => `cmd-${index}-${sig}`),
+      })
+    );
+    const started = performance.now();
+    expect(findPatterns({ prompts: [], turns, minOccurrences: 3, limit: 10 })).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+});
+
 describe('findPatterns', () => {
   it('attaches cost to a prompt cluster and returns ids, not full texts', () => {
     const text = 'commit and push the branch then open the pull request';

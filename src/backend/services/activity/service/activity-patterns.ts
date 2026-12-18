@@ -127,37 +127,50 @@ function byTimeThenId<T extends { createdAt: number; id: string }>(a: T, b: T): 
 
 interface Cluster {
   members: PatternPrompt[];
-  shingleSet: Set<string>;
+  size: number;
 }
 
-/** Leader clustering: each prompt joins the most similar earlier cluster at or above the threshold. */
+/**
+ * Leader clustering: each prompt joins the most similar earlier cluster at or above the threshold.
+ * An inverted index from word pair to the clusters whose first prompt has it means a prompt is only
+ * scored against clusters that share a pair with it, and the shared count is its intersection.
+ */
 export function clusterPrompts(prompts: PatternPrompt[]): PatternPrompt[][] {
   const clusters: Cluster[] = [];
+  const index = new Map<string, number[]>();
   for (const prompt of [...prompts].sort(byTimeThenId)) {
-    const set = new Set(shingles(normalizeWords(prompt.text)));
-    if (set.size === 0) {
+    const set = shingles(normalizeWords(prompt.text));
+    if (set.length === 0) {
       continue;
+    }
+    const shared = new Map<number, number>();
+    for (const shingle of set) {
+      for (const clusterIndex of index.get(shingle) ?? []) {
+        shared.set(clusterIndex, (shared.get(clusterIndex) ?? 0) + 1);
+      }
     }
     let best = -1;
     let bestScore = 0;
-    for (let index = 0; index < clusters.length; index += 1) {
-      const cluster = clusters[index] as Cluster;
-      // Similarity is at most the size ratio, so only compare sets of comparable size.
-      const ratio =
-        Math.min(set.size, cluster.shingleSet.size) / Math.max(set.size, cluster.shingleSet.size);
-      if (ratio < PROMPT_SIMILARITY_THRESHOLD) {
-        continue;
-      }
-      const score = jaccard(set, cluster.shingleSet);
-      if (score >= PROMPT_SIMILARITY_THRESHOLD && score > bestScore) {
-        best = index;
+    for (const [clusterIndex, common] of shared) {
+      const score = common / (set.length + (clusters[clusterIndex] as Cluster).size - common);
+      // Ties go to the earlier cluster, whatever order the map was filled in.
+      if (
+        score >= PROMPT_SIMILARITY_THRESHOLD &&
+        (score > bestScore || (score === bestScore && clusterIndex < best))
+      ) {
+        best = clusterIndex;
         bestScore = score;
       }
     }
     if (best >= 0) {
       (clusters[best] as Cluster).members.push(prompt);
-    } else {
-      clusters.push({ members: [prompt], shingleSet: set });
+      continue;
+    }
+    clusters.push({ members: [prompt], size: set.length });
+    for (const shingle of set) {
+      const list = index.get(shingle) ?? [];
+      list.push(clusters.length - 1);
+      index.set(shingle, list);
     }
   }
   return clusters.map((cluster) => cluster.members);
@@ -182,7 +195,9 @@ function turnCost(turns: PatternTurn[]) {
 function promptMinutes(prompts: PatternPrompt[]): Map<string, number> {
   const byWorkspace = new Map<string, PatternPrompt[]>();
   for (const prompt of prompts) {
-    byWorkspace.set(prompt.workspaceId, [...(byWorkspace.get(prompt.workspaceId) ?? []), prompt]);
+    const list = byWorkspace.get(prompt.workspaceId) ?? [];
+    list.push(prompt);
+    byWorkspace.set(prompt.workspaceId, list);
   }
   const minutes = new Map<string, number>();
   for (const list of byWorkspace.values()) {
@@ -257,15 +272,6 @@ interface Run {
   turns: Set<PatternTurn>;
 }
 
-function containsRun(long: string[], short: string[]): boolean {
-  for (let start = 0; start + short.length <= long.length; start += 1) {
-    if (short.every((sig, offset) => long[start + offset] === sig)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /**
  * Runs of 2 to 4 signatures in at least `minOccurrences` turns. Counted level by level: a run can
  * only repeat if its first signatures already do, so rare runs are never stored.
@@ -307,16 +313,24 @@ function commandSequencePatterns(turns: PatternTurn[], minOccurrences: number): 
     (run) => new Set(run.sigs).size > 1
   );
   const frequent = runs.map((run) => [run.sigs.join(' → '), run.turns, run.sigs] as const);
-  const contained = (sigs: readonly string[], count: number) =>
-    runs.some(
-      (other) =>
-        other.sigs.length > sigs.length &&
-        other.turns.size === count &&
-        containsRun(other.sigs, [...sigs])
-    );
+  // A run is covered when a longer run containing it has the same support. Each run marks its own
+  // shorter sub-runs, so no run is compared against all the others.
+  const support = new Map(runs.map((run) => [run.sigs.join(RUN_SEPARATOR), run.turns.size]));
+  const covered = new Set<string>();
+  for (const run of runs) {
+    for (let length = SEQUENCE_MIN_LENGTH; length < run.sigs.length; length += 1) {
+      for (let start = 0; start + length <= run.sigs.length; start += 1) {
+        const key = run.sigs.slice(start, start + length).join(RUN_SEPARATOR);
+        if (support.get(key) === run.turns.size) {
+          covered.add(key);
+        }
+      }
+    }
+  }
+  const contained = (sigs: readonly string[]) => covered.has(sigs.join(RUN_SEPARATOR));
   const patterns: Pattern[] = [];
   for (const [key, set, sigs] of frequent) {
-    if (contained(sigs, set.size)) {
+    if (contained(sigs)) {
       continue;
     }
     const matched = [...set].sort((a, b) => a.startedAt - b.startedAt);
