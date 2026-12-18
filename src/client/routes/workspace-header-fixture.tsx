@@ -187,6 +187,7 @@ export function WorkspaceHeaderFixture({
   projectPending?: boolean;
 } = {}) {
   const [params] = useSearchParams();
+  const chiefOfStaffRef = useRef(chiefOfStaff);
   const pendingActionsRef = useRef(pendingActions);
   useEffect(() => {
     pendingActionsRef.current = pendingActions;
@@ -217,9 +218,11 @@ export function WorkspaceHeaderFixture({
                     if (projectPending) {
                       return new Promise(() => undefined);
                     }
-                    return chiefOfStaff ? { ...project, kind: 'CHIEF_OF_STAFF' } : project;
+                    return chiefOfStaffRef.current
+                      ? { ...project, kind: 'CHIEF_OF_STAFF' }
+                      : project;
                   case 'project.getById':
-                    return chiefOfStaff
+                    return chiefOfStaffRef.current
                       ? { ...project, githubOwner: null, githubRepo: null }
                       : { ...project, githubOwner: 'example', githubRepo: 'repo' };
                   case 'workspace.getRunScriptStatus':
@@ -273,6 +276,13 @@ export function WorkspaceHeaderFixture({
       ],
     })
   );
+  useEffect(() => {
+    // The route project's kind decides the header; refetch when the story switches it.
+    if (chiefOfStaffRef.current !== chiefOfStaff) {
+      chiefOfStaffRef.current = chiefOfStaff;
+      void queryClient.invalidateQueries();
+    }
+  }, [chiefOfStaff, queryClient]);
   useEffect(() => () => queryClient.clear(), [queryClient]);
   return (
     <trpc.Provider client={client} queryClient={queryClient}>

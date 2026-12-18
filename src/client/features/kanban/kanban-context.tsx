@@ -169,12 +169,16 @@ export function KanbanProvider({
   // Commands read this render's values through useStableCallback, so each
   // keeps one identity and the memoized cards skip unrelated board updates.
   const refetchIssues = useStableCallback(() => {
-    void refetchProjectIssues();
+    if (!isChiefOfStaff) {
+      void refetchProjectIssues();
+    }
   });
 
   const refetch = useStableCallback(() => {
     runInBackground(refetchWorkspaces());
-    runInBackground(refetchProjectIssues());
+    if (!isChiefOfStaff) {
+      runInBackground(refetchProjectIssues());
+    }
   });
 
   const syncAndRefetch = useStableCallback(() => {

@@ -102,19 +102,10 @@ export const IssuesRefreshRecovery: Story = {
 
 /** The Chief of Staff board has no issue tracker: Todo only starts workspaces and explains the project. */
 export const ChiefOfStaffBoard: Story = {
-  render: (_args, { id }) => (
-    <KanbanProvider
-      projectId={`proj-${id}`}
-      projectSlug="chief-of-staff"
-      issueProvider={IssueProvider.GITHUB}
-      projectKind={ProjectKind.CHIEF_OF_STAFF}
-    >
-      <div className="h-[640px] p-4">
-        <KanbanBoard />
-      </div>
-    </KanbanProvider>
-  ),
+  // The shared decorator provides the board, so the kind applies to the one provider.
   parameters: {
+    projectKind: ProjectKind.CHIEF_OF_STAFF,
+    projectSlug: 'chief-of-staff',
     trpc: {
       handlers: {
         ...handlers,

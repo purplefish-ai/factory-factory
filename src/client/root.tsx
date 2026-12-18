@@ -77,6 +77,8 @@ function RootLayout() {
     // Only a loaded empty list redirects; loading and failed lists leave projects undefined.
     if (
       hasNoCodeProjects(projects) &&
+      // With only the built-in Chief of Staff, the Projects page stays reachable.
+      !((projects?.length ?? 0) > 0 && /^\/projects\/?$/.test(pathname)) &&
       !pathname.startsWith('/projects/new') &&
       !isProjectSpecificRoute &&
       !/^\/admin\/project\/?$/i.test(pathname) &&

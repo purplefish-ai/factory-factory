@@ -75,7 +75,7 @@ vi.mock('@phosphor-icons/react/dist/csr/WarningCircle', () => ({
 }));
 
 vi.mock('@/client/features/project/project-settings-dialog', () => ({
-  ProjectSettingsDialog: () => null,
+  ProjectSettingsDialog: () => createElement('button', { 'data-testid': 'settings-dialog' }),
 }));
 
 vi.mock('@/client/data/trpc', () => ({
@@ -205,6 +205,8 @@ describe('ProjectsListPage Chief of Staff row', () => {
     expect(rows[0]?.textContent).toContain('Built in');
     expect(rows[0]?.textContent).not.toContain('/app-data/chief-of-staff');
     expect(rows[0]?.querySelector('[data-testid="archive-icon"]')).toBeNull();
+    expect(rows[0]?.querySelector('[data-testid="settings-dialog"]')).toBeNull();
+    expect(rows[1]?.querySelector('[data-testid="settings-dialog"]')).not.toBeNull();
     expect(rows[1]?.querySelector('[data-testid="archive-icon"]')).not.toBeNull();
     root.unmount();
   });
