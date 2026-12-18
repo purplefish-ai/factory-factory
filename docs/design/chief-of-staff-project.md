@@ -309,6 +309,7 @@ model WorkspaceActivity {
   endedAt        DateTime?  // archive or delete time; drives retention
   prFacts        Json       // [{ url, state }]; WorkspacePR keeps no merge time
   finalizedAt    DateTime?
+  scannedAt      DateTime?  // set once the reconciler has read this workspace's history
 }
 ```
 
@@ -370,10 +371,12 @@ its dependencies as ports through the domain bridges.
    archive.
 4. **Reconciler.** An hourly job on `job-runner.service`, within the 180-day
    window, with at most 20 backfills and 5 drift checks per run:
-   - backfills workspaces with no rows from provider history through the
-     account-aware loaders, marking them reconstructed and stripping injected
-     segments by their markers; reconstructed archived workspaces use the
-     workspace's `updatedAt` as an approximate archive time;
+   - backfills workspaces not yet scanned (`WorkspaceActivity.scannedAt` is
+     null) from provider history through the account-aware loaders, rebuilding
+     only history from before each session's first live row, marking them
+     reconstructed and stripping injected segments by their markers;
+     reconstructed archived workspaces use the workspace's `updatedAt` as an
+     approximate archive time;
    - finalizes archived workspaces whose snapshot never got its archive time (a
      crash between `markArchived` and the finalize write);
    - logs drift against live data as counts only.
@@ -381,9 +384,9 @@ its dependencies as ports through the domain bridges.
    Clearing history leaves a marker: a reserved `WorkspaceActivity` row (id
    `activity-ledger:cleared`, not a real workspace) whose time is the clear. The
    reconciler never rebuilds anything older, and every ledger read skips the
-   reserved row. Whether a workspace has been scanned is tracked separately from
-   whether it has rows. A read the reconciler aborts, or that fails transiently,
-   leaves the workspace unscanned for the next run.
+   reserved row. Whether a workspace has been scanned (`scannedAt`) is tracked
+   separately from whether it has rows. A read the reconciler aborts, or that
+   fails transiently, leaves the workspace unscanned for the next run.
 
 **Command signatures.** Parse shell input properly: drop heredoc bodies; parse
 the contents of command substitutions, both `$(…)` and backticks, as commands of
