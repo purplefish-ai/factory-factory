@@ -23,6 +23,8 @@ import {
   pinFirstConversation,
   reviewPromptBindings,
   promptBinding,
+  replacementPermission,
+  rebindWaitingPrompts,
 } from './human-prompt.accessor';
 
 export type AgentSessionRecord = AgentSession;
@@ -191,6 +193,7 @@ function withoutHistoryAttachOwner(metadata: Prisma.JsonValue): Prisma.JsonObjec
 }
 
 export interface ProviderIdentityRolloverInput {
+  replacementRevision?: number;
   previousProviderSessionId: string;
   providerSessionId: string;
   expectedUpdatedAt: Date;
@@ -771,6 +774,12 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     input: ProviderIdentityRolloverInput
   ): Promise<number> {
     return prisma.$transaction(async (tx) => {
+      if (input.replacementRevision !== undefined) {
+        const permission = await replacementPermission(tx, id, input.previousProviderSessionId);
+        if (permission?.revision !== input.replacementRevision) {
+          return 0;
+        }
+      }
       const result = await tx.agentSession.updateMany({
         where: {
           id,
@@ -789,6 +798,9 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
         },
       });
       if (result.count) {
+        if (input.replacementRevision !== undefined) {
+          await rebindWaitingPrompts(tx, id);
+        }
         await reviewPromptBindings(tx, id);
       }
       return result.count;

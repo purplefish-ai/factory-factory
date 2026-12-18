@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import type { AcpProviderIdentityEvent } from '@/backend/services/session/service/acp';
+import { MissingConversationError } from '@/backend/services/session/service/acp/acp-runtime-errors';
 import type { closedSessionPersistenceService } from '@/backend/services/session/service/archive/closed-session-persistence.service';
 import type { SessionRepository } from '@/backend/services/session/service/data/session.repository';
 import type { AcpEventProcessor } from '@/backend/services/session/service/events/acp-event-processor';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { isLocalTranscriptMessage } from '@/backend/services/session/service/store/session-local-transcript';
 import type { Prisma } from '@prisma-gen/client';
 
 export class SessionProviderIdentityService {
@@ -42,7 +44,13 @@ export class SessionProviderIdentityService {
       const messages = this.dependencies.sessionDomainService.getTranscriptSnapshot(
         event.sessionId
       );
-      if (messages.length > 0) {
+      if (
+        event.outcome.reason === 'unused' &&
+        messages.some((message) => !isLocalTranscriptMessage(message))
+      ) {
+        throw new MissingConversationError(new Error('Local conversation history exists'));
+      }
+      if (messages.length > 0 && event.outcome.reason !== 'unused') {
         if (!workspace?.worktreePath) {
           throw new Error('Cannot archive previous provider transcript');
         }
@@ -87,7 +95,7 @@ export class SessionProviderIdentityService {
             reason: event.outcome.reason,
             capturedAt,
             transcriptPolicy: 'archive_then_clear',
-            archivedMessageCount: messages.length,
+            archivedMessageCount: event.outcome.reason === 'unused' ? 0 : messages.length,
           },
         ],
       };
@@ -99,6 +107,7 @@ export class SessionProviderIdentityService {
       await this.dependencies.repository.rolloverProviderIdentity(event.sessionId, {
         previousProviderSessionId: event.outcome.previousProviderSessionId,
         providerSessionId: event.providerSessionId,
+        replacementRevision: event.outcome.replacementRevision,
         expectedUpdatedAt: session.updatedAt,
         expectedProviderMetadata: session.providerMetadata,
         providerMetadata: persistedMetadata,

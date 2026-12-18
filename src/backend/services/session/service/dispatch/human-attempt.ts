@@ -15,7 +15,7 @@ import type { AcpPromptObservation } from '@/backend/services/session/service/ac
 import type { AcpPromptGuard } from '@/backend/services/session/service/acp/acp-runtime-manager';
 import { toAcpSessionId } from '@/backend/services/session/service/acp/acp-session-identity';
 import type { SessionCallerGuard } from '@/backend/services/session/service/bridges';
-import { SessionPromptNotSentError } from '@/backend/services/session/service/prompt/session-prompt-not-sent-error';
+import { SessionPromptNotSentError } from '@/backend/services/session/service/errors/session-prompt-not-sent-error';
 import {
   activePromptAttempts as active,
   isPromptAttemptActive,
@@ -33,9 +33,20 @@ import type {
 const logger = createLogger('human-attempt');
 
 export async function hasHumanHold(tx: Prisma.TransactionClient, sessionId: string) {
-  if (
-    (await tx.promptAuthority.findUnique({ where: { sessionId }, select: { hold: true } }))?.hold
-  ) {
+  const authority = await tx.promptAuthority.findUnique({
+    where: { sessionId },
+    select: {
+      hold: true,
+      submissions: {
+        where: { disposition: 'queued' },
+        orderBy: [{ position: 'asc' }, { sequence: 'asc' }],
+        take: 1,
+        select: { retryAt: true },
+      },
+    },
+  });
+  const retryAt = authority?.submissions[0]?.retryAt;
+  if (authority?.hold || (retryAt && retryAt.getTime() > Date.now())) {
     return true;
   }
   if (!(await reviewPromptBindings(tx, sessionId))) {

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { SessionPromptNotSentError } from '@/backend/services/session/service/prompt/session-prompt-not-sent-error';
+import { SessionPromptNotSentError } from '@/backend/services/session/service/errors/session-prompt-not-sent-error';
 import { activePromptAttempts } from '@/backend/services/session/service/store/human-attempt-activity';
 import { humanDispatchGuard } from './human-attempt';
 

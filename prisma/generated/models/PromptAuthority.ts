@@ -28,10 +28,12 @@ export type AggregatePromptAuthority = {
 
 export type PromptAuthorityAvgAggregateOutputType = {
   revision: number | null
+  replacementRevision: number | null
 }
 
 export type PromptAuthoritySumAggregateOutputType = {
   revision: number | null
+  replacementRevision: number | null
 }
 
 export type PromptAuthorityMinAggregateOutputType = {
@@ -39,6 +41,8 @@ export type PromptAuthorityMinAggregateOutputType = {
   generation: string | null
   revision: number | null
   hold: string | null
+  unusedProviderSessionId: string | null
+  replacementRevision: number | null
 }
 
 export type PromptAuthorityMaxAggregateOutputType = {
@@ -46,6 +50,8 @@ export type PromptAuthorityMaxAggregateOutputType = {
   generation: string | null
   revision: number | null
   hold: string | null
+  unusedProviderSessionId: string | null
+  replacementRevision: number | null
 }
 
 export type PromptAuthorityCountAggregateOutputType = {
@@ -53,16 +59,21 @@ export type PromptAuthorityCountAggregateOutputType = {
   generation: number
   revision: number
   hold: number
+  unusedProviderSessionId: number
+  replacementRevision: number
+  deliveryFailure: number
   _all: number
 }
 
 
 export type PromptAuthorityAvgAggregateInputType = {
   revision?: true
+  replacementRevision?: true
 }
 
 export type PromptAuthoritySumAggregateInputType = {
   revision?: true
+  replacementRevision?: true
 }
 
 export type PromptAuthorityMinAggregateInputType = {
@@ -70,6 +81,8 @@ export type PromptAuthorityMinAggregateInputType = {
   generation?: true
   revision?: true
   hold?: true
+  unusedProviderSessionId?: true
+  replacementRevision?: true
 }
 
 export type PromptAuthorityMaxAggregateInputType = {
@@ -77,6 +90,8 @@ export type PromptAuthorityMaxAggregateInputType = {
   generation?: true
   revision?: true
   hold?: true
+  unusedProviderSessionId?: true
+  replacementRevision?: true
 }
 
 export type PromptAuthorityCountAggregateInputType = {
@@ -84,6 +99,9 @@ export type PromptAuthorityCountAggregateInputType = {
   generation?: true
   revision?: true
   hold?: true
+  unusedProviderSessionId?: true
+  replacementRevision?: true
+  deliveryFailure?: true
   _all?: true
 }
 
@@ -178,6 +196,9 @@ export type PromptAuthorityGroupByOutputType = {
   generation: string
   revision: number
   hold: string | null
+  unusedProviderSessionId: string | null
+  replacementRevision: number | null
+  deliveryFailure: runtime.JsonValue | null
   _count: PromptAuthorityCountAggregateOutputType | null
   _avg: PromptAuthorityAvgAggregateOutputType | null
   _sum: PromptAuthoritySumAggregateOutputType | null
@@ -208,6 +229,9 @@ export type PromptAuthorityWhereInput = {
   generation?: Prisma.StringFilter<"PromptAuthority"> | string
   revision?: Prisma.IntFilter<"PromptAuthority"> | number
   hold?: Prisma.StringNullableFilter<"PromptAuthority"> | string | null
+  unusedProviderSessionId?: Prisma.StringNullableFilter<"PromptAuthority"> | string | null
+  replacementRevision?: Prisma.IntNullableFilter<"PromptAuthority"> | number | null
+  deliveryFailure?: Prisma.JsonNullableFilter<"PromptAuthority">
   session?: Prisma.XOR<Prisma.AgentSessionScalarRelationFilter, Prisma.AgentSessionWhereInput>
   submissions?: Prisma.HumanSubmissionListRelationFilter
   attempts?: Prisma.PromptAttemptListRelationFilter
@@ -218,6 +242,9 @@ export type PromptAuthorityOrderByWithRelationInput = {
   generation?: Prisma.SortOrder
   revision?: Prisma.SortOrder
   hold?: Prisma.SortOrderInput | Prisma.SortOrder
+  unusedProviderSessionId?: Prisma.SortOrderInput | Prisma.SortOrder
+  replacementRevision?: Prisma.SortOrderInput | Prisma.SortOrder
+  deliveryFailure?: Prisma.SortOrderInput | Prisma.SortOrder
   session?: Prisma.AgentSessionOrderByWithRelationInput
   submissions?: Prisma.HumanSubmissionOrderByRelationAggregateInput
   attempts?: Prisma.PromptAttemptOrderByRelationAggregateInput
@@ -231,6 +258,9 @@ export type PromptAuthorityWhereUniqueInput = Prisma.AtLeast<{
   generation?: Prisma.StringFilter<"PromptAuthority"> | string
   revision?: Prisma.IntFilter<"PromptAuthority"> | number
   hold?: Prisma.StringNullableFilter<"PromptAuthority"> | string | null
+  unusedProviderSessionId?: Prisma.StringNullableFilter<"PromptAuthority"> | string | null
+  replacementRevision?: Prisma.IntNullableFilter<"PromptAuthority"> | number | null
+  deliveryFailure?: Prisma.JsonNullableFilter<"PromptAuthority">
   session?: Prisma.XOR<Prisma.AgentSessionScalarRelationFilter, Prisma.AgentSessionWhereInput>
   submissions?: Prisma.HumanSubmissionListRelationFilter
   attempts?: Prisma.PromptAttemptListRelationFilter
@@ -241,6 +271,9 @@ export type PromptAuthorityOrderByWithAggregationInput = {
   generation?: Prisma.SortOrder
   revision?: Prisma.SortOrder
   hold?: Prisma.SortOrderInput | Prisma.SortOrder
+  unusedProviderSessionId?: Prisma.SortOrderInput | Prisma.SortOrder
+  replacementRevision?: Prisma.SortOrderInput | Prisma.SortOrder
+  deliveryFailure?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.PromptAuthorityCountOrderByAggregateInput
   _avg?: Prisma.PromptAuthorityAvgOrderByAggregateInput
   _max?: Prisma.PromptAuthorityMaxOrderByAggregateInput
@@ -256,12 +289,18 @@ export type PromptAuthorityScalarWhereWithAggregatesInput = {
   generation?: Prisma.StringWithAggregatesFilter<"PromptAuthority"> | string
   revision?: Prisma.IntWithAggregatesFilter<"PromptAuthority"> | number
   hold?: Prisma.StringNullableWithAggregatesFilter<"PromptAuthority"> | string | null
+  unusedProviderSessionId?: Prisma.StringNullableWithAggregatesFilter<"PromptAuthority"> | string | null
+  replacementRevision?: Prisma.IntNullableWithAggregatesFilter<"PromptAuthority"> | number | null
+  deliveryFailure?: Prisma.JsonNullableWithAggregatesFilter<"PromptAuthority">
 }
 
 export type PromptAuthorityCreateInput = {
   generation?: string
   revision?: number
   hold?: string | null
+  unusedProviderSessionId?: string | null
+  replacementRevision?: number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   session: Prisma.AgentSessionCreateNestedOneWithoutPromptAuthorityInput
   submissions?: Prisma.HumanSubmissionCreateNestedManyWithoutAuthorityInput
   attempts?: Prisma.PromptAttemptCreateNestedManyWithoutAuthorityInput
@@ -272,6 +311,9 @@ export type PromptAuthorityUncheckedCreateInput = {
   generation?: string
   revision?: number
   hold?: string | null
+  unusedProviderSessionId?: string | null
+  replacementRevision?: number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   submissions?: Prisma.HumanSubmissionUncheckedCreateNestedManyWithoutAuthorityInput
   attempts?: Prisma.PromptAttemptUncheckedCreateNestedManyWithoutAuthorityInput
 }
@@ -280,6 +322,9 @@ export type PromptAuthorityUpdateInput = {
   generation?: Prisma.StringFieldUpdateOperationsInput | string
   revision?: Prisma.IntFieldUpdateOperationsInput | number
   hold?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unusedProviderSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  replacementRevision?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   session?: Prisma.AgentSessionUpdateOneRequiredWithoutPromptAuthorityNestedInput
   submissions?: Prisma.HumanSubmissionUpdateManyWithoutAuthorityNestedInput
   attempts?: Prisma.PromptAttemptUpdateManyWithoutAuthorityNestedInput
@@ -290,6 +335,9 @@ export type PromptAuthorityUncheckedUpdateInput = {
   generation?: Prisma.StringFieldUpdateOperationsInput | string
   revision?: Prisma.IntFieldUpdateOperationsInput | number
   hold?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unusedProviderSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  replacementRevision?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   submissions?: Prisma.HumanSubmissionUncheckedUpdateManyWithoutAuthorityNestedInput
   attempts?: Prisma.PromptAttemptUncheckedUpdateManyWithoutAuthorityNestedInput
 }
@@ -299,12 +347,18 @@ export type PromptAuthorityCreateManyInput = {
   generation?: string
   revision?: number
   hold?: string | null
+  unusedProviderSessionId?: string | null
+  replacementRevision?: number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
 }
 
 export type PromptAuthorityUpdateManyMutationInput = {
   generation?: Prisma.StringFieldUpdateOperationsInput | string
   revision?: Prisma.IntFieldUpdateOperationsInput | number
   hold?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unusedProviderSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  replacementRevision?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
 }
 
 export type PromptAuthorityUncheckedUpdateManyInput = {
@@ -312,6 +366,9 @@ export type PromptAuthorityUncheckedUpdateManyInput = {
   generation?: Prisma.StringFieldUpdateOperationsInput | string
   revision?: Prisma.IntFieldUpdateOperationsInput | number
   hold?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unusedProviderSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  replacementRevision?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
 }
 
 export type PromptAuthorityNullableScalarRelationFilter = {
@@ -324,10 +381,14 @@ export type PromptAuthorityCountOrderByAggregateInput = {
   generation?: Prisma.SortOrder
   revision?: Prisma.SortOrder
   hold?: Prisma.SortOrder
+  unusedProviderSessionId?: Prisma.SortOrder
+  replacementRevision?: Prisma.SortOrder
+  deliveryFailure?: Prisma.SortOrder
 }
 
 export type PromptAuthorityAvgOrderByAggregateInput = {
   revision?: Prisma.SortOrder
+  replacementRevision?: Prisma.SortOrder
 }
 
 export type PromptAuthorityMaxOrderByAggregateInput = {
@@ -335,6 +396,8 @@ export type PromptAuthorityMaxOrderByAggregateInput = {
   generation?: Prisma.SortOrder
   revision?: Prisma.SortOrder
   hold?: Prisma.SortOrder
+  unusedProviderSessionId?: Prisma.SortOrder
+  replacementRevision?: Prisma.SortOrder
 }
 
 export type PromptAuthorityMinOrderByAggregateInput = {
@@ -342,10 +405,13 @@ export type PromptAuthorityMinOrderByAggregateInput = {
   generation?: Prisma.SortOrder
   revision?: Prisma.SortOrder
   hold?: Prisma.SortOrder
+  unusedProviderSessionId?: Prisma.SortOrder
+  replacementRevision?: Prisma.SortOrder
 }
 
 export type PromptAuthoritySumOrderByAggregateInput = {
   revision?: Prisma.SortOrder
+  replacementRevision?: Prisma.SortOrder
 }
 
 export type PromptAuthorityScalarRelationFilter = {
@@ -417,6 +483,9 @@ export type PromptAuthorityCreateWithoutSessionInput = {
   generation?: string
   revision?: number
   hold?: string | null
+  unusedProviderSessionId?: string | null
+  replacementRevision?: number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   submissions?: Prisma.HumanSubmissionCreateNestedManyWithoutAuthorityInput
   attempts?: Prisma.PromptAttemptCreateNestedManyWithoutAuthorityInput
 }
@@ -425,6 +494,9 @@ export type PromptAuthorityUncheckedCreateWithoutSessionInput = {
   generation?: string
   revision?: number
   hold?: string | null
+  unusedProviderSessionId?: string | null
+  replacementRevision?: number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   submissions?: Prisma.HumanSubmissionUncheckedCreateNestedManyWithoutAuthorityInput
   attempts?: Prisma.PromptAttemptUncheckedCreateNestedManyWithoutAuthorityInput
 }
@@ -449,6 +521,9 @@ export type PromptAuthorityUpdateWithoutSessionInput = {
   generation?: Prisma.StringFieldUpdateOperationsInput | string
   revision?: Prisma.IntFieldUpdateOperationsInput | number
   hold?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unusedProviderSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  replacementRevision?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   submissions?: Prisma.HumanSubmissionUpdateManyWithoutAuthorityNestedInput
   attempts?: Prisma.PromptAttemptUpdateManyWithoutAuthorityNestedInput
 }
@@ -457,6 +532,9 @@ export type PromptAuthorityUncheckedUpdateWithoutSessionInput = {
   generation?: Prisma.StringFieldUpdateOperationsInput | string
   revision?: Prisma.IntFieldUpdateOperationsInput | number
   hold?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unusedProviderSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  replacementRevision?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   submissions?: Prisma.HumanSubmissionUncheckedUpdateManyWithoutAuthorityNestedInput
   attempts?: Prisma.PromptAttemptUncheckedUpdateManyWithoutAuthorityNestedInput
 }
@@ -465,6 +543,9 @@ export type PromptAuthorityCreateWithoutSubmissionsInput = {
   generation?: string
   revision?: number
   hold?: string | null
+  unusedProviderSessionId?: string | null
+  replacementRevision?: number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   session: Prisma.AgentSessionCreateNestedOneWithoutPromptAuthorityInput
   attempts?: Prisma.PromptAttemptCreateNestedManyWithoutAuthorityInput
 }
@@ -474,6 +555,9 @@ export type PromptAuthorityUncheckedCreateWithoutSubmissionsInput = {
   generation?: string
   revision?: number
   hold?: string | null
+  unusedProviderSessionId?: string | null
+  replacementRevision?: number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   attempts?: Prisma.PromptAttemptUncheckedCreateNestedManyWithoutAuthorityInput
 }
 
@@ -497,6 +581,9 @@ export type PromptAuthorityUpdateWithoutSubmissionsInput = {
   generation?: Prisma.StringFieldUpdateOperationsInput | string
   revision?: Prisma.IntFieldUpdateOperationsInput | number
   hold?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unusedProviderSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  replacementRevision?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   session?: Prisma.AgentSessionUpdateOneRequiredWithoutPromptAuthorityNestedInput
   attempts?: Prisma.PromptAttemptUpdateManyWithoutAuthorityNestedInput
 }
@@ -506,6 +593,9 @@ export type PromptAuthorityUncheckedUpdateWithoutSubmissionsInput = {
   generation?: Prisma.StringFieldUpdateOperationsInput | string
   revision?: Prisma.IntFieldUpdateOperationsInput | number
   hold?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unusedProviderSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  replacementRevision?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   attempts?: Prisma.PromptAttemptUncheckedUpdateManyWithoutAuthorityNestedInput
 }
 
@@ -513,6 +603,9 @@ export type PromptAuthorityCreateWithoutAttemptsInput = {
   generation?: string
   revision?: number
   hold?: string | null
+  unusedProviderSessionId?: string | null
+  replacementRevision?: number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   session: Prisma.AgentSessionCreateNestedOneWithoutPromptAuthorityInput
   submissions?: Prisma.HumanSubmissionCreateNestedManyWithoutAuthorityInput
 }
@@ -522,6 +615,9 @@ export type PromptAuthorityUncheckedCreateWithoutAttemptsInput = {
   generation?: string
   revision?: number
   hold?: string | null
+  unusedProviderSessionId?: string | null
+  replacementRevision?: number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   submissions?: Prisma.HumanSubmissionUncheckedCreateNestedManyWithoutAuthorityInput
 }
 
@@ -545,6 +641,9 @@ export type PromptAuthorityUpdateWithoutAttemptsInput = {
   generation?: Prisma.StringFieldUpdateOperationsInput | string
   revision?: Prisma.IntFieldUpdateOperationsInput | number
   hold?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unusedProviderSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  replacementRevision?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   session?: Prisma.AgentSessionUpdateOneRequiredWithoutPromptAuthorityNestedInput
   submissions?: Prisma.HumanSubmissionUpdateManyWithoutAuthorityNestedInput
 }
@@ -554,6 +653,9 @@ export type PromptAuthorityUncheckedUpdateWithoutAttemptsInput = {
   generation?: Prisma.StringFieldUpdateOperationsInput | string
   revision?: Prisma.IntFieldUpdateOperationsInput | number
   hold?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unusedProviderSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  replacementRevision?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deliveryFailure?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   submissions?: Prisma.HumanSubmissionUncheckedUpdateManyWithoutAuthorityNestedInput
 }
 
@@ -602,6 +704,9 @@ export type PromptAuthoritySelect<ExtArgs extends runtime.Types.Extensions.Inter
   generation?: boolean
   revision?: boolean
   hold?: boolean
+  unusedProviderSessionId?: boolean
+  replacementRevision?: boolean
+  deliveryFailure?: boolean
   session?: boolean | Prisma.AgentSessionDefaultArgs<ExtArgs>
   submissions?: boolean | Prisma.PromptAuthority$submissionsArgs<ExtArgs>
   attempts?: boolean | Prisma.PromptAuthority$attemptsArgs<ExtArgs>
@@ -613,6 +718,9 @@ export type PromptAuthoritySelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   generation?: boolean
   revision?: boolean
   hold?: boolean
+  unusedProviderSessionId?: boolean
+  replacementRevision?: boolean
+  deliveryFailure?: boolean
   session?: boolean | Prisma.AgentSessionDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["promptAuthority"]>
 
@@ -621,6 +729,9 @@ export type PromptAuthoritySelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   generation?: boolean
   revision?: boolean
   hold?: boolean
+  unusedProviderSessionId?: boolean
+  replacementRevision?: boolean
+  deliveryFailure?: boolean
   session?: boolean | Prisma.AgentSessionDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["promptAuthority"]>
 
@@ -629,9 +740,12 @@ export type PromptAuthoritySelectScalar = {
   generation?: boolean
   revision?: boolean
   hold?: boolean
+  unusedProviderSessionId?: boolean
+  replacementRevision?: boolean
+  deliveryFailure?: boolean
 }
 
-export type PromptAuthorityOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"sessionId" | "generation" | "revision" | "hold", ExtArgs["result"]["promptAuthority"]>
+export type PromptAuthorityOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"sessionId" | "generation" | "revision" | "hold" | "unusedProviderSessionId" | "replacementRevision" | "deliveryFailure", ExtArgs["result"]["promptAuthority"]>
 export type PromptAuthorityInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   session?: boolean | Prisma.AgentSessionDefaultArgs<ExtArgs>
   submissions?: boolean | Prisma.PromptAuthority$submissionsArgs<ExtArgs>
@@ -657,6 +771,9 @@ export type $PromptAuthorityPayload<ExtArgs extends runtime.Types.Extensions.Int
     generation: string
     revision: number
     hold: string | null
+    unusedProviderSessionId: string | null
+    replacementRevision: number | null
+    deliveryFailure: runtime.JsonValue | null
   }, ExtArgs["result"]["promptAuthority"]>
   composites: {}
 }
@@ -1087,6 +1204,9 @@ export interface PromptAuthorityFieldRefs {
   readonly generation: Prisma.FieldRef<"PromptAuthority", 'String'>
   readonly revision: Prisma.FieldRef<"PromptAuthority", 'Int'>
   readonly hold: Prisma.FieldRef<"PromptAuthority", 'String'>
+  readonly unusedProviderSessionId: Prisma.FieldRef<"PromptAuthority", 'String'>
+  readonly replacementRevision: Prisma.FieldRef<"PromptAuthority", 'Int'>
+  readonly deliveryFailure: Prisma.FieldRef<"PromptAuthority", 'Json'>
 }
     
 

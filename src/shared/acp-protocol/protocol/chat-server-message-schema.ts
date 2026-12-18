@@ -45,12 +45,23 @@ import type { SessionDeltaEvent, WebSocketMessage } from './websocket';
  */
 
 // Authenticated initial and incremental reads. Older servers must never authorize a send.
+export const DeliveryFailureSchema = z.object({
+  messageId: z.string(),
+  code: z.enum(['missing', 'startup', 'delivery']),
+  count: z.number().int().positive(),
+  consecutive: z.number().int().nonnegative().optional(),
+  firstAt: z.iso.datetime(),
+  lastAt: z.iso.datetime(),
+  state: z.enum(['retrying', 'paused', 'recovered']),
+});
+
 export const PromptStatusSchema = z.object({
   capability: z.literal(PROMPT_CAPABILITY),
   storageScope: z.string().min(1),
   generation: z.string().min(1),
   revision: z.number().int().nonnegative(),
   hold: z.string().nullable(),
+  failure: DeliveryFailureSchema.optional(),
   attempts: z.array(
     z.object({
       id: z.string().min(1),

@@ -11,7 +11,9 @@ import {
   cancelPrompt,
   editQueuedPrompts,
   resumeAuthority,
+  resumeDelivery,
 } from '@/backend/services/session/resources/human-prompt.accessor';
+import { DeliveryFailureSchema } from '@/shared/acp-protocol/protocol/chat-server-message-schema';
 import { isPromptAttemptActive } from './human-attempt-activity';
 import { projectQueue } from './human-submission.service';
 import { sessionDomainService as domain } from './session-domain.service';
@@ -93,7 +95,7 @@ export async function promptStatus({
   messageIds: string[];
 }) {
   return promptTransaction(async (tx) => {
-    const { generation, revision, hold } = await sessionAuthority(tx, sessionId);
+    const { generation, revision, hold, deliveryFailure } = await sessionAuthority(tx, sessionId);
     const submissions = await tx.humanSubmission.findMany({
       where: {
         sessionId,
@@ -127,6 +129,7 @@ export async function promptStatus({
       capability: 'durable-human-prompts-v1' as const,
       revision,
       hold: hold === 'stop' && !stopping.has(sessionId) ? 'interrupted-stop' : hold,
+      failure: DeliveryFailureSchema.safeParse(deliveryFailure).data,
       submissions,
       attempts,
     };
@@ -135,7 +138,7 @@ export async function promptStatus({
 
 export async function decidePrompt(
   ports: Ports,
-  input: Decision | { sessionId: string; generation: string; revision: number }
+  input: Decision | { sessionId: string; generation: string; revision: number; startNew?: boolean }
 ) {
   const { sessionId } = input;
   const epoch = epochs.get(sessionId);
@@ -157,7 +160,11 @@ export async function decidePrompt(
         return false;
       }
       if (!('id' in input)) {
-        return current.revision === input.revision && !!current.hold;
+        return (
+          current.revision === input.revision &&
+          !!current.hold &&
+          (!input.startNew || current.hold === 'missing')
+        );
       }
       const first = (await unresolvedAttempts(tx, sessionId))[0];
       return !current.hold && first?.id === input.id && first.revision === input.revision;
@@ -185,7 +192,18 @@ export async function decidePrompt(
     if (!session || stopping.has(sessionId)) {
       return 'blocked';
     }
-    return 'id' in input ? resolveAttempt(tx, input) : resumeAuthority(tx, input);
+    if ('id' in input) {
+      return resolveAttempt(tx, input);
+    }
+    const { hold } = await sessionAuthority(tx, sessionId);
+    if (input.startNew || (hold && ['startup', 'delivery', 'missing'].includes(hold))) {
+      return resumeDelivery(tx, input);
+    }
+    return resumeAuthority(tx, {
+      sessionId,
+      generation: input.generation,
+      revision: input.revision,
+    });
   });
   if (result === 'resolved') {
     // A concurrent stop may already have revoked this decision's generation.

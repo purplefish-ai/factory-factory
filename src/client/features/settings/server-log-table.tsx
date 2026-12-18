@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { getLevelBadgeVariant, logEntryRowIds } from './server-logs-presentation';
+import { getLevelBadgeVariant, logEntryRowIds, groupLogEntries } from './server-logs-presentation';
 
 export interface ServerLogEntry {
   timestamp: string;
@@ -26,7 +26,10 @@ export interface ServerLogEntry {
 /** Log entries, newest first; select a row to show its raw JSON. */
 export function ServerLogTable({ entries }: { entries: readonly ServerLogEntry[] }) {
   const [expandedRows, setExpandedRows] = useState<ReadonlySet<string>>(new Set());
-  const rowIds = logEntryRowIds(entries);
+  const groups = groupLogEntries(entries);
+  const rowIds = logEntryRowIds(
+    groups.map(({ entry, occurrences }) => occurrences.at(-1) ?? entry)
+  );
   const toggleRow = (rowId: string) => {
     setExpandedRows((previous) => {
       const next = new Set(previous);
@@ -62,7 +65,7 @@ export function ServerLogTable({ entries }: { entries: readonly ServerLogEntry[]
               </TableCell>
             </TableRow>
           )}
-          {entries.map((entry, i) => {
+          {groups.map(({ entry, occurrences }, i) => {
             const rowId = rowIds[i] ?? String(i);
             const isExpanded = expandedRows.has(rowId);
             const fullEntry = {
@@ -103,6 +106,11 @@ export function ServerLogTable({ entries }: { entries: readonly ServerLogEntry[]
                   </TableCell>
                   <TableCell className="font-mono text-xs">{entry.component}</TableCell>
                   <TableCell className="max-w-md truncate" title={entry.message}>
+                    {occurrences.length > 1 && (
+                      <Badge variant="outline" className="mr-2">
+                        ×{occurrences.length}
+                      </Badge>
+                    )}
                     {entry.message}
                   </TableCell>
                 </TableRow>
@@ -114,7 +122,11 @@ export function ServerLogTable({ entries }: { entries: readonly ServerLogEntry[]
                           <div>Raw JSON</div>
                         </SectionLabel>
                         <pre className="bg-background border rounded-md p-3 text-xs overflow-x-auto max-h-96 overflow-y-auto">
-                          {JSON.stringify(fullEntry, null, 2)}
+                          {JSON.stringify(
+                            occurrences.length > 1 ? occurrences : fullEntry,
+                            null,
+                            2
+                          )}
                         </pre>
                       </div>
                     </TableCell>

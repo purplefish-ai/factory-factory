@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LOGS_PAGE_SIZE } from './server-log-filters';
 import {
+  groupLogEntries,
   formatPageLabel,
   formatTotalEntriesLabel,
   getLevelBadgeVariant,
@@ -98,4 +99,25 @@ describe('formatPageLabel', () => {
     expect(formatPageLabel(2, 5)).toBe('Page 2 of 5');
     expect(formatPageLabel(2, null)).toBe('Page 2');
   });
+});
+
+it('groups interleaved repeats while preserving raw rows, session boundaries and time gaps', () => {
+  const error = {
+    level: 'error',
+    timestamp: '2026-12-18T00:20:48.100Z',
+    component: 'session',
+    message: 'ACP prompt failed',
+    context: { sessionId: 'one' },
+  };
+  const warn = { ...error, level: 'warn', message: 'Dispatch interrupted' };
+  const earlier = { ...error, timestamp: '2026-12-18T00:20:48.000Z' };
+  const other = { ...earlier, context: { sessionId: 'two' } };
+  const old = { ...error, timestamp: '2026-12-18T00:18:11.100Z' };
+  const groups = groupLogEntries([error, warn, earlier, other, old]);
+  expect(groups.map((group) => group.occurrences)).toEqual([
+    [error, earlier],
+    [warn],
+    [other],
+    [old],
+  ]);
 });

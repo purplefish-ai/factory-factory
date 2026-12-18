@@ -6,6 +6,7 @@ import type { AcpPromptGuard } from '@/backend/services/session/service/acp/acp-
 import type { AcpSteeringOptions } from '@/backend/services/session/service/acp/acp-steering';
 import type { SessionLifecycleWorkspaceBridge } from '@/backend/services/session/service/bridges';
 import { schedulePRDiscovery } from '@/backend/services/session/service/delivery/session-pr-discovery.service';
+import { SessionPromptNotSentError } from '@/backend/services/session/service/errors/session-prompt-not-sent-error';
 import {
   isTurnAlreadyInProgressError,
   toErrorMessage,
@@ -30,7 +31,6 @@ import type { ContentBlock } from '@/shared/acp-protocol/sdk-types';
 import { SessionLifecycleEventKind, SessionLifecycleEventReason } from '@/shared/core';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { turnLimitMs, turnLimitMessage } from '@/shared/turn-limit';
-import { SessionPromptNotSentError } from './session-prompt-not-sent-error';
 
 const logger = createLogger('session');
 

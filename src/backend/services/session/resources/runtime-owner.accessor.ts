@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import Database from 'better-sqlite3';
 import { prisma } from '@/backend/db';
 import { SessionStatus } from '@/shared/core';
 import type { Prisma } from '@prisma-gen/client';
@@ -27,10 +27,15 @@ export const runtimeOwnerAccessor = {
   // One read-only statement at the synchronous RPC boundary. No provider call
   // may depend on a snapshot taken before asynchronous configuration or arm.
   readPromptGate(databasePath: string, sessionId: string) {
-    const db = new DatabaseSync(databasePath, { readOnly: true });
+    // Use Prisma's SQLite library. Closing a handle from a second SQLite
+    // library can release the writer's process-wide POSIX locks on the WAL.
+    const db = new Database(databasePath, { readonly: true, fileMustExist: true });
     try {
       return db
-        .prepare(`SELECT a.generation, a.hold, p.id, p.mode, p.runtimeId
+        .prepare<
+          [string],
+          Record<string, unknown>
+        >(`SELECT a.generation, a.hold, p.id, p.mode, p.runtimeId
         FROM PromptAuthority a LEFT JOIN PromptAttempt p
           ON p.sessionId = a.sessionId AND p.outcome = 'unknown' AND p.decision IS NULL
         WHERE a.sessionId = ?`)

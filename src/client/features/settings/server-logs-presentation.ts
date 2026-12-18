@@ -68,3 +68,39 @@ export function formatPageLabel(currentPage: number, totalPages: number | null):
   }
   return `Page ${currentPage} of ${totalPages}`;
 }
+
+/** Group identical warnings/errors on the current page, including interleaved retries. */
+export function groupLogEntries<
+  T extends {
+    timestamp: string;
+    level: string;
+    component: string;
+    message: string;
+    context: unknown;
+  },
+>(entries: readonly T[]) {
+  const groups: { entry: T; occurrences: T[] }[] = [];
+  const recent = new Map<string, T[]>();
+  for (const entry of entries) {
+    const repeatable = entry.level === 'error' || entry.level === 'warn';
+    const key = repeatable
+      ? JSON.stringify([entry.level, entry.component, entry.message, entry.context])
+      : null;
+    const prior = key ? recent.get(key) : undefined;
+    const last = prior?.at(-1);
+    if (
+      prior &&
+      last &&
+      Math.abs(Date.parse(last.timestamp) - Date.parse(entry.timestamp)) <= 60_000
+    ) {
+      prior.push(entry);
+      continue;
+    }
+    const occurrences = [entry];
+    groups.push({ entry, occurrences });
+    if (key) {
+      recent.set(key, occurrences);
+    }
+  }
+  return groups;
+}

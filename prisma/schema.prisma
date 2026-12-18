@@ -1393,6 +1393,9 @@ model PromptAuthority {
   generation String @default(uuid())
   revision Int @default(0)
   hold String?
+  unusedProviderSessionId String?
+  replacementRevision Int?
+  deliveryFailure Json?
   submissions HumanSubmission[]
   attempts PromptAttempt[]
 }

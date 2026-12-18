@@ -15,6 +15,7 @@ import {
   createToolSequenceExpansionKey,
   useWorkspaceToolExpansionState,
 } from './agent-activity/tool-renderers/tool-expansion-state';
+import { DeliveryNotice } from './delivery-notice';
 import { MeasuredTranscriptRows } from './measured-transcript-rows';
 import type { PromptReview } from './pending-submissions';
 import type { TranscriptDisplayProps } from './transcript-display.types';
@@ -91,7 +92,12 @@ function latestUnqueuedId(
 function DeliveryReview({ review }: { review: PromptReview }) {
   const [discard, setDiscard] = useState<string>();
   const { busy, attempts, missing, hold, error } = review;
-  if (!hold && !attempts.length && !missing.length && !error) {
+  const delivery =
+    hold === 'missing' ||
+    hold === 'startup' ||
+    hold === 'delivery' ||
+    (!hold && review.failure && !attempts.length);
+  if (!delivery && !hold && !attempts.length && !missing.length && !error) {
     return null;
   }
   return (
@@ -101,7 +107,9 @@ function DeliveryReview({ review }: { review: PromptReview }) {
           {error}
         </StatusCallout>
       )}
-      {review.resume && hold === 'interrupted-stop' ? (
+      {delivery ? (
+        <DeliveryNotice review={review} />
+      ) : review.resume && hold === 'interrupted-stop' ? (
         <StatusCallout tone="warning" title="Stop interrupted">
           <p>
             Waiting messages were cancelled. Finish stopping to send new messages. Earlier actions

@@ -119,3 +119,25 @@ export function isMethodNotFoundError(error: unknown): boolean {
   const details = getAcpErrorLogDetails(error);
   return details.code === -32_601 || details.message.includes('Method not found');
 }
+
+export class MissingConversationError extends Error {
+  constructor(cause: unknown) {
+    super('Conversation unavailable.', { cause });
+  }
+}
+
+/** Only a provider's session lookup can establish absence. A missing local file cannot. */
+export function isMissingConversation(error: unknown, nativeId: string) {
+  const { code, data } = getAcpErrorLogDetails(error);
+  if (!data || typeof data !== 'object' || isAcpSessionInUseError(error)) {
+    return false;
+  }
+  if (code === -32_002 && 'sessionId' in data && data.sessionId === nativeId) {
+    return true;
+  }
+  return (
+    code === -32_603 &&
+    'details' in data &&
+    data.details === `no rollout found for thread id ${nativeId}`
+  );
+}
