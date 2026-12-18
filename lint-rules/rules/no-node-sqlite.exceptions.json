@@ -1,0 +1,10 @@
+{
+  "e2e/sandbox/restart-support.ts": "Playwright inspects the sandbox database in a separate process from the backend.",
+  "scripts/db-studio.test.ts": "The test prepares isolated fixture databases for the Studio process.",
+  "scripts/sandbox/launch.test.ts": "The launch tests exercise the sandbox preview lock in a separate process from the backend.",
+  "scripts/sandbox/workspace-port.mjs": "Port reservation uses its own sandbox-port.lock database.",
+  "src/backend/lib/data-directory-lock.integration.test.ts": "Ownership tests inspect the separate .ff-owner databases.",
+  "src/backend/lib/data-directory-lock.ts": "The .ff-owner databases coordinate startup before the native driver can be trusted.",
+  "src/cli/bootstrap.test.ts": "Rollback fixtures must work with an intentionally broken native driver.",
+  "src/cli/migration-policy.ts": "Exclusive rollback inspects the snapshot and stopped database before probing the replacement driver."
+}
