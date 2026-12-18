@@ -16,6 +16,7 @@ import { createWidgetSpike } from '@/backend/orchestration/agents/widget-spike.o
 import {
   chiefOfStaffRepositoryParent,
   ensureChiefOfStaffProject,
+  periodicTaskPorts,
 } from '@/backend/orchestration/chief-of-staff/chief-of-staff-project.orchestrator';
 import { dataBackupService } from '@/backend/orchestration/data-backup/data-backup.service';
 import { bindIssueMonitoringSession } from '@/backend/orchestration/pull-requests/pr-monitoring.orchestrator';
@@ -698,8 +699,6 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
         launchWorkspace: (source) => services.launchWorkspace(source),
       }),
     ensureChiefOfStaffProject: () => {
-      // One seeding at a time in this process; the data-directory lock keeps
-      // a second backend off the same database.
       chiefOfStaffSeeding ??= ensureChiefOfStaffProject({
         findChiefOfStaff: () => services.projectManagementService.findChiefOfStaff(),
         repositoryParentDir: () =>
@@ -713,6 +712,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
             worktreeBaseDir: services.configService.getWorktreeBaseDir(),
           }),
         renameProject: (id, name) => services.projectManagementService.update(id, { name }),
+        ...periodicTaskPorts(services.periodicTaskService, services.userSettingsQueryService),
       }).finally(() => {
         chiefOfStaffSeeding = undefined;
       });

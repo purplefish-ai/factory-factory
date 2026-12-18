@@ -6,6 +6,7 @@ import {
   type ChiefOfStaffProjectPorts,
   chiefOfStaffRepositoryParent,
   ensureChiefOfStaffProject,
+  WEEKLY_REPORT_TASK_NAME,
 } from './chief-of-staff-project.orchestrator';
 
 const project = (name: string) =>
@@ -34,9 +35,49 @@ function ports(
     })),
     createProject: vi.fn(async () => project('Chief Of Staff')),
     renameProject: vi.fn(async (_id: string, name: string) => project(name)),
+    listPeriodicTaskNames: vi.fn(async (_projectId: string): Promise<string[]> => []),
+    createPeriodicTask: vi.fn(async (_input: unknown) => undefined),
+    timeZone: vi.fn(async () => 'Europe/London'),
   } satisfies ChiefOfStaffProjectPorts;
   return { ...value, discard };
 }
+
+describe('weekly report task', () => {
+  it('creates one disabled weekly task when the project is seeded', async () => {
+    const p = ports();
+    await ensureChiefOfStaffProject(p);
+    expect(p.createPeriodicTask).toHaveBeenCalledTimes(1);
+    expect(p.createPeriodicTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: 'cos',
+        name: WEEKLY_REPORT_TASK_NAME,
+        cadence: 'WEEKLY',
+        timezone: 'Europe/London',
+        isEnabled: false,
+        runOnCreate: false,
+      })
+    );
+    const [{ prompt }] = p.createPeriodicTask.mock.calls[0] as [{ prompt: string }];
+    for (const tool of [
+      'cos_activity_summary',
+      'cos_find_patterns',
+      'cos_read_workspace_activity',
+    ]) {
+      expect(prompt).toContain(tool);
+    }
+  });
+
+  it('adds the task to an existing project that lacks it, and only once', async () => {
+    const p = ports();
+    p.findChiefOfStaff.mockResolvedValue(project(CHIEF_OF_STAFF_PROJECT_NAME));
+    await ensureChiefOfStaffProject(p);
+    expect(p.createPeriodicTask).toHaveBeenCalledTimes(1);
+    p.listPeriodicTaskNames.mockResolvedValue([WEEKLY_REPORT_TASK_NAME]);
+    await ensureChiefOfStaffProject(p);
+    await ensureChiefOfStaffProject(p);
+    expect(p.createPeriodicTask).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('ensureChiefOfStaffProject', () => {
   it('returns the existing project without touching the disk', async () => {

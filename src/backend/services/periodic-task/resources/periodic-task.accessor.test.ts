@@ -90,6 +90,28 @@ describe('periodicTaskAccessor.create', () => {
   );
 });
 
+describe('periodicTaskAccessor.create isEnabled', () => {
+  it.each([
+    [undefined, true],
+    [true, true],
+    [false, false],
+  ])('stores isEnabled=%s as %s', async (isEnabled, stored) => {
+    await periodicTaskAccessor.create({
+      projectId: 'project',
+      name: 'Review',
+      prompt: 'Check recent changes',
+      cadence: 'WEEKLY',
+      scheduledTime: '08:00',
+      timezone: 'UTC',
+      runOnCreate: false,
+      isEnabled,
+    });
+    expect(prismaMock.periodicTask.create).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({ isEnabled: stored }),
+    });
+  });
+});
+
 describe('periodicTaskAccessor.computeNextRunAt', () => {
   beforeEach(() => vi.stubEnv('TZ', 'UTC'));
   afterEach(() => vi.unstubAllEnvs());
