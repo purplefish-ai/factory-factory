@@ -258,7 +258,7 @@ model ActivityPrompt {
   sessionId   String
   workspaceId String
   projectId   String
-  origin      String   // HUMAN | MAIL | PR_EVENT | AUTOMATION | CHILD_CONTEXT | RETRY | SYSTEM
+  origin      String   // HUMAN | MAIL | PR_EVENT | AUTOMATION | CHILD_CONTEXT | SYSTEM
   sourceRef   String   // e.g. HumanSubmission messageId, mail revision, PR event id; dedupe key
   text        String   // HUMAN: full text up to a cap (e.g. 8 KB); others: a short label only
   createdAt   DateTime
@@ -328,9 +328,10 @@ its dependencies as ports through the domain bridges.
      durable human path as typed ones (`initial-workspace-` ids), so the origin
      comes from `Workspace.creationSource`. A child's whole first prompt is
      parent-written context plus task, so it is `CHILD_CONTEXT`.
-   - Retries re-send the same message id and are deduplicated by
-     `(origin, sourceRef)`. The startup "Continue with the task." prompt and the
-     adversarial review prompt are `SYSTEM`, with a label.
+   - Retries re-send the same message id, keep the original origin and are
+     deduplicated by `(origin, sourceRef)`; no row is recorded as a retry. The
+     startup "Continue with the task." prompt and the adversarial review prompt
+     are `SYSTEM`, with a label.
 
    The `HumanSubmission` row cascades with its session, so the ledger copies the
    text rather than referencing it.
@@ -466,6 +467,16 @@ The agent proposes and ranks; it never enables or runs an automation.
 - The grant is per session, revocable when the runtime stops, and checked on
   every call.
 - Archive limits per click reuse the existing cap (`ARCHIVE_MANY_MAX_IDS`).
+- **What the click does and doesn't guard.** The click guards the model's path:
+  no tool archives, so a prompt injection the model follows can only draft a
+  proposal the user sees. It is not a boundary against an agent's shell. The
+  local API admits clients that send no `Origin` header (CLI tools, agents' MCP
+  servers), so any local agent can already call `workspace.archive` and
+  `archiveMany` directly. The confirm procedure adds no new power: it archives
+  only workspaces that pass the rule at that moment. A real boundary between the
+  browser and local agents would need authentication of browser clients, which
+  the app doesn't have; it would protect the existing archive procedures first
+  and is out of scope here.
 
 ## 5. Rollout
 
