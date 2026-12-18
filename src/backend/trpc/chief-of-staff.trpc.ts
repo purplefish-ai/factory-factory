@@ -60,6 +60,7 @@ export const chiefOfStaffRouter = router({
     .output(listFleetWorkspacesResultSchema)
     .query(async ({ ctx, input }) => {
       const { isCurrent } = authorize(ctx);
+      const after = parseCursor(input.cursor);
       const { projectManagementService, workspaceQueryService } = ctx.appContext.services;
       const projects = (await projectManagementService.list({ isArchived: false })).filter(
         (project) =>
@@ -96,7 +97,6 @@ export const chiefOfStaffRouter = router({
       }
       requireCurrent(isCurrent);
 
-      const after = parseCursor(input.cursor);
       const now = Date.now();
       const keyOf = (row: FleetWorkspace): CursorKey => ({
         lastSeen: Date.parse(row.lastActivityAt ?? row.createdAt),

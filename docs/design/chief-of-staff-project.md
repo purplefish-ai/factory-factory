@@ -328,6 +328,9 @@ its dependencies as ports through the domain bridges.
      durable human path as typed ones (`initial-workspace-` ids), so the origin
      comes from `Workspace.creationSource`. A child's whole first prompt is
      parent-written context plus task, so it is `CHILD_CONTEXT`.
+   - Event-agent initial prompts (`sendInitialSessionMessage`) are `AUTOMATION`,
+     with the agent run id as `sourceRef`: one run sends one initial prompt, and
+     its permitted retries share the run id.
    - Retries re-send the same message id, keep the original origin and are
      deduplicated by `(origin, sourceRef)`; no row is recorded as a retry. The
      startup "Continue with the task." prompt and the adversarial review prompt
@@ -473,15 +476,17 @@ The agent proposes and ranks; it never enables or runs an automation.
   every call.
 - Archive limits per click reuse the existing cap (`ARCHIVE_MANY_MAX_IDS`).
 - **What the click does and doesn't guard.** The click guards the model's path:
-  no tool archives, so a prompt injection the model follows can only draft a
-  proposal the user sees. It is not a boundary against an agent's shell. The
-  local API admits clients that send no `Origin` header (CLI tools, agents' MCP
-  servers), so any local agent can already call `workspace.archive` and
-  `archiveMany` directly. The confirm procedure adds no new power: it archives
-  only workspaces that pass the rule at that moment. A real boundary between the
-  browser and local agents would need authentication of browser clients, which
-  the app doesn't have; it would protect the existing archive procedures first
-  and is out of scope here.
+  no Chief of Staff tool archives, so a prompt injection the model follows can
+  only draft a proposal the user sees. (The existing `archive_child_workspace`
+  tool, available to any parent workspace, archives its own children without a
+  click. That predates this design and is limited to the caller's children.) It
+  is not a boundary against an agent's shell. The local API admits clients that
+  send no `Origin` header (CLI tools, agents' MCP servers), so any local agent
+  can already call `workspace.archive` and `archiveMany` directly. The confirm
+  procedure adds no new power: it archives only workspaces that pass the rule at
+  that moment. A real boundary between the browser and local agents would need
+  authentication of browser clients, which the app doesn't have; it would
+  protect the existing archive procedures first and is out of scope here.
 
 ## 5. Rollout
 

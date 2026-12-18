@@ -348,6 +348,7 @@ export type ApplicationServices = BridgeServices & {
   cleanupWorkspaceScopedCaches(workspaceId: string): void;
   createChildWorkspace: (input: Parameters<typeof createChildWorkspace>[0]) => Promise<string>;
   ensureChiefOfStaffProject: () => ReturnType<typeof ensureChiefOfStaffProject>;
+  drainChiefOfStaffSeeding: () => Promise<void>;
   deliverWorkspaceNotification: typeof deliverWorkspaceNotification;
   recoverWorkspaceMail: (workspaceId: string) => ReturnType<typeof recoverWorkspaceMail>;
   workspaceCreationService: WorkspaceCreationService;
@@ -714,6 +715,9 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
         chiefOfStaffSeeding = undefined;
       });
       return chiefOfStaffSeeding;
+    },
+    drainChiefOfStaffSeeding: async () => {
+      await chiefOfStaffSeeding?.catch(() => undefined);
     },
     recoverWorkspaceMail: (workspaceId) =>
       recoverWorkspaceMail(workspaceId, { sessionDispatch: services.sessionDispatchService }),
