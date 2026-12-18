@@ -40,6 +40,7 @@ function fixture() {
     hasUncommitted: path.includes('dirty'),
     hasUnpushedCommits: false,
   }));
+  const mergedPrHeadShas = vi.fn(async (_id: string) => [] as string[]);
   const archiveWorkspace = vi.fn(async () => undefined);
   const fleetForProject = vi.fn(async (projectId: string) =>
     projectId === 'p1'
@@ -70,7 +71,7 @@ function fixture() {
       },
       chiefOfStaffMcpGrants: registry,
       projectManagementService: { list },
-      workspaceQueryService: { fleetForProject },
+      workspaceQueryService: { fleetForProject, mergedPrHeadShas },
       gitOpsService: { getUnsavedWork },
       workspaceDataService: { findByIdWithProject },
       archiveWorkspace,
@@ -91,6 +92,7 @@ function fixture() {
     caller,
     fleetForProject,
     getUnsavedWork,
+    mergedPrHeadShas,
     archiveWorkspace,
     findByIdWithProject,
     authorization: `Bearer ${grant.token}`,
@@ -194,6 +196,14 @@ describe('Chief of Staff tools transport', () => {
       expect(result.items.map((item) => item.workspaceId)).toEqual(['d', 'a']);
       expect(result.items[0]?.checks.every((check) => check.met)).toBe(true);
       expect(result.nextCursor).toBeNull();
+    });
+
+    it('gives the git check the merged pull request heads recorded for the workspace', async () => {
+      const f = fixture();
+      f.mergedPrHeadShas.mockResolvedValue(['d'.repeat(40)]);
+      await f.caller(f.authorization).findArchiveCandidates({ idleForDays: 14, limit: 50 });
+      expect(f.mergedPrHeadShas).toHaveBeenCalledWith('a');
+      expect(f.getUnsavedWork).toHaveBeenCalledWith('/tmp/a', ['d'.repeat(40)]);
     });
 
     it('pages with a keyset cursor, skipping workspaces with unsaved work', async () => {

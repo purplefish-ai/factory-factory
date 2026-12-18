@@ -90,6 +90,25 @@ class WorkspaceBranchCleanupAccessor {
   }
 
   /**
+   * Head commits GitHub last reported for one workspace's attached, merged pull
+   * requests. Reads only the `headSha` field of the stored observation; a row
+   * without a valid one is left out, so a missing SHA grants no exemption.
+   */
+  async listMergedPrHeadShas(workspaceId: string): Promise<string[]> {
+    const rows = await prisma.$queryRaw<unknown[]>`
+      SELECT json_extract("observation", '$.headSha') AS "sha"
+      FROM "WorkspacePR"
+      WHERE "workspaceId" = ${workspaceId} AND "state" = 'MERGED' AND "detachedAt" IS NULL
+        AND json_valid("observation")`;
+    const shaRow = mergedPrHeadRowSchema.pick({ sha: true });
+    const shas = rows.flatMap((row) => {
+      const parsed = shaRow.safeParse(row);
+      return parsed.success ? [parsed.data.sha] : [];
+    });
+    return [...new Set(shas)];
+  }
+
+  /**
    * Whether a workspace that is not ARCHIVED records this branch, in one of
    * `projectIds` or in a project created after `knownProjectIds` was read.
    */

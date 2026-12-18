@@ -105,18 +105,61 @@ describe('gitOpsService.getUnsavedWork against a real repository', () => {
     });
   });
 
-  it('keeps a branch whose upstream was deleted and pruned: its commits are on no remote ref', async () => {
-    await git(work, 'checkout', '-b', 'feature');
-    await commitFile(work, 'feature.txt');
-    await git(work, 'push', '-u', 'origin', 'feature');
-    await expect(gitOpsService.getUnsavedWork(work)).resolves.toMatchObject({
-      hasUnpushedCommits: false,
+  describe('a branch whose upstream was deleted and pruned', () => {
+    let mergedHead: string;
+    beforeEach(async () => {
+      await git(work, 'checkout', '-b', 'feature');
+      await commitFile(work, 'feature.txt');
+      mergedHead = await git(work, 'rev-parse', 'HEAD');
+      await git(work, 'push', '-u', 'origin', 'feature');
+      await git(work, 'push', 'origin', '--delete', 'feature');
+      await git(work, 'fetch', '--prune');
     });
-    await git(work, 'push', 'origin', '--delete', 'feature');
-    await git(work, 'fetch', '--prune');
-    // The documented limitation: a squash-merged branch looks like this too.
-    await expect(gitOpsService.getUnsavedWork(work)).resolves.toMatchObject({
-      hasUnpushedCommits: true,
+
+    it('keeps it when no merged pull request records its head', async () => {
+      await expect(gitOpsService.getUnsavedWork(work)).resolves.toMatchObject({
+        hasUnpushedCommits: true,
+      });
+    });
+
+    it('treats it as saved when a merged pull request recorded its head', async () => {
+      await expect(gitOpsService.getUnsavedWork(work, [mergedHead])).resolves.toEqual({
+        hasUncommitted: false,
+        hasUnpushedCommits: false,
+      });
+    });
+
+    it('treats commits behind the recorded head as saved', async () => {
+      await commitFile(work, 'later.txt');
+      const later = await git(work, 'rev-parse', 'HEAD');
+      await expect(gitOpsService.getUnsavedWork(work, [later])).resolves.toMatchObject({
+        hasUnpushedCommits: false,
+      });
+      await git(work, 'reset', '--hard', 'HEAD~1');
+      await expect(gitOpsService.getUnsavedWork(work, [later])).resolves.toMatchObject({
+        hasUnpushedCommits: false,
+      });
+    });
+
+    it('still counts a commit made after the merged head', async () => {
+      await commitFile(work, 'after-merge.txt');
+      await expect(gitOpsService.getUnsavedWork(work, [mergedHead])).resolves.toMatchObject({
+        hasUnpushedCommits: true,
+      });
+    });
+
+    it('still blocks on uncommitted and untracked changes', async () => {
+      await writeFile(path.join(work, 'scratch.txt'), 'draft');
+      await expect(gitOpsService.getUnsavedWork(work, [mergedHead])).resolves.toMatchObject({
+        hasUncommitted: true,
+        hasUnpushedCommits: false,
+      });
+    });
+
+    it('ignores a recorded head this repository does not have, and a malformed one', async () => {
+      await expect(
+        gitOpsService.getUnsavedWork(work, ['c'.repeat(40), 'not-a-sha'])
+      ).resolves.toMatchObject({ hasUnpushedCommits: true });
     });
   });
 

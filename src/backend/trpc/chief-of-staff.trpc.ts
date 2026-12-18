@@ -113,7 +113,9 @@ function factsKey(facts: ArchiveRuleFacts): CursorKey {
 
 function ruleDeps(services: Services): ArchiveRuleDeps {
   return {
-    getUnsavedWork: (worktreePath) => services.gitOpsService.getUnsavedWork(worktreePath),
+    getMergedPrHeads: (workspaceId) => services.workspaceQueryService.mergedPrHeadShas(workspaceId),
+    getUnsavedWork: (worktreePath, savedHeads) =>
+      services.gitOpsService.getUnsavedWork(worktreePath, savedHeads),
     now: () => Date.now(),
   };
 }

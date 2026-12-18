@@ -20,7 +20,12 @@ export interface ArchiveRuleFacts {
 }
 
 export interface ArchiveRuleDeps {
-  getUnsavedWork(worktreePath: string): Promise<{
+  /** Head commits recorded for the workspace's merged pull requests. */
+  getMergedPrHeads(workspaceId: string): Promise<string[]>;
+  getUnsavedWork(
+    worktreePath: string,
+    savedHeads: string[]
+  ): Promise<{
     hasUncommitted: boolean | null;
     hasUnpushedCommits: boolean | null;
   }>;
@@ -95,7 +100,11 @@ async function checkUnsavedWork(
   // Read from git now. Cached stats can be stale, and a failed read is not proof.
   let work: Awaited<ReturnType<ArchiveRuleDeps['getUnsavedWork']>>;
   try {
-    work = await deps.getUnsavedWork(facts.worktreePath);
+    // A merged PR's recorded head counts as pushed, so a squash-merged branch
+    // whose remote branch was deleted can qualify. Commits after it do not, and
+    // a failed or empty lookup grants no exemption.
+    const savedHeads = await deps.getMergedPrHeads(facts.workspaceId).catch(() => []);
+    work = await deps.getUnsavedWork(facts.worktreePath, savedHeads);
   } catch {
     return { condition: 'NO_UNSAVED_WORK', met: false, detail: 'Git could not be read.' };
   }
