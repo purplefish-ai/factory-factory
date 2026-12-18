@@ -2,7 +2,7 @@ import type { EventEmitter } from 'node:events';
 import { expect, it, vi } from 'vitest';
 import { MetadataSearchAccessor } from './metadata-search.accessor';
 
-const workers: EventEmitter[] = [];
+const workers = vi.hoisted((): EventEmitter[] => []);
 vi.mock('node:worker_threads', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:worker_threads')>();
   const { EventEmitter } = await vi.importActual<typeof import('node:events')>('node:events');

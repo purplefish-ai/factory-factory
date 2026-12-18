@@ -7,6 +7,7 @@ import type {
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 
 const FILE_LIST_LIMIT = 50;
+type MentionKeyEvent = Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>;
 
 /**
  * The tRPC file-list procedure the palette searches, such as
@@ -45,7 +46,7 @@ interface UseFileMentionsReturn {
   handleFileMentionSelect: (filePath: string) => void;
   handleFileMentionMenuClose: () => void;
   /** Call from keydown handler to check if file mention menu should handle the key */
-  delegateToFileMentionMenu: (key: string) => FileMentionKeyResult;
+  delegateToFileMentionMenu: (event: MentionKeyEvent) => FileMentionKeyResult;
   /** Call this from the input change handler to detect @ mentions */
   detectFileMention: (newValue: string) => void;
 }
@@ -182,9 +183,9 @@ export function useFileMentions<TScope>({
   );
 
   const delegateToFileMentionMenu = useCallback(
-    (key: string): FileMentionKeyResult => {
+    ({ key, altKey, ctrlKey, metaKey, shiftKey }: MentionKeyEvent): FileMentionKeyResult => {
       if (key === 'Enter' && filesLoading) {
-        return 'handled';
+        return altKey || ctrlKey || metaKey || shiftKey ? 'passthrough' : 'handled';
       }
       if (!(fileMentionMenuOpen && paletteRef.current)) {
         return 'passthrough';

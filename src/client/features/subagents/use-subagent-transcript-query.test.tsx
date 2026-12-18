@@ -94,28 +94,38 @@ it('waits for pagination before refreshing and drops queued changes on selection
   const read = rpc.session.readSubagentTranscript.query;
   read.mockImplementation(async ({ cursor }: { cursor: string | null }) => page(cursor, 'stable'));
   try {
+    const initial = Promise.withResolvers<SubagentReadResult>();
+    read.mockReturnValueOnce(initial.promise);
     select('one');
-    await vi.waitFor(() => expect(query.data?.pages).toHaveLength(1));
+    // Both operations are waiting on the same initial request.
+    const refresh = query.refetch();
+    const paginate = query.fetchNextPage();
+    expect(read).toHaveBeenCalledTimes(1);
+    initial.resolve(page(null, 'stable'));
+    await Promise.all([refresh, paginate]);
+    expect(read.mock.calls.map(([request]) => request.cursor)).toEqual([null, null, '9']);
+    await vi.waitFor(() => expect(query.data?.pages).toHaveLength(2));
+    read.mockClear();
     const older = Promise.withResolvers<SubagentReadResult>();
     read.mockReturnValueOnce(older.promise);
     const loading = query.fetchNextPage();
     const refreshing = query.refetch();
-    expect(read).toHaveBeenCalledTimes(2);
-    older.resolve(page('9', 'stable'));
+    expect(read).toHaveBeenCalledTimes(1);
+    older.resolve(page('8', 'stable'));
     await Promise.all([loading, refreshing]);
-    expect(read.mock.calls.map(([request]) => request.cursor)).toEqual([null, '9', null]);
+    expect(read.mock.calls.map(([request]) => request.cursor)).toEqual(['8', null]);
     read.mockRejectedValueOnce(
       Object.assign(new TRPCClientError('Expired cursor'), { data: { code: 'BAD_REQUEST' } })
     );
     await query.fetchNextPage();
-    expect(read.mock.calls.slice(-2).map(([request]) => request.cursor)).toEqual(['8', null]);
+    expect(read.mock.calls.slice(-2).map(([request]) => request.cursor)).toEqual(['7', null]);
     read.mockClear();
     const delayed = Promise.withResolvers<SubagentReadResult>();
     read.mockReturnValueOnce(delayed.promise);
     const stale = query.fetchNextPage();
     const queued = query.refetch();
     select('two');
-    delayed.resolve(page('8', 'stable'));
+    delayed.resolve(page('7', 'stable'));
     await Promise.all([stale, queued]);
     await vi.waitFor(() => expect(query.data?.pages).toHaveLength(1));
     expect(read.mock.calls.map(([request]) => request.subagentId)).toEqual(['one', 'two']);

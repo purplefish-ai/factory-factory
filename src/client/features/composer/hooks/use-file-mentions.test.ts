@@ -140,7 +140,14 @@ describe('useFileMentions file list', () => {
       openMentionMenu(rendered, prefix);
       flushSync(() => vi.advanceTimersByTime(30));
     }
-    expect(rendered.getResult().delegateToFileMentionMenu('Enter')).toBe('handled');
+    const { delegateToFileMentionMenu } = rendered.getResult();
+    expect(delegateToFileMentionMenu(new KeyboardEvent('keydown', { key: 'Enter' }))).toBe(
+      'handled'
+    );
+    for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey']) {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', [modifier]: true });
+      expect(delegateToFileMentionMenu(event)).toBe('passthrough');
+    }
     flushSync(() => vi.advanceTimersByTime(100));
     expect(
       useFilesQuery.mock.calls

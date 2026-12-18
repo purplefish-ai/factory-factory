@@ -85,9 +85,14 @@ export function useSubagentTranscriptQuery({ sessionId, subagentId }: Selection)
   // or vice versa. The observer can switch children while we wait.
   const run = useCallback(
     async (older: boolean) => {
-      const current = client.getQueryCache().find({ queryKey: scope.queryKey });
-      if (current?.state.fetchStatus === 'fetching') {
-        await current.promise?.catch(() => undefined);
+      // Several callers can wake up from the same fetch. Recheck after each
+      // wait so the next caller sees the request started by the first.
+      while (scope.active) {
+        const current = client.getQueryCache().find({ queryKey: scope.queryKey });
+        if (!current?.promise || current.state.fetchStatus === 'idle') {
+          break;
+        }
+        await current.promise.catch(() => undefined);
       }
       if (!scope.active) {
         return;

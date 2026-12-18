@@ -31,7 +31,7 @@ interface UseChatInputActionsOptions {
     updater: MessageAttachment[] | ((prev: MessageAttachment[]) => MessageAttachment[])
   ) => void;
   delegateToSlashMenu: (key: string) => SlashKeyResult;
-  delegateToFileMentionMenu: (key: string) => FileMentionKeyResult;
+  delegateToFileMentionMenu: (event: KeyboardEvent<HTMLTextAreaElement>) => FileMentionKeyResult;
 }
 
 interface UseChatInputActionsReturn {
@@ -266,7 +266,7 @@ export function useChatInputActions({
       // 'close-and-passthrough' falls through to normal handling
 
       // If file mention menu is open, delegate to palette for key handling
-      const fileMentionResult = delegateToFileMentionMenu(event.key);
+      const fileMentionResult = delegateToFileMentionMenu(event);
       if (fileMentionResult === 'handled') {
         event.preventDefault();
         return;
