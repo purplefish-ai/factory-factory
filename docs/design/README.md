@@ -13,6 +13,9 @@ work unless the current task selects them.
 - [Parent-triggered child adversarial review: audit](parent-triggered-child-adversarial-review-audit.md):
   what was missing before the first slice of parent-triggered batch review, the
   recommended changes, and what has since been built.
+- [Chief of Staff project](chief-of-staff-project.md): accepted, in progress; a
+  permanent project kind whose agents manage workspaces, report activity and
+  find work to automate.
 
 Superseded and implemented designs were removed from `main`. Earlier ones,
 including the never-started cloud vision, are at the tag `docs-archive-2026-11`;

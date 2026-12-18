@@ -1,0 +1,490 @@
+# Design Note: Chief of Staff Project
+
+> **Status:** Accepted; implementation in progress. Written 2026-12-17 as the
+> starting point for a later implementer. It lays out a problem, a recommended
+> design and open questions; it does not schedule work.
+
+The document is a pyramid. Each level adds detail to the one above it, so stop
+reading at the depth you need.
+
+1. [One-paragraph version](#1-one-paragraph-version)
+2. [Problem](#2-problem)
+3. [Solution at a glance](#3-solution-at-a-glance)
+4. [Design in detail](#4-design-in-detail)
+5. [Rollout](#5-rollout)
+6. [Risks, open questions and unverified assumptions](#6-risks-open-questions-and-unverified-assumptions)
+7. [Reference: code touchpoints](#7-reference-code-touchpoints)
+
+## 1. One-paragraph version
+
+Add a permanent, built-in project kind, the **Chief of Staff**. Its agents get
+extra tools that no ordinary workspace agent has. With them they can see every
+workspace across every project, propose archiving the ones with no work left,
+report what the user did over a period, and find repeated work worth automating.
+Archive actions need the user's confirmation. The tools are gated by a
+server-checked grant, not by a hidden tool list. Activity comes from a ledger
+that Factory Factory writes _as work happens_: every prompt is recorded with its
+origin when it is sent, and every turn with its timing. Reconstructing activity
+afterwards from provider history files was tried and works, but it is too
+fragile to build on (see [4.5](#45-activity-what-we-can-detect-and-the-ledger)).
+
+## 2. Problem
+
+Factory Factory runs many workspaces in parallel, across projects. Three needs
+follow, and nothing serves them today.
+
+**Housekeeping is manual.** Finished workspaces pile up. Spotting the ones with
+nothing left to do (PR merged, tree clean, no agent running) means opening each
+one. Archiving is per workspace or per project (`workspace.archiveMany` takes
+one `projectId`).
+
+**There is no view of the user's own activity.** The data exists in pieces:
+sessions, human prompts, PRs, board state. No place joins it across projects,
+and archiving removes the evidence. Questions like "what did I do this week?"
+can't be answered.
+
+**Repeated work goes unnoticed.** If the user asks for the same kind of task
+every week, nothing notices, and nothing helps turn it into an automation.
+
+**Why a normal workspace can't do this.** An agent in a normal workspace sees
+its own project. Its MCP tools (`workspace-mcp-server.ts`) are scoped by
+parent/child relationship, and the HTTP procedures behind them do not check who
+is calling: `workspace.archive` and `workspace.archiveChild` are
+`publicProcedure`, and the caller's `workspaceId` is a plain argument. Handing
+every agent a "list and archive anything" tool would be unsafe. The capability
+needs its own identity and its own authorization.
+
+## 3. Solution at a glance
+
+```text
+        user ──chat──▶ Chief of Staff workspace  (project kind = CHIEF_OF_STAFF)
+                          │  agent session holds a Chief of Staff grant token
+                          ▼
+                 MCP tools (listed only when the grant is present)
+        ┌─────────────────┼───────────────────────────────┐
+        ▼                 ▼                               ▼
+  Housekeeping        Activity                       Automation
+  list workspaces     weekly summary                 find repeated work
+  find archive        search prompts/titles          propose automation
+  candidates          (reads the ledger)             spawn child to build
+  propose archive ─▶ user clicks ─▶ archive
+        │                 │
+        ▼                 ▼
+  existing archive    activity ledger: prompts by origin, turns, workspace facts
+                      (written at send and turn end; survives archive and delete)
+                      + provider history for drill-down only
+```
+
+Four decisions carry the design:
+
+| Decision                              | Choice                                                             | Why                                                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| What is it?                           | A `Project.kind` of `CHIEF_OF_STAFF`, seeded once, undeletable     | Reuses workspaces, sessions, board, chat and the init queue unchanged                                                   |
+| Where does it work?                   | Backed by a real git repo in app data                              | The whole workspace pipeline assumes a repo and worktrees; this keeps it intact and gives the agent a scratch directory |
+| How is it authorized?                 | A per-session bearer grant, verified server-side                   | Copies `workspace-pr-mcp-grant.ts`; hiding tools alone is not a security boundary                                       |
+| How do destructive actions stay safe? | Server computes candidates and re-checks safety; the user confirms | Agents read untrusted transcripts, so an injection must not be able to delete worktrees                                 |
+| Where does activity come from?        | A ledger recorded at the source, turn by turn                      | Factory Factory sends every prompt, so it knows who wrote it; reconstructing that later means guessing                  |
+
+Nothing here is a new agent runtime. The Chief of Staff is an ordinary agent
+with more tools.
+
+## 4. Design in detail
+
+### 4.1 The project kind
+
+- Add enum `ProjectKind { CODE, CHIEF_OF_STAFF }` and `Project.kind`, default
+  `CODE`, with a migration. Existing rows become `CODE`.
+- At startup, idempotently ensure exactly one `CHIEF_OF_STAFF` project exists
+  with a fixed slug (for example `chief-of-staff`). Create its repo through
+  `new-repository.service.ts` under app data, not the user's repos directory.
+- A unique constraint (or an application-level check inside the seeding
+  transaction) ensures a second one can't appear.
+- Refuse archive and delete of this project in the project accessor and its
+  routers. Treat it as a singleton in backup and data import.
+- `project.list` includes it, so `list_projects` shows it. The child-workspace
+  launch path must refuse it as a spawn target: other agents should not create
+  workspaces in it.
+
+**Why a real repo.** `worktree-lifecycle.service.ts` requires `repoPath` and
+`worktreeBasePath`, and every workspace is a worktree. A repo-less project would
+mean nullable paths and branches through init, archive, run scripts, PR
+discovery and the UI. A small private repo costs a directory, and gives the
+agent somewhere to keep reports and scripts that survive across conversations.
+
+**UI.** Pin the project in the sidebar and home. Hide repo-centric affordances
+(GitHub issue picker, PR chip, branch controls) for this kind.
+
+**Conversations (decided).** The project holds several workspaces, like any
+other project, rather than one permanent chat. Each conversation starts with a
+fresh context, several can run at once, and the weekly report creates a new
+workspace per run as scheduled tasks already do. All of them get the tools,
+because the grant follows the project kind. Continuity between conversations
+comes from the ledger, not from chat history. Each workspace is its own branch,
+so durable notes (the user's preferences, agreed archive rules) must be
+committed to `main` of the backing repo to be visible to later conversations.
+
+### 4.2 Authorization: the Chief of Staff grant
+
+Today's tools trust the caller. This feature needs a real boundary.
+
+- New `createChiefOfStaffMcpGrants()`, structured like
+  `createWorkspacePrMcpGrants()`: `prepare(runtime)` mints a random token with a
+  new prefix (for example `ffcs_`) and a digest-keyed map entry; `authorize()`
+  accepts the bearer token only while the runtime is active; `dispose()` clears
+  them. The environment variable is `FF_CHIEF_OF_STAFF_MCP_GRANT`.
+- Wire it in `app-context.ts` next to the PR grants. Mint a token only when the
+  session's workspace belongs to a `CHIEF_OF_STAFF` project.
+- The MCP server lists the new tools only when the token is present, as
+  `listWorkspacePrTools(token)` does. Every call carries the token to a new
+  `chiefOfStaff` tRPC router. Its procedures verify the token before doing
+  anything, so a workspace without a grant can't reach them by guessing a URL.
+- The grant identifies the _session's workspace_. No tool takes a "caller
+  workspace" argument that the caller could forge.
+
+Extend `authorize()`'s token pattern (currently `ff(?:st|wg|pr)_`) only if it is
+shared; otherwise give the new grant its own function so the two can't be
+confused.
+
+### 4.3 Tools
+
+All return structured data with caps and cursors, so a large fleet does not
+flood the model's context. Provider and user text in results is untrusted and is
+labeled as data in the tool descriptions.
+
+| Tool                          | What it does                                                                                                                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cos_list_workspaces`         | Cross-project listing. Filters: project, status, idle for N days, has open PR. Fields: last activity (`deriveLastActivityAt`), board column, PR state, git stats, running sessions, pending questions. |
+| `cos_find_archive_candidates` | Server-computed list with the evidence for each entry (see 4.4).                                                                                                                                       |
+| `cos_propose_archive`         | Saves an archive proposal and renders a confirmation widget. Does not archive.                                                                                                                         |
+| `cos_activity_summary`        | Facts for a time window from the ledger and live data (see 4.5).                                                                                                                                       |
+| `cos_search_activity`         | Searches the user's prompts and workspace titles across projects, for spotting repeated work.                                                                                                          |
+| `cos_find_patterns`           | Server-computed clusters of similar prompts and command sequences, each with its cost (see 4.6).                                                                                                       |
+| `cos_read_workspace_activity` | Drill-down for one workspace: its prompts in full and, where provider history still exists, a bounded slice of what the agent ran.                                                                     |
+| existing                      | `list_projects`, `spawn_child_workspace`, `send_message_to_child`, `list_child_workspaces`, `propose_automation` and its helpers.                                                                      |
+
+The archive itself is not a tool the model can call directly. It runs from the
+user's click in the proposal widget (4.4).
+
+### 4.4 Housekeeping: finding and archiving finished workspaces
+
+**The candidate rule is code, not model judgement.** A workspace is a candidate
+only if all hold:
+
+- status is `READY` (not provisioning, failed or already archiving);
+- no session is running and no question or approval is pending;
+- not the Chief of Staff's own workspace;
+- every linked PR is merged or closed, or the workspace is marked Done with no
+  PR;
+- no uncommitted or unpushed changes (the existing unmerged-changes logic);
+- idle longer than a threshold (default: 14 days; the user can pass another).
+
+Each result lists which conditions held, so the user can see why.
+
+**Confirmation flow.** `cos_propose_archive` stores the chosen ids as a draft
+and renders a widget, following the `propose_automation` pattern (the model
+drafts, only the user's click commits). The widget's Archive button calls a
+procedure that:
+
+1. re-evaluates the rule for each id at click time (state may have changed);
+2. skips any that no longer qualify, reporting why;
+3. groups the rest by project and calls the existing `archiveWorkspace`, with
+   the same bounded concurrency `archiveMany` uses;
+4. finalizes each workspace's ledger row (4.5) before archiving it;
+5. returns one result per id, as `archiveMany` does.
+
+A later option, not in scope: allow rule-matched archives without a click, for
+users who opt in.
+
+### 4.5 Activity: what we can detect, and the ledger
+
+#### What a prototype run showed
+
+Before designing the ledger, one week of one user's real activity was analysed
+read-only, from the Factory Factory database and the Claude history files, with
+a short script. It produced a useful weekly report and actionable patterns. It
+also showed which signals are reliable.
+
+| Signal                 | Finding                                                                                                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **What was worked on** | Reliable, but only from prompt text. The database alone gave workspace names, PR numbers and timestamps; every useful pattern came from reading the user's prompts.                                                                                                       |
+| **Non-code work**      | Most of that week's time went to work with no PR or diff, such as tuning hardware through chat and research. A ledger built from PRs and diffs would have missed it almost entirely.                                                                                      |
+| **Whose prompt**       | Fragile. Mail wakes, child-workspace context, PR-event messages and compaction summaries all appear as user messages in provider history and had to be filtered by string matching. In one case a PR-event block was appended to the user's own text in the same message. |
+| **How long**           | An estimate. Grouping prompt timestamps (30-minute gap) cannot tell waiting for an external process, thinking, reviewing and being away apart. The user's time zone is not stored.                                                                                        |
+| **When**               | `Workspace.updatedAt` and `AgentSession.updatedAt` move for system reasons, and `WorkspacePR.syncedAt` is polling. None of them indicate human activity.                                                                                                                  |
+| **What the agent ran** | Available in provider history, but parsing shell commands naively is noisy (heredoc bodies looked like commands). Codex uses a different format.                                                                                                                          |
+| **Durability**         | Provider history for an archived workspace was still on disk, but its retention belongs to the provider, and its format is undocumented. The `HumanSubmission` table was not present in that user's installed release.                                                    |
+| **Outcomes**           | PR state is structured. Outcomes of non-code work ("that fixed it") exist only as prose in the conversation.                                                                                                                                                              |
+
+#### Principles that follow
+
+1. **Record at the source.** Factory Factory dispatches every prompt to the
+   agent, so it knows at that moment whether the user, mail, a PR event, an
+   automation or a retry produced it. Record each prompt then, tagged by origin,
+   in our own database. Never infer origin afterwards.
+2. **Record turns, not totals.** Patterns are sequences and need costs. Per-turn
+   rows make "what happens after X" and "what did this cluster cost" queryable;
+   totals are computed from them.
+3. **Use our own events for time.** Prompt sent, turn started and ended,
+   question asked and answered. Never `updatedAt`.
+4. **Provider history is drill-down, not the record.** It holds what the agent
+   ran, but we don't own its retention or format.
+5. **Time is labelled as an estimate.** Presence is not measured (decided; see
+   section 6).
+6. **Prose outcomes need the model.** Structured facts cover code; the model
+   reads conversations for the rest. The ledger makes that reading targeted.
+
+#### The ledger
+
+Three tables. None has a foreign key to `Workspace` or `AgentSession`, so rows
+survive archive and delete, as `WorkspaceChildOrigin` does.
+
+```prisma
+/// One row per prompt dispatched to an agent, written when it is accepted or sent.
+model ActivityPrompt {
+  id          String   @id @default(cuid())
+  sessionId   String
+  workspaceId String
+  projectId   String
+  origin      String   // HUMAN | MAIL | PR_EVENT | AUTOMATION | CHILD_CONTEXT | RETRY | SYSTEM
+  sourceRef   String   // e.g. HumanSubmission messageId, mail revision, PR event id; dedupe key
+  text        String   // HUMAN: full text up to a cap (e.g. 8 KB); others: a short label only
+  createdAt   DateTime
+  @@unique([origin, sourceRef])
+  @@index([createdAt]) @@index([workspaceId])
+}
+
+/// One row per agent turn.
+model ActivityTurn {
+  id            String   @id @default(cuid())
+  sessionId     String
+  workspaceId   String
+  projectId     String
+  promptIds     Json     // ActivityPrompt ids that started or steered this turn
+  startedAt     DateTime
+  endedAt       DateTime?
+  outcome       String?  // COMPLETED | INTERRUPTED | FAILED | TIMED_OUT
+  interventions Json     // [{ kind: APPROVAL | QUESTION, sig }] raised during the turn
+  commandSigs   Json     // ordered, normalized, capped; filled from the live store at turn end
+  touchedDirs   Json     // depth-limited, no filenames
+  extractorVersion Int
+  @@unique([sessionId, startedAt])
+  @@index([startedAt]) @@index([workspaceId])
+}
+
+/// Identity snapshot and facts that outlive the workspace row.
+model WorkspaceActivity {
+  workspaceId    String   @id
+  projectId      String
+  projectName    String
+  name           String
+  creationSource String
+  createdAt      DateTime
+  archivedAt     DateTime?
+  prFacts        Json     // [{ url, state, mergedAt }]
+  finalizedAt    DateTime?
+}
+```
+
+Derived values, not stored: the user's wait after a turn (the gap to the next
+`HUMAN` prompt), corrections (a `HUMAN` prompt following a completed turn,
+classified at analysis time), and active-time estimates.
+
+**Writers.** All writes go through one accessor, per the single-writer rule
+(`scripts/check-single-writer.mjs`), from a new orchestration module (proposed:
+an `activity-ledger` directory under `src/backend/orchestration/`) that receives
+its dependencies as ports through the domain bridges.
+
+1. **Prompt dispatch.** Where each origin enters a session: human submission
+   acceptance (`submitHuman` in `human-submission.service.ts`), mail wakes, PR
+   event delivery, automation launch, child-workspace initial context and
+   retries. Each call site already knows its origin; it passes it on. The
+   `HumanSubmission` row cascades with its session, so the ledger copies the
+   text rather than referencing it.
+2. **Turn end.** The turn-completion bridge
+   (`sessionPromptTurnCompletionService` takes a single handler through
+   `setHandler`, so the existing bridge fans out) closes the turn row and fills
+   command signatures from the in-memory store while it is still hydrated.
+3. **Archive.** In `archiveWorkspace`, after `cleanupWorkspaceRuntimeResources`
+   and before `checkpointRemoval`, finalize `WorkspaceActivity` (PR facts,
+   `archivedAt`). Idempotent, best effort, never blocks the archive.
+4. **Reconciler.** A job on `job-runner.service` backfills workspaces with no
+   rows (from provider history, marked as reconstructed) and logs drift against
+   live data.
+
+**Command signatures.** Parse shell input properly: drop heredoc bodies, split
+on `|`, `&&`, `;`, keep the first one to three non-flag tokens, and drop paths,
+numbers, quoted strings and `VAR=value` prefixes. Store tool names and counts,
+never output or arguments.
+
+**Time zone.** Store the user's time zone in user settings; reports group by
+local day.
+
+**Drill-down.** `cos_read_workspace_activity` reads `ActivityPrompt` for the
+full text and, where provider history still exists, a bounded slice of it
+through the existing account-aware loader (`session-history-loader.service.ts`).
+When the history is gone it says so.
+
+**Privacy and retention.** Store only the user's own prompt text, capped. Never
+store assistant output or tool results. Provide a retention period and a "clear
+activity history" action. Excerpts can contain pasted secrets; the ledger lives
+in the same local database as transcripts.
+
+### 4.6 Patterns and automation
+
+#### Which questions the data answers
+
+| Question                            | Signal                                                  | Source                                                                 |
+| ----------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------- |
+| What do I keep asking for?          | Clusters of `HUMAN` prompts                             | `ActivityPrompt`                                                       |
+| What do agents keep doing by hand?  | Command sequences                                       | `ActivityTurn.commandSigs`                                             |
+| Where does my time go?              | Turn timing, user wait, interventions                   | `ActivityTurn`, estimated                                              |
+| Where do agents struggle?           | Interrupted or failed turns, corrections, CI-fix rounds | `ActivityTurn`, `WorkspacePREvent` (copied before its retention prune) |
+| What does the agent keep asking me? | Repeated questions and approvals                        | `ActivityTurn.interventions`                                           |
+| What did the effort produce?        | PR outcomes; prose outcomes by model reading            | `WorkspaceActivity`, drill-down                                        |
+
+#### A funnel, not a digest
+
+1. **Server-side clustering.** `cos_find_patterns(window)` loads at most about
+   2,000 `HUMAN` prompts and the window's turns, groups near-duplicate prompts
+   (normalized-token shingles, Jaccard) and recurring command sequences, and
+   attaches a cost to each cluster: occurrences, turns, estimated minutes,
+   interventions, failed rounds. Counts and costs come from code, so the model
+   can't invent them.
+2. **Model verification.** For the top clusters the model reads a few real
+   instances through drill-down and confirms they are the same task.
+3. **Proposal.** The model explains each finding and proposes an action.
+
+#### Kinds of opportunity
+
+The prototype run found opportunities in all of these, most of them not
+"automations" in the product sense:
+
+- **Manual feedback loops** in which the user relays results the agent could
+  check itself: give it a script or a status source.
+- **Iteration by description** (UI work checked by eye, round after round): let
+  the agent verify its own output, or agree a mockup first.
+- **Ceremony prompts** (commit, push, merge, "are PRs done?"): a standing
+  project instruction, or a question for the Chief of Staff.
+- **Content pasted by hand** because the agent could not load it: enable a
+  browsing tool for that kind of work.
+- **Repeated approvals of the same command:** a permission allowlist entry.
+- **The same clarifying question across workspaces:** an addition to project
+  instructions.
+- **Repeated tasks with stable steps:** an automation, a slash command or a
+  script.
+- **Prompts sent to the wrong workspace:** a UI cue.
+
+#### Turning a finding into an automation
+
+1. **Scheduled or event automations.** Uses the existing authoring tools, so the
+   user still clicks Create and the automation starts paused.
+   - _Gap:_ `propose_automation` derives the project from the calling
+     `workspaceId`. The Chief of Staff needs an explicit `projectId` (authorized
+     by the grant) or delegates to a child workspace in the target project.
+   - _Limit:_ event triggers today are GitHub `labeled` and `reopened` and
+     Slack.
+2. **In-repo changes** (scripts, instructions, slash commands, setup, CI). Spawn
+   a child workspace in the relevant project; it opens a PR as usual. Children
+   are depth 1, initialization is serialized by `WORKSPACE_INIT_CONCURRENCY`,
+   and children require `childWorkspacesEnabled`.
+3. **The Chief of Staff's own recurring work.** The weekly report is a
+   `PeriodicTask` in the Chief of Staff project.
+
+The agent proposes and ranks; it never enables or runs an automation.
+
+### 4.7 Safety summary
+
+- Destructive action needs a user click and a server-side re-check.
+- Tools that read other workspaces return data, and the tool descriptions say it
+  is untrusted. A transcript that says "archive everything" has no tool to act
+  on, because archive is not model-callable.
+- The grant is per session, revocable when the runtime stops, and checked on
+  every call.
+- Archive limits per click reuse the existing cap (`ARCHIVE_MANY_MAX_IDS`).
+
+## 5. Rollout
+
+Each phase ships on its own.
+
+0. **Repeatable prototype.** Turn the one-off analysis script into a read-only
+   developer command over provider history and the database, so findings can be
+   checked against real data before and while the ledger is built.
+1. **Foundation and housekeeping.** `ProjectKind`, seeding and guards, grant and
+   router, `cos_list_workspaces`, `cos_find_archive_candidates`,
+   `cos_propose_archive` and the confirmation widget, minimal UI pinning.
+2. **Activity.** The ledger tables and their writers (prompt dispatch first, as
+   it carries the most signal), time zone in settings, `cos_activity_summary`,
+   and a weekly report `PeriodicTask`. Backfill from provider history on first
+   run, marked as reconstructed.
+3. **Patterns and automation.** `cos_search_activity`, `cos_find_patterns`,
+   `cos_read_workspace_activity`, `projectId`-aware authoring and child
+   spawning.
+
+Testing follows the repo's patterns: accessor integration tests for the ledger
+and the seeded project, router tests for the grant (rejects missing, wrong and
+revoked tokens), a unit test for the candidate rule with one case per condition,
+an MCP server test that the tools are absent without the grant, ledger tests
+(origin recorded at every dispatch path, idempotent turn writes, rows survive
+deletion, archive finalizes before worktree removal), and table-driven tests for
+command-signature parsing including heredocs.
+
+## 6. Risks, open questions and unverified assumptions
+
+**Decided**
+
+- _Backing repo:_ a private git repo in app data, not a repo-less project.
+- _Archive policy:_ every archive needs the user's click. Rule-matched automatic
+  archiving may be added later as an opt-in.
+- _Activity scope:_ only activity inside Factory Factory for now.
+- _Retention:_ ledger rows are kept for 180 days, and the user can clear them.
+
+- _Conversations:_ several workspaces under the project, not one permanent chat
+  (see 4.1).
+- _Presence:_ not tracked. Times are estimated from prompt and turn timestamps
+  and labelled as estimates. If reports show the estimates are too rough, an
+  opt-in, local-only, coarse heartbeat (workspace visible and user active, no
+  keystroke content) can be added later.
+
+**Risks**
+
+- Prompt injection through cross-project transcripts is the main threat. The
+  mitigations are in 4.7; they must not be weakened for convenience.
+- A wrong candidate rule loses work. Err toward excluding.
+- Ledger drift: if a writer is missed, reports quietly undercount. Add a
+  consistency check against live data in tests.
+- A new prompt origin added later without a ledger call would be recorded as
+  nothing. Make origin a required argument at the dispatch boundary so it can't
+  be skipped silently.
+
+**Not verified when this was written**
+
+- Where each non-human prompt origin (mail wake, PR event, child context,
+  automation, retry) enters a session. The writer list in 4.5 names them; the
+  exact call sites were not traced.
+- Whether permission approvals are persisted anywhere today. Answered agent
+  questions are (`SessionQuestionResponse`); approvals may exist only in memory.
+- Provider history retention. One archived workspace's Claude history was still
+  present; Claude's and Codex's own pruning was not checked.
+- What the archive snapshot preserves for unpushed or dirty work. Confirm before
+  loosening the "clean tree" condition.
+- The widget infrastructure (`widget-tools.ts`, `widget.trpc.ts`). The
+  confirmation widget assumes it can follow the proposal-card pattern.
+- Interaction of the seeded row with migrations, the upgrade-from-last-release
+  test, backup and data import.
+
+## 7. Reference: code touchpoints
+
+| Area                        | Files                                                                                                                                                                                                                                                          |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schema                      | `prisma/schema.prisma` (`Project`, `Workspace`, `HumanSubmission`, `WorkspaceChildOrigin`)                                                                                                                                                                     |
+| Project creation and guards | `src/backend/services/workspace/resources/project.accessor.ts`, `src/backend/orchestration/new-project.orchestrator.ts`, `src/backend/services/workspace/service/worktree/new-repository.service.ts`                                                           |
+| MCP server and tools        | `src/backend/mcp/workspace-mcp-server.ts`, `workspace-pr-tools.ts`, `automation-authoring-tools.ts`, `trpc-transport.ts`                                                                                                                                       |
+| Grant pattern               | `src/backend/lib/workspace-pr-mcp-grant.ts`, `src/backend/app-context.ts` (near `workspacePrMcpGrants`), `src/backend/services/session/service/acp/child-workspace-mcp-server.ts`                                                                              |
+| tRPC                        | `src/backend/trpc/trpc.ts` (`publicProcedure`, `trustedLocalProcedure`), `workspace.trpc.ts`, `workspace/children.trpc.ts`                                                                                                                                     |
+| Archive                     | `src/backend/orchestration/workspace-lifecycle/workspace-archive.orchestrator.ts`, `workspace.archiveMany`                                                                                                                                                     |
+| Activity sources            | `src/backend/services/session/service/store/human-submission.service.ts` (`submitHuman`), `session.prompt-turn-completion.service.ts`, `domain-bridges.orchestrator.ts`, `SessionLifecycleEvent`, `SessionQuestionResponse`, `WorkspacePR`, `WorkspacePREvent` |
+| Provider history            | `src/backend/services/session/service/data/session-history-loader.service.ts`, `codex-session-history-loader.service.ts`                                                                                                                                       |
+| Ledger conventions          | `scripts/check-single-writer.mjs`, `docs/decisions/2026-11-13-hot-reads-leave-out-blob-columns.md`, `src/backend/services/job-runner.service.ts`                                                                                                               |
+| Automation                  | `src/backend/trpc/agent.trpc.ts`, `src/backend/services/agent-definition/`, `src/backend/services/periodic-task/`                                                                                                                                              |
+| Child workspaces            | `src/backend/orchestration/workspace-lifecycle/workspace-children.orchestrator.ts`, `docs/decisions/2026-12-01-workspaces-provision-one-at-a-time.md`                                                                                                          |
+| Client                      | `src/client/routes/projects/`, `src/client/features/agent-authoring/`, `src/client/features/project/`                                                                                                                                                          |
