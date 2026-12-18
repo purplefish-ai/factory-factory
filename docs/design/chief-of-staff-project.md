@@ -305,8 +305,9 @@ model WorkspaceActivity {
   name           String
   creationSource String
   createdAt      DateTime
-  archivedAt     DateTime?
-  prFacts        Json     // [{ url, state }]; WorkspacePR keeps no merge time
+  archivedAt     DateTime?  // written only after ARCHIVED commits
+  endedAt        DateTime?  // archive or delete time; drives retention
+  prFacts        Json       // [{ url, state }]; WorkspacePR keeps no merge time
   finalizedAt    DateTime?
 }
 ```
@@ -367,9 +368,19 @@ its dependencies as ports through the domain bridges.
    commits: the snapshot, removal checkpoint or worktree removal can still fail
    before then. Both writes are idempotent and best effort and never block the
    archive.
-4. **Reconciler.** A job on `job-runner.service` backfills workspaces with no
-   rows (from provider history, marked as reconstructed) and logs drift against
-   live data.
+4. **Reconciler.** An hourly job on `job-runner.service`, within the 180-day
+   window, with at most 20 backfills and 5 drift checks per run:
+   - backfills workspaces with no rows from provider history through the
+     account-aware loaders, marking them reconstructed and stripping injected
+     segments by their markers; reconstructed archived workspaces use the
+     workspace's `updatedAt` as an approximate archive time;
+   - finalizes archived workspaces whose snapshot never got its archive time (a
+     crash between `markArchived` and the finalize write);
+   - logs drift against live data as counts only.
+
+   Clearing history leaves a marker row, so the reconciler never rebuilds what
+   the user cleared. A read it aborts leaves the workspace unscanned for the
+   next run.
 
 **Command signatures.** Parse shell input properly: drop heredoc bodies; parse
 the contents of command substitutions, both `$(…)` and backticks, as commands of
@@ -426,7 +437,9 @@ workspaces whose snapshot was left unfinalized by a crash between `markArchived`
 and the finalize write.
 
 **Known gaps in the first version.** Steering injected after a turn's timeout is
-recorded as a prompt but attached to no turn. `touchedDirs` is not filled yet.
+recorded as a prompt but attached to no turn. A permission event is attributed
+to the session's open turn, so a late one can land on the next turn.
+`touchedDirs` is not filled yet.
 
 ### 4.6 Patterns and automation
 
