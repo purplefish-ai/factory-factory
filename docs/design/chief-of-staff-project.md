@@ -378,9 +378,12 @@ its dependencies as ports through the domain bridges.
      crash between `markArchived` and the finalize write);
    - logs drift against live data as counts only.
 
-   Clearing history leaves a marker row, so the reconciler never rebuilds what
-   the user cleared. A read it aborts leaves the workspace unscanned for the
-   next run.
+   Clearing history leaves a marker: a reserved `WorkspaceActivity` row (id
+   `activity-ledger:cleared`, not a real workspace) whose time is the clear. The
+   reconciler never rebuilds anything older, and every ledger read skips the
+   reserved row. Whether a workspace has been scanned is tracked separately from
+   whether it has rows. A read the reconciler aborts, or that fails transiently,
+   leaves the workspace unscanned for the next run.
 
 **Command signatures.** Parse shell input properly: drop heredoc bodies; parse
 the contents of command substitutions, both `$(…)` and backticks, as commands of
