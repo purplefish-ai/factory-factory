@@ -62,7 +62,10 @@ export function formatReport(report: Report, promptChars: number): string {
     }
   }
   out.push('', '## Patterns');
-  out.push('Similar human prompts (normalized 3-token shingles, Jaccard):');
+  const { used, total } = report.patterns.promptSample;
+  out.push(
+    `Similar human prompts (normalized 3-token shingles, Jaccard; ${used} of ${total} prompts${used < total ? ', evenly sampled' : ''}):`
+  );
   const clusterLine = (cluster: PromptCluster) =>
     `  x${cluster.count} in ${cluster.workspaces} workspaces: ${promptChars > 0 ? cluster.example : '(hidden)'}`;
   out.push(

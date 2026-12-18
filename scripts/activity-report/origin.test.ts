@@ -83,6 +83,14 @@ describe('classifyUserMessage', () => {
     expect(origins('fix it', { originKind: 'human' })).toEqual(['HUMAN']);
   });
 
+  it('marks workspace notifications as injected', () => {
+    const text =
+      '[Message from parent workspace "x"]: please look\n\n<!-- factory-factory-workspace-notification:n1 -->';
+    expect(classifyUserMessage(text)).toEqual([
+      { origin: 'INJECTED', text: '', detail: 'workspace-notification' },
+    ]);
+  });
+
   it('returns nothing for empty text', () => {
     expect(classifyUserMessage('  \n ')).toEqual([]);
   });

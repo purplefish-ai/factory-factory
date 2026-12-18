@@ -15,6 +15,20 @@ describe('clusterPrompts', () => {
     expect(clusters[0]).toMatchObject({ count: 3, workspaces: 2 });
   });
 
+  it('ignores empty prompts and honors a zero threshold', () => {
+    expect(shingles([])).toEqual(new Set());
+    const clusters = clusterPrompts(
+      [
+        { text: '!!!', workspaceId: 'a', at: 0 },
+        { text: 'alpha beta gamma', workspaceId: 'a', at: 1 },
+        { text: 'delta epsilon zeta', workspaceId: 'b', at: 2 },
+      ],
+      { threshold: 0, minCount: 2, limit: 5 }
+    );
+    expect(clusters).toHaveLength(1);
+    expect(clusters[0]?.count).toBe(2);
+  });
+
   it('measures Jaccard on shingles', () => {
     expect(jaccard(shingles(['a', 'b', 'c']), shingles(['a', 'b', 'c']))).toBe(1);
     expect(jaccard(shingles(['a', 'b', 'c']), shingles(['x', 'y', 'z']))).toBe(0);
@@ -41,6 +55,10 @@ describe('time', () => {
     const minute = 60_000;
     const blocks = buildBlocks([0, 10 * minute, 100 * minute], 30, 5);
     expect(blocks.map((b) => b.minutes)).toEqual([15, 5]);
+  });
+
+  it('rejects impossible dates', () => {
+    expect(() => startOfLocalDay('2026-02-30', 'UTC')).toThrow();
   });
 
   it('resolves local midnight in a time zone', () => {

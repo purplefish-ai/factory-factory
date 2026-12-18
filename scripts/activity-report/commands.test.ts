@@ -57,13 +57,38 @@ describe('commandSignatures', () => {
     expect(commandSignatures('gh pr create --title "a; b && c" --body "x | y"')).toEqual([
       'gh pr create',
     ]);
-    expect(commandSignatures('echo $(git rev-parse HEAD) && pnpm lint')).toEqual(['pnpm lint']);
-    expect(commandSignatures('git log `git rev-parse HEAD`')).toEqual(['git log']);
+    expect(commandSignatures('ls $(git rev-parse HEAD; git push) && pnpm lint')).toEqual([
+      'ls',
+      'pnpm lint',
+    ]);
+    expect(commandSignatures('git log `git rev-parse HEAD; git push` && pnpm lint')).toEqual([
+      'git log',
+      'pnpm lint',
+    ]);
   });
 
   it('drops comments and redirections', () => {
     expect(commandSignatures('# note; rm x\npnpm build > /tmp/out.log 2>&1')).toEqual([
       'pnpm build',
     ]);
+  });
+
+  it('handles redirections with fd prefixes, tabs and quoted targets', () => {
+    expect(commandSignatures('git status 2>&1 | tail')).toEqual(['git status', 'tail']);
+    expect(commandSignatures('pnpm build >\t"out file.log" && pnpm test')).toEqual([
+      'pnpm build',
+      'pnpm test',
+    ]);
+  });
+
+  it('handles quotes inside substitutions, brace groups and compound keywords', () => {
+    expect(commandSignatures('ls $(echo ")"; git push) && pnpm lint')).toEqual(['ls', 'pnpm lint']);
+    expect(commandSignatures('{ pnpm test; }')).toEqual(['pnpm test']);
+    expect(commandSignatures('if git diff --quiet; then pnpm build; fi')).toEqual([
+      'git diff',
+      'pnpm build',
+    ]);
+    expect(commandSignatures('sudo -u deploy make install')).toEqual(['make install']);
+    expect(commandSignatures('env -i PATH=x pnpm test')).toEqual(['pnpm test']);
   });
 });

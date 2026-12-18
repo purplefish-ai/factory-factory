@@ -27,8 +27,11 @@ export function normalizePromptTokens(text: string): string[] {
 }
 
 export function shingles(tokens: string[], size = SHINGLE_SIZE): Set<string> {
-  const k = Math.min(size, tokens.length);
   const result = new Set<string>();
+  const k = Math.min(size, tokens.length);
+  if (k <= 0) {
+    return result;
+  }
   for (let index = 0; index + k <= tokens.length; index += 1) {
     result.add(tokens.slice(index, index + k).join(' '));
   }
@@ -59,7 +62,7 @@ export function clusterPrompts(
       continue;
     }
     let best: (typeof clusters)[number] | undefined;
-    let bestScore = 0;
+    let bestScore = -1;
     for (const cluster of clusters) {
       const score = jaccard(set, cluster.shingles);
       if (score >= options.threshold && score > bestScore) {

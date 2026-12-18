@@ -88,6 +88,10 @@ function main() {
   if (window.end <= window.start) {
     throw new Error('--until must be after --since');
   }
+  const clusterThreshold = numberOption(values.threshold, 0.5, 'threshold');
+  if (clusterThreshold > 1) {
+    throw new Error('--threshold must be between 0 and 1');
+  }
   const options: ReportOptions = {
     window,
     timeZone,
@@ -95,7 +99,7 @@ function main() {
     tailMinutes: numberOption(values['tail-minutes'], 5, 'tail-minutes'),
     promptChars: numberOption(values['prompt-chars'], 160, 'prompt-chars'),
     top: numberOption(values.top, 8, 'top'),
-    clusterThreshold: numberOption(values.threshold, 0.5, 'threshold'),
+    clusterThreshold,
     minRepeat: numberOption(values['min-repeat'], 3, 'min-repeat'),
   };
 

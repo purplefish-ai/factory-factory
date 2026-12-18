@@ -39,7 +39,8 @@ export function tokenizeShell(input: string): (Word | string)[] {
 
   const flush = () => {
     if (current) {
-      tokens.push(current);
+      const word: Word = current;
+      tokens.push(!word.dynamic && (word.text === '{' || word.text === '}') ? word.text : word);
       current = null;
     }
   };
@@ -81,12 +82,21 @@ export function tokenizeShell(input: string): (Word | string)[] {
   };
 
   const readSubstitution = () => {
-    // `$(...)`: keep the whole thing inside one dynamic word, tracking nesting.
+    // `$(...)`: keep the whole thing inside one dynamic word, tracking nesting and quotes.
     let depth = 0;
+    let quote = '';
     while (index < input.length) {
-      const char = input[index];
+      const char = input[index] ?? '';
       index += 1;
-      if (char === '(') {
+      if (char === '\\' && quote !== "'") {
+        index += 1;
+      } else if (quote) {
+        if (char === quote) {
+          quote = '';
+        }
+      } else if (char === "'" || char === '"') {
+        quote = char;
+      } else if (char === '(') {
         depth += 1;
       } else if (char === ')') {
         depth -= 1;
@@ -170,20 +180,26 @@ export function tokenizeShell(input: string): (Word | string)[] {
       tokens.push(char);
       index += 1;
     } else if (char === '>' || char === '<') {
-      // Redirections: drop the operator and its target.
+      // Redirections: drop an fd prefix (`2>`), the operator and its target.
+      const word = current as Word | null;
+      if (word && /^\d+$/u.test(word.text) && !word.dynamic) {
+        current = null;
+      }
       flush();
       index += 1;
       if (input[index] === '>' || input[index] === '&') {
         index += 1;
       }
-      while (input[index] === ' ') {
+      while (input[index] === ' ' || input[index] === '\t') {
         index += 1;
       }
       while (index < input.length && !/[\s;&|()]/u.test(input[index] ?? '')) {
-        index +=
-          input[index] === '"' || input[index] === "'"
-            ? readQuoted(input[index] ?? '').length + 2
-            : 1;
+        const next = input[index] ?? '';
+        if (next === '"' || next === "'") {
+          readQuoted(next);
+        } else {
+          index += 1;
+        }
       }
     } else {
       push(char);
@@ -215,16 +231,42 @@ function splitCommands(tokens: (Word | string)[]): Word[][] {
   return commands;
 }
 
+const LEADING_KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!']);
+const DROPPED_KEYWORDS = new Set(['fi', 'done', 'esac', 'for', 'case', 'select', 'function', 'in']);
+const WRAPPER_OPTIONS_WITH_VALUE = new Set([
+  '-u',
+  '-g',
+  '-h',
+  '-p',
+  '-C',
+  '-D',
+  '-R',
+  '-T',
+  '-U',
+  '-S',
+]);
+
 function signatureOf(words: Word[]): string | null {
   let rest = words;
-  while (rest[0] && ASSIGNMENT_PATTERN.test(rest[0].text)) {
-    rest = rest.slice(1);
-  }
-  while (rest[0] && WRAPPER_COMMANDS.has(rest[0].text)) {
-    rest = rest.slice(1);
-    while (rest[0] && ASSIGNMENT_PATTERN.test(rest[0].text)) {
-      rest = rest.slice(1);
+  for (;;) {
+    const first = rest[0];
+    if (!first) {
+      break;
     }
+    if (ASSIGNMENT_PATTERN.test(first.text) || LEADING_KEYWORDS.has(first.text)) {
+      rest = rest.slice(1);
+    } else if (WRAPPER_COMMANDS.has(first.text)) {
+      rest = rest.slice(1);
+      while (rest[0]?.text.startsWith('-')) {
+        const option = rest[0].text;
+        rest = rest.slice(WRAPPER_OPTIONS_WITH_VALUE.has(option) ? 2 : 1);
+      }
+    } else {
+      break;
+    }
+  }
+  if (rest[0] && DROPPED_KEYWORDS.has(rest[0].text)) {
+    return null;
   }
   const [head, ...args] = rest;
   if (!head || head.dynamic) {

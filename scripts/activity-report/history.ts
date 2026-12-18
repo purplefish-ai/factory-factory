@@ -204,7 +204,14 @@ function codexShellCommand(args: unknown): string | null {
     try {
       parsed = JSON.parse(args);
     } catch {
-      return null;
+      // `custom_tool_call` inputs can be a wrapper expression holding a `cmd` string literal.
+      const literal = /\bcmd\s*[:=]\s*("(?:[^"\\]|\\.)*")/u.exec(args)?.[1];
+      try {
+        const value: unknown = literal ? JSON.parse(literal) : null;
+        return typeof value === 'string' ? value : null;
+      } catch {
+        return null;
+      }
     }
   }
   if (!isRecord(parsed)) {
@@ -223,6 +230,17 @@ function codexShellCommand(args: unknown): string | null {
   return null;
 }
 
+function codexAssistantText(payload: Record<string, unknown>): string {
+  const content = Array.isArray(payload.content) ? payload.content : [];
+  return content
+    .flatMap((block) =>
+      isRecord(block) && block.type === 'output_text' && typeof block.text === 'string'
+        ? [block.text]
+        : []
+    )
+    .join('\n');
+}
+
 function codexUserText(payload: Record<string, unknown>): string {
   const content = Array.isArray(payload.content) ? payload.content : [];
   return content
@@ -234,43 +252,55 @@ function codexUserText(payload: Record<string, unknown>): string {
     .join('\n');
 }
 
+const DUPLICATE_WINDOW_MS = 5000;
+
 /**
- * Codex rollouts record each prompt twice: as an `event_msg` `user_message` and as a
- * `response_item` user message. Prefer the events and fall back to response items.
+ * Codex rollouts record each message twice: as an `event_msg` and as a `response_item`.
+ * A message is skipped when the same text from the other source was seen just before.
  */
+function isCodexDuplicate(seen: Map<string, number>, key: string, at: number): boolean {
+  const previous = seen.get(key);
+  seen.set(key, at);
+  return previous !== undefined && Math.abs(at - previous) <= DUPLICATE_WINDOW_MS;
+}
+
 export function parseCodexHistory(lines: Iterable<string>, window: TimeWindow): SessionActivity {
   const builder = new ActivityBuilder(window);
-  const parsed: { at: number; type: string; payload: Record<string, unknown> }[] = [];
+  const seen = new Map<string, number>();
   for (const line of lines) {
     if (!line.trim()) {
       continue;
     }
+    let entry: unknown;
     try {
-      const entry: unknown = JSON.parse(line);
-      const at = isRecord(entry) ? parseTime(entry.timestamp) : null;
-      if (isRecord(entry) && at !== null && typeof entry.type === 'string') {
-        parsed.push({
-          at,
-          type: entry.type,
-          payload: isRecord(entry.payload) ? entry.payload : {},
-        });
-      }
+      entry = JSON.parse(line);
     } catch {
       builder.activity.malformedLines += 1;
+      continue;
     }
-  }
-  const hasUserEvents = parsed.some(
-    (entry) => entry.type === 'event_msg' && entry.payload.type === 'user_message'
-  );
-  for (const { at, type, payload } of parsed) {
-    if (type === 'event_msg' && payload.type === 'user_message' && hasUserEvents) {
+    const at = isRecord(entry) ? parseTime(entry.timestamp) : null;
+    if (!(isRecord(entry) && at !== null && isRecord(entry.payload))) {
+      continue;
+    }
+    const { type } = entry;
+    const payload = entry.payload;
+    if (type === 'event_msg' && payload.type === 'user_message') {
       const text = typeof payload.message === 'string' ? payload.message : '';
-      builder.prompt(at, classifyUserMessage(text));
+      if (!isCodexDuplicate(seen, `u:${text.trim()}`, at)) {
+        builder.prompt(at, classifyUserMessage(text));
+      }
+    } else if (type === 'event_msg' && payload.type === 'agent_message') {
+      const text = typeof payload.message === 'string' ? payload.message : '';
+      builder.assistant(at, !isCodexDuplicate(seen, `a:${text.trim()}`, at));
     } else if (type === 'response_item' && payload.type === 'message') {
-      if (payload.role === 'user' && !hasUserEvents) {
-        builder.prompt(at, classifyUserMessage(codexUserText(payload)));
+      if (payload.role === 'user') {
+        const text = codexUserText(payload);
+        if (!isCodexDuplicate(seen, `u:${text.trim()}`, at)) {
+          builder.prompt(at, classifyUserMessage(text));
+        }
       } else if (payload.role === 'assistant') {
-        builder.assistant(at, true);
+        const text = codexAssistantText(payload);
+        builder.assistant(at, !isCodexDuplicate(seen, `a:${text.trim()}`, at));
       }
     } else if (
       type === 'response_item' &&

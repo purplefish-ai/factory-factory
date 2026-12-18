@@ -8,7 +8,7 @@ import {
   type SequenceStat,
   type PromptSample,
 } from './patterns';
-import { buildBlocks, type Block, localDay, totalMinutes } from './time';
+import { buildBlocks, type Block, localDay, startOfNextLocalDay, totalMinutes } from './time';
 
 export interface ReportOptions {
   window: TimeWindow;
@@ -79,8 +79,25 @@ export interface Report {
     sessionsSkipped: number;
   };
   projects: ProjectReport[];
-  patterns: { promptClusters: PromptCluster[]; commandSequences: SequenceStat[] };
+  patterns: {
+    promptSample: { used: number; total: number };
+    promptClusters: PromptCluster[];
+    commandSequences: SequenceStat[];
+  };
   skipped: SkippedSession[];
+}
+
+const MAX_CLUSTERED_PROMPTS = 2000;
+
+/** Keeps at most `limit` items, evenly spaced, so late sessions are represented too. */
+function sampleEvenly<T>(items: T[], limit: number): T[] {
+  if (items.length <= limit) {
+    return items;
+  }
+  return Array.from(
+    { length: limit },
+    (_, index) => items[Math.floor((index * items.length) / limit)] as T
+  );
 }
 
 function truncate(text: string, max: number): string {
@@ -156,7 +173,10 @@ function buildWorkspace(
       assistantMessages,
       toolCounts,
       topCommands: top(commands, options.top),
-      topSequences: recurringSequences(turnList, { minCount: 2, limit: options.top }),
+      topSequences: recurringSequences(turnList, {
+        minCount: options.minRepeat,
+        limit: options.top,
+      }),
       pullRequests: prs,
     },
   };
@@ -224,12 +244,20 @@ export function buildReport(
   const overall = buildBlocks(allHumanTimes, options.gapMinutes, options.tailMinutes);
   const activeMinutesByDay: Record<string, number> = {};
   for (const block of overall) {
-    increment(
-      activeMinutesByDay,
-      localDay(block.start, options.timeZone),
-      Math.round(block.minutes)
-    );
+    // Split blocks that cross local midnight so each day gets its own share.
+    const blockEnd = block.start + block.minutes * 60_000;
+    let cursor = block.start;
+    while (cursor < blockEnd) {
+      const next = Math.min(blockEnd, startOfNextLocalDay(cursor, options.timeZone));
+      increment(
+        activeMinutesByDay,
+        localDay(cursor, options.timeZone),
+        Math.round((next - cursor) / 60_000)
+      );
+      cursor = next;
+    }
   }
+  const sampled = sampleEvenly(samples, MAX_CLUSTERED_PROMPTS);
 
   return {
     window: {
@@ -248,11 +276,15 @@ export function buildReport(
     },
     projects,
     patterns: {
-      promptClusters: clusterPrompts(samples.slice(0, 2000), {
+      promptSample: { used: sampled.length, total: samples.length },
+      promptClusters: clusterPrompts(sampled, {
         threshold: options.clusterThreshold,
         minCount: options.minRepeat,
         limit: options.top,
-      }),
+      }).map((cluster) => ({
+        ...cluster,
+        example: truncate(cluster.example, options.promptChars),
+      })),
       commandSequences: recurringSequences(allTurns, {
         minCount: options.minRepeat,
         limit: options.top,

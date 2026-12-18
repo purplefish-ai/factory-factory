@@ -111,4 +111,38 @@ describe('parseCodexHistory', () => {
     expect(activity.toolCounts).toEqual({ shell: 1 });
     expect(activity.turns[0]?.signatures).toEqual(['git diff', 'pnpm lint']);
   });
+
+  it('reads assistant events, mixed sources and wrapper-style tool input', () => {
+    const lines = [
+      line({
+        timestamp: '2026-01-01T10:00:00Z',
+        type: 'event_msg',
+        payload: { type: 'user_message', message: 'one' },
+      }),
+      line({
+        timestamp: '2026-01-01T10:00:01Z',
+        type: 'event_msg',
+        payload: { type: 'agent_message', message: 'done' },
+      }),
+      line({
+        timestamp: '2026-01-01T10:01:00Z',
+        type: 'response_item',
+        payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'two' }] },
+      }),
+      line({
+        timestamp: '2026-01-01T10:01:02Z',
+        type: 'response_item',
+        payload: {
+          type: 'custom_tool_call',
+          name: 'exec_command',
+          call_id: 'c',
+          input: 'exec_command({cmd: "git log && pnpm lint"})',
+        },
+      }),
+    ];
+    const activity = parseCodexHistory(lines, window);
+    expect(activity.prompts.map((p) => p.text)).toEqual(['one', 'two']);
+    expect(activity.assistantMessages).toBe(1);
+    expect(activity.turns.flatMap((t) => t.signatures)).toEqual(['git log', 'pnpm lint']);
+  });
 });

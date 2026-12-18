@@ -36,6 +36,8 @@ const CHILD_CONTEXT_PREFIX = '## Child Workspace Context';
 const MAIL_WAKE_PATTERN =
   /(?:^|\n\n)You have workspace mail \(revision \d+\)\.[^\n]*\n\n<!-- workspace-mail-wake-[^\n]+ -->/gu;
 const BARE_MAIL_MARKER_PATTERN = /<!-- workspace-mail-wake-[^\n]+ -->/gu;
+const WORKSPACE_NOTIFICATION_PATTERN =
+  /(?:^|\n\n)\[Message from (?:parent|child) workspace "[^\n]*"\]: [\s\S]*?\n\n<!-- factory-factory-workspace-notification:[^\n]+ -->/gu;
 const PR_EVENT_PATTERN = /(?:^|\n+)(<!-- factory-factory-pr-event:[^\n]+ -->)/u;
 const SYSTEM_REMINDER_PATTERN = /<system-reminder>[\s\S]*?<\/system-reminder>/gu;
 const INJECTED_LEADING_TAG_PATTERN =
@@ -125,9 +127,16 @@ export function classifyUserMessage(rawText: string, flags: UserEntryFlags = {})
       segments.push({ origin: 'MAIL_WAKE', text: '' });
     }
   }
-  if (BARE_MAIL_MARKER_PATTERN.test(text)) {
-    text = text.replace(BARE_MAIL_MARKER_PATTERN, '');
+  const withoutBareMarkers = text.replace(BARE_MAIL_MARKER_PATTERN, '');
+  if (withoutBareMarkers !== text) {
+    text = withoutBareMarkers;
     segments.push({ origin: 'MAIL_WAKE', text: '' });
+  }
+
+  const withoutNotifications = text.replace(WORKSPACE_NOTIFICATION_PATTERN, '\n\n');
+  if (withoutNotifications !== text) {
+    text = withoutNotifications;
+    segments.push(injected('workspace-notification'));
   }
 
   const { rest, prEvents } = splitPrEvents(text);

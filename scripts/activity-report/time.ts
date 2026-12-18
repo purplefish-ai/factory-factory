@@ -72,16 +72,34 @@ function offsetMs(ms: number, timeZone: string): number {
   return asUtc - Math.floor(ms / 1000) * 1000;
 }
 
-/** Epoch ms of local midnight at the start of `YYYY-MM-DD` in `timeZone`. */
+/** Epoch ms of the first instant of `YYYY-MM-DD` in `timeZone` (handles zones that skip midnight). */
 export function startOfLocalDay(date: string, timeZone: string): number {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(date);
   if (!match) {
     throw new Error(`Expected a YYYY-MM-DD date, got "${date}"`);
   }
   const guess = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (new Date(guess).toISOString().slice(0, 10) !== date) {
+    throw new Error(`"${date}" is not a real calendar date`);
+  }
   let result = guess - offsetMs(guess, timeZone);
   result = guess - offsetMs(result, timeZone);
+  // If the offset changes at midnight the result can land on the previous day: step forward.
+  for (let step = 0; step < 48 && localDay(result, timeZone) < date; step += 1) {
+    result += 30 * 60_000;
+  }
+  for (let step = 0; step < 48 && localDay(result - 30 * 60_000, timeZone) >= date; step += 1) {
+    result -= 30 * 60_000;
+  }
   return result;
+}
+
+/** The first instant of the local day after the one containing `ms`. */
+export function startOfNextLocalDay(ms: number, timeZone: string): number {
+  const day = localDay(ms, timeZone);
+  const [year, month, date] = day.split('-').map(Number);
+  const next = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, (date ?? 1) + 1));
+  return startOfLocalDay(next.toISOString().slice(0, 10), timeZone);
 }
 
 /** Groups prompt times into blocks separated by gaps longer than `gapMinutes`. */

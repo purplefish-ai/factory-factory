@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
+import { getBaseDir } from '../../src/cli/database-path';
 
 export interface SessionRow {
   sessionId: string;
@@ -16,6 +17,7 @@ export interface SessionRow {
   providerSessionId: string | null;
   providerProjectPath: string | null;
   claudeConfigDir: string | null;
+  codexAccountId: string | null;
   createdAt: number | null;
 }
 
@@ -51,7 +53,7 @@ export function loadSessions(db: Database.Database): SessionRow[] {
     .prepare(
       `SELECT s.id AS sessionId, s.workspaceId, w.name AS workspaceName, w.status AS workspaceStatus,
               w.worktreePath, w.projectId, p.name AS projectName, s.provider, s.providerSessionId,
-              s.providerProjectPath, a.configDir AS claudeConfigDir, s.createdAt
+              s.providerProjectPath, a.configDir AS claudeConfigDir, s.codexAccountId, s.createdAt
          FROM AgentSession s
          JOIN Workspace w ON w.id = s.workspaceId
          JOIN Project p ON p.id = w.projectId
@@ -115,9 +117,13 @@ export function findClaudeHistory(row: SessionRow): string | null {
   return null;
 }
 
-let codexIndex: string[] | undefined;
+const codexIndexes = new Map<string, string[]>();
 
-function codexSessionsDir(): string {
+/** Managed accounts keep history in `<base dir>/codex-accounts/<id>/sessions`, as the app's profile does. */
+function codexSessionsDir(row: Pick<SessionRow, 'codexAccountId'>): string {
+  if (row.codexAccountId) {
+    return join(getBaseDir(), 'codex-accounts', row.codexAccountId, 'sessions');
+  }
   return (
     process.env.CODEX_SESSIONS_DIR ??
     join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'sessions')
@@ -141,14 +147,41 @@ function listRollouts(dir: string, depth = 0): string[] {
   }
 }
 
+function rolloutCwd(path: string): string | null {
+  try {
+    const first = readFileSync(path, 'utf8').split('\n', 1)[0] ?? '';
+    const meta: unknown = JSON.parse(first);
+    const payload =
+      typeof meta === 'object' && meta !== null ? (meta as Record<string, unknown>).payload : null;
+    const cwd =
+      typeof payload === 'object' && payload !== null
+        ? (payload as Record<string, unknown>).cwd
+        : null;
+    return typeof cwd === 'string' ? cwd : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Codex rollouts live under `sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl`. */
 export function findCodexHistory(row: SessionRow): string | null {
   const id = row.providerSessionId?.replace(/^sess_/u, '');
   if (!(id && SAFE_SESSION_ID.test(id))) {
     return null;
   }
-  codexIndex ??= listRollouts(codexSessionsDir());
-  return codexIndex.find((path) => path.endsWith(`${id}.jsonl`)) ?? null;
+  const dir = codexSessionsDir(row);
+  let index = codexIndexes.get(dir);
+  if (!index) {
+    index = listRollouts(dir);
+    codexIndexes.set(dir, index);
+  }
+  const matches = index.filter((path) => path.endsWith(`${id}.jsonl`));
+  if (matches.length <= 1) {
+    return matches[0] ?? null;
+  }
+  // The same id in several files: prefer the rollout recorded for this workspace's cwd.
+  const cwd = row.providerProjectPath ?? row.worktreePath;
+  return matches.find((path) => rolloutCwd(path) === cwd) ?? matches[0] ?? null;
 }
 
 export function readLines(path: string): string[] {
