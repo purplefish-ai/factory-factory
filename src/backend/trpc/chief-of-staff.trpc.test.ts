@@ -1,0 +1,131 @@
+import type { Request } from 'express';
+import { describe, expect, it, vi } from 'vitest';
+import type { AppContext } from '@/backend/app-context';
+import { createChiefOfStaffMcpGrants } from '@/backend/lib/chief-of-staff-mcp-grant';
+import { createWorkspacePrMcpGrants } from '@/backend/lib/workspace-pr-mcp-grant';
+import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
+import { chiefOfStaffRouter } from './chief-of-staff.trpc';
+import { createContext } from './trpc';
+
+const DAY = 24 * 60 * 60 * 1000;
+const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * DAY).toISOString();
+
+function row(id: string, daysIdle: number, overrides: Record<string, unknown> = {}) {
+  return {
+    workspace: {
+      id,
+      name: `Workspace ${id}`,
+      status: 'READY',
+      parentWorkspaceId: null,
+      createdAt: new Date(Date.now() - 100 * DAY),
+      prs: [{ url: `https://github.com/o/r/pull/${id.length}`, state: 'MERGED' }],
+      ...overrides,
+    },
+    derivedState: { kanbanColumn: 'DONE', isWorking: false },
+    pendingRequestType: null,
+    gitStats: { total: 3, additions: 2, deletions: 1, hasUncommitted: false },
+    lastActivityAt: iso(daysIdle),
+  };
+}
+
+function fixture() {
+  const registry = createChiefOfStaffMcpGrants();
+  const active = vi.fn(() => true);
+  const runtime = { sessionId: 's', workspaceId: 'cos-ws', incarnationId: 'i', isActive: active };
+  const grant = registry.prepare(runtime);
+  const fleetForProject = vi.fn(async (projectId: string) =>
+    projectId === 'p1' ? [row('a', 30), row('b', 1)] : projectId === 'p2' ? [row('c', 10)] : []
+  );
+  const list = vi.fn().mockResolvedValue([
+    { id: 'p1', name: 'One', kind: 'CODE' },
+    { id: 'p2', name: 'Two', kind: 'CODE' },
+    { id: 'cos', name: 'Chief of Staff', kind: 'CHIEF_OF_STAFF' },
+  ]);
+  const appContext = unsafeCoerce<AppContext>({
+    services: {
+      configService: {
+        getCorsConfig: () => ({ allowedOrigins: [], trustedLocalCidrs: [] }),
+        getBackendHost: () => 'localhost',
+      },
+      chiefOfStaffMcpGrants: registry,
+      projectManagementService: { list },
+      workspaceQueryService: { fleetForProject },
+    },
+  });
+  const caller = (auth?: string) =>
+    chiefOfStaffRouter.createCaller(
+      createContext(appContext)({
+        req: unsafeCoerce<Request>({
+          ip: '127.0.0.1',
+          socket: { localPort: 3001 },
+          headers: { host: 'localhost:3001', authorization: auth },
+        }),
+      })
+    );
+  return { active, caller, fleetForProject, authorization: `Bearer ${grant.token}`, grant };
+}
+
+describe('Chief of Staff tools transport', () => {
+  it('lists workspaces across projects, least recently active first, without its own project', async () => {
+    const f = fixture();
+    const result = await f.caller(f.authorization).listWorkspaces({});
+    expect(result.items.map((item) => item.workspaceId)).toEqual(['a', 'c', 'b']);
+    expect(result.items[0]).toMatchObject({
+      projectId: 'p1',
+      projectName: 'One',
+      boardColumn: 'DONE',
+      needsUser: false,
+      pullRequests: [{ state: 'MERGED' }],
+      gitStats: { additions: 2, deletions: 1, hasUncommitted: false },
+    });
+    expect(result.nextCursor).toBeNull();
+    expect(f.fleetForProject).not.toHaveBeenCalledWith('cos');
+  });
+
+  it('filters by idle days and project, and pages with a cursor', async () => {
+    const f = fixture();
+    const caller = f.caller(f.authorization);
+    const idle = await caller.listWorkspaces({ idleForDays: 7 });
+    expect(idle.items.map((item) => item.workspaceId)).toEqual(['a', 'c']);
+
+    const first = await caller.listWorkspaces({ limit: 1 });
+    expect(first).toMatchObject({ items: [{ workspaceId: 'a' }], nextCursor: '1' });
+    const second = await caller.listWorkspaces({ limit: 1, cursor: '1' });
+    expect(second.items.map((item) => item.workspaceId)).toEqual(['c']);
+
+    const project = await caller.listWorkspaces({ projectId: 'p2' });
+    expect(project.items.map((item) => item.workspaceId)).toEqual(['c']);
+  });
+
+  it('rejects a missing token, a token from another grant and a stopped runtime', async () => {
+    const f = fixture();
+    await expect(f.caller().listWorkspaces({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
+    const prOnly = createWorkspacePrMcpGrants().prepare({
+      sessionId: 'x',
+      workspaceId: 'y',
+      incarnationId: 'z',
+      isActive: () => true,
+    });
+    await expect(f.caller(`Bearer ${prOnly.token}`).listWorkspaces({})).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+
+    f.active.mockReturnValue(false);
+    await expect(f.caller(f.authorization).listWorkspaces({})).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    expect(f.fleetForProject).not.toHaveBeenCalled();
+  });
+
+  it('rejects a revoked grant and an invalid cursor', async () => {
+    const f = fixture();
+    await expect(
+      f.caller(f.authorization).listWorkspaces({ cursor: 'nope' })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    f.grant.revoke();
+    await expect(f.caller(f.authorization).listWorkspaces({})).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+  });
+});

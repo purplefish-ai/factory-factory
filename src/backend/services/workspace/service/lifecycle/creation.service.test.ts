@@ -111,6 +111,7 @@ describe('WorkspaceCreationService', () => {
     startupScriptCommand: null,
     startupScriptPath: null,
     startupScriptTimeout: 300,
+    kind: 'CODE' as const,
     createdAt: new Date(),
     updatedAt: new Date(),
     workspaces: [],

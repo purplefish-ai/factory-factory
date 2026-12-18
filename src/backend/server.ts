@@ -551,6 +551,11 @@ export function createServer(application: Application, requestedPort?: number): 
         await runStartupTask('Failed to recover stale run script states on startup', () =>
           runScriptStateMachine.recoverStaleStates()
         );
+
+        // The built-in project whose agents manage work across projects.
+        await runStartupTask('Failed to set up the Chief of Staff project', async () => {
+          await services.ensureChiefOfStaffProject();
+        });
       };
 
       try {

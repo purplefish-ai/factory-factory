@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { ApplicationError } from '@/backend/lib/application-error';
 import { configService } from '@/backend/services/config.service';
 import { projectAccessor } from '@/backend/services/workspace/resources/project.accessor';
 import { slugFromName } from '@/backend/services/workspace/service/worktree/project-naming';
@@ -10,7 +11,7 @@ import {
   checkProjectLocation,
   type ProjectLocation,
 } from '@/backend/services/workspace/service/worktree/project-root';
-import type { IssueProvider } from '@/shared/core/enums';
+import { type IssueProvider, ProjectKind } from '@/shared/core/enums';
 import type { IssueTrackerConfig } from '@/shared/schemas/issue-tracker-config.schema';
 import type { Project } from '@prisma-gen/client';
 
@@ -29,6 +30,10 @@ class ProjectManagementService {
 
   findBySlug(slug: string) {
     return projectAccessor.findBySlug(slug);
+  }
+
+  findChiefOfStaff() {
+    return projectAccessor.findChiefOfStaff();
   }
 
   /**
@@ -65,6 +70,8 @@ class ProjectManagementService {
       startupScriptCommand?: string;
       startupScriptPath?: string;
       startupScriptTimeout?: number;
+      /** Absent means a repository project. */
+      kind?: ProjectKind;
     },
     context: ProjectCreationContext
   ): Promise<Project> {
@@ -86,6 +93,7 @@ class ProjectManagementService {
         startupScriptCommand: data.startupScriptCommand ?? null,
         startupScriptPath: data.startupScriptPath ?? null,
         startupScriptTimeout: data.startupScriptTimeout ?? 300,
+        ...(data.kind ? { kind: data.kind } : {}),
       },
       (attempt) => {
         // Allocate all slug-dependent fields together for every insertion retry.
@@ -115,6 +123,7 @@ class ProjectManagementService {
       issueTrackerConfig?: IssueTrackerConfig | null;
     }
   ): Promise<Project> {
+    await this.assertBuiltInProjectChange(id, data);
     return await projectAccessor.update(id, this.withStoredRepoPath(data));
   }
 
@@ -123,6 +132,7 @@ class ProjectManagementService {
     expected: Pick<Project, 'startupScriptCommand' | 'startupScriptPath'>,
     data: Parameters<ProjectManagementService['update']>[1]
   ): Promise<Project | null> {
+    await this.assertBuiltInProjectChange(id, data);
     return await projectAccessor.updateIfStartupUnchanged(
       id,
       expected,
@@ -130,8 +140,32 @@ class ProjectManagementService {
     );
   }
 
-  archive(id: string): Promise<Project> {
+  async archive(id: string): Promise<Project> {
+    await this.assertBuiltInProjectChange(id, { isArchived: true });
     return projectAccessor.archive(id);
+  }
+
+  /**
+   * The Chief of Staff project is created by the app and lives in app data:
+   * it can't be archived and its repository can't be moved.
+   */
+  private async assertBuiltInProjectChange(
+    id: string,
+    data: { repoPath?: string; isArchived?: boolean }
+  ): Promise<void> {
+    if (data.repoPath === undefined && data.isArchived !== true) {
+      return;
+    }
+    const project = await projectAccessor.findById(id);
+    if (project?.kind !== ProjectKind.CHIEF_OF_STAFF) {
+      return;
+    }
+    throw new ApplicationError(
+      'PRECONDITION_FAILED',
+      data.isArchived === true
+        ? 'The Chief of Staff project is built in and cannot be archived.'
+        : 'The Chief of Staff project is built in and its repository cannot be moved.'
+    );
   }
 }
 

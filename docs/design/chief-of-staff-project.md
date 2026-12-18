@@ -285,6 +285,12 @@ model WorkspaceActivity {
 }
 ```
 
+**Segments, not messages.** One provider message can batch several origins: a
+human prompt with a PR-event block before or after it, or a `<system-reminder>`
+prepended to the user's text. Each origin segment is its own `ActivityPrompt`
+row. `CHILD_CONTEXT` covers the whole first prompt of a child workspace: the
+parent wrote it, not the user.
+
 Derived values, not stored: the user's wait after a turn (the gap to the next
 `HUMAN` prompt), corrections (a `HUMAN` prompt following a completed turn,
 classified at analysis time), and active-time estimates.
@@ -318,6 +324,26 @@ never output or arguments.
 
 **Time zone.** Store the user's time zone in user settings; reports group by
 local day.
+
+**What the prototype command found** (phase 0, #3662):
+
+- Claude history tags almost every user entry `origin: human`, including the
+  mail wakes and PR events Factory Factory injects, so the provider's own origin
+  field can't be trusted. This confirms principle 1.
+- Injected text to recognize when reconstructing from history: mail wakes
+  (`workspace-mail-wake-` message ids and HTML comment), PR events
+  (`factory-factory-pr-event` comment, running to the next blank line), child
+  context (`## Child Workspace Context`), compaction summaries
+  (`isCompactSummary`), meta and transcript-only entries, `<system-reminder>`
+  blocks, slash-command tags, interruption notices, and Codex environment and
+  instruction preambles.
+- Codex history lives in `sessions/YYYY/MM/DD/rollout-*-<id>.jsonl` under
+  `CODEX_SESSIONS_DIR`, `CODEX_HOME` or `~/.codex`. Prompts appear twice (an
+  event and a response item); shell calls carry `command` as an argument array
+  or `cmd` as a string. Managed Codex accounts store no sessions directory, so
+  their history can be missed; the backfill must resolve it per account.
+- Database `DateTime` columns read as epoch milliseconds or ISO text depending
+  on the driver; readers accept both.
 
 **Drill-down.** `cos_read_workspace_activity` reads `ActivityPrompt` for the
 full text and, where provider history still exists, a bounded slice of it

@@ -119,6 +119,11 @@ enum IssueProvider {
   LINEAR
 }
 
+enum ProjectKind {
+  CODE           // A repository the user works on
+  CHIEF_OF_STAFF // The built-in project whose agents manage work across projects
+}
+
 enum RunScriptStatus {
   IDLE       // No run script or not started
   STARTING   // Run script is starting
@@ -225,6 +230,9 @@ model Project {
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
+  // Exactly one CHIEF_OF_STAFF project exists, created at startup; never archived.
+  kind              ProjectKind @default(CODE)
+
   // Relations
   workspaces        Workspace[]
   periodicTasks     PeriodicTask[]
@@ -233,6 +241,7 @@ model Project {
   @@index([slug])
   @@index([isArchived])
   @@index([isArchived, updatedAt])
+  @@index([kind])
 }
 
 model DecisionLog {

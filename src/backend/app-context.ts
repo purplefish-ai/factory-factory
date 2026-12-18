@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import type { createChiefOfStaffMcpGrants } from '@/backend/lib/chief-of-staff-mcp-grant';
 import { canInferTurnAction } from '@/backend/lib/session-summaries';
-import { createWorkspacePrMcpGrants } from '@/backend/lib/workspace-pr-mcp-grant';
+import type { createWorkspacePrMcpGrants } from '@/backend/lib/workspace-pr-mcp-grant';
 import { createAgentAuthoring } from '@/backend/orchestration/agents/agent-authoring.orchestrator';
 import { createAgentManagement } from '@/backend/orchestration/agents/agent-management.orchestrator';
 import { createAgentRuntime } from '@/backend/orchestration/agents/agent-runtime.orchestrator';
@@ -12,6 +13,7 @@ import {
   createSlackThreadBindingReader,
 } from '@/backend/orchestration/agents/slack-thread.orchestrator';
 import { createWidgetSpike } from '@/backend/orchestration/agents/widget-spike.orchestrator';
+import { ensureChiefOfStaffProject } from '@/backend/orchestration/chief-of-staff/chief-of-staff-project.orchestrator';
 import { dataBackupService } from '@/backend/orchestration/data-backup/data-backup.service';
 import { bindIssueMonitoringSession } from '@/backend/orchestration/pull-requests/pr-monitoring.orchestrator';
 import { createRatchetService } from '@/backend/orchestration/pull-requests/ratchet-dependencies';
@@ -199,6 +201,7 @@ import {
   worktreeTrashReclaimer,
 } from './services/workspace';
 import { workspaceGitStateService } from './services/workspace-git-state.service';
+import { configureWorkspaceMcpGrants } from './workspace-mcp-grants';
 
 export type ApplicationServices = BridgeServices & {
   sessionInterceptorBridge: typeof sessionInterceptorBridge;
@@ -257,6 +260,7 @@ export type ApplicationServices = BridgeServices & {
   slackThreadBindingReader: ReturnType<typeof createSlackThreadBindingReader>;
   slackThread: ReturnType<typeof createSlackThreadActions>;
   workspacePrMcpGrants?: ReturnType<typeof createWorkspacePrMcpGrants>;
+  chiefOfStaffMcpGrants?: ReturnType<typeof createChiefOfStaffMcpGrants>;
   widgetSpike?: Omit<ReturnType<typeof createWidgetSpike>, 'dispose'> & { dispose?(): void };
   agentProposalService: typeof agentProposalService;
   createLogger: typeof createLogger;
@@ -340,6 +344,7 @@ export type ApplicationServices = BridgeServices & {
   withArchiveExcluded: typeof withArchiveExcluded;
   cleanupWorkspaceScopedCaches(workspaceId: string): void;
   createChildWorkspace: (input: Parameters<typeof createChildWorkspace>[0]) => Promise<string>;
+  ensureChiefOfStaffProject: () => ReturnType<typeof ensureChiefOfStaffProject>;
   deliverWorkspaceNotification: typeof deliverWorkspaceNotification;
   recoverWorkspaceMail: (workspaceId: string) => ReturnType<typeof recoverWorkspaceMail>;
   workspaceCreationService: WorkspaceCreationService;
@@ -684,6 +689,20 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
         findProject: (projectId) => services.projectManagementService.findById(projectId),
         launchWorkspace: (source) => services.launchWorkspace(source),
       }),
+    ensureChiefOfStaffProject: () => {
+      const repositories = createNewRepositoryService();
+      return ensureChiefOfStaffProject({
+        findChiefOfStaff: () => services.projectManagementService.findChiefOfStaff(),
+        dataDir: () => services.configService.getBaseDir(),
+        inspectDestination: (parentDir, name) => repositories.inspectDestination(parentDir, name),
+        createRepository: (parentDir, name) => repositories.create(parentDir, name),
+        createProject: (input) =>
+          services.projectManagementService.create(input, {
+            worktreeBaseDir: services.configService.getWorktreeBaseDir(),
+          }),
+        renameProject: (id, name) => services.projectManagementService.update(id, { name }),
+      });
+    },
     recoverWorkspaceMail: (workspaceId) =>
       recoverWorkspaceMail(workspaceId, { sessionDispatch: services.sessionDispatchService }),
     deliverWorkspaceNotification: (input) =>
@@ -881,44 +900,9 @@ export function createApplication(
     services.configService.getAcpSessionCreationTimeoutMs()
   );
   services.acpRuntimeManager.configureAdmission?.(services.applicationUpdateAdmission);
-  const { slackThread, widgetSpike } = services;
-  const workspacePrMcpGrants = createWorkspacePrMcpGrants();
-  services.workspacePrMcpGrants = workspacePrMcpGrants;
-  services.acpRuntimeManager.configureWorkspaceMcpGrant(async (runtime) => {
-    const slackGrant = await slackThread.prepareMcpGrant(runtime).catch(() => {
-      services.createLogger('app-context').warn('Slack thread MCP grant lookup failed', {
-        sessionId: runtime.sessionId,
-      });
-      return null;
-    });
-    let widgetGrant:
-      | ReturnType<ReturnType<typeof createWidgetSpike>['prepareMcpGrant']>
-      | undefined;
-    try {
-      widgetGrant = widgetSpike?.prepareMcpGrant(runtime, slackGrant?.token);
-      const prGrant = workspacePrMcpGrants.prepare(
-        runtime,
-        widgetGrant?.token ?? slackGrant?.token
-      );
-      return {
-        token: prGrant.token,
-        environment: {
-          ...slackGrant?.environment,
-          ...widgetGrant?.environment,
-          ...prGrant.environment,
-        },
-        revoke: () => {
-          prGrant.revoke();
-          widgetGrant?.revoke();
-          slackGrant?.revoke();
-        },
-      };
-    } catch (error) {
-      widgetGrant?.revoke();
-      slackGrant?.revoke();
-      throw error;
-    }
-  });
+  const grants = configureWorkspaceMcpGrants(services);
+  services.workspacePrMcpGrants = grants.workspacePrMcpGrants;
+  services.chiefOfStaffMcpGrants = grants.chiefOfStaffMcpGrants;
   services.acpRuntimeManager.configureEnvironment?.({
     childProcessEnvProvider: () => services.configService.getChildProcessEnv(),
   });

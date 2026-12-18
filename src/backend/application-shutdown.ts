@@ -32,6 +32,7 @@ export type ShutdownGraph = {
     readonly slackFollowupDispatch?: { drain(): Promise<void> };
     readonly doneEntryWriter?: { drain(): Promise<void> };
     readonly workspacePrMcpGrants?: { dispose(): void };
+    readonly chiefOfStaffMcpGrants?: { dispose(): void };
     readonly widgetSpike?: { dispose?(): void };
     readonly sessionDomainService?: { stopStoreRetention(): void };
     readonly codexAccountService: { shutdown(): Promise<void> };
@@ -136,6 +137,7 @@ export function createShutdownPlan(
     // session shutdown would hold teardown behind provider turns.
     { name: 'slack-followup-dispatch', stop: () => services.slackFollowupDispatch?.drain() },
     { name: 'workspace-pr-mcp-grants', stop: () => services.workspacePrMcpGrants?.dispose() },
+    { name: 'chief-of-staff-mcp-grants', stop: () => services.chiefOfStaffMcpGrants?.dispose() },
     { name: 'widget-spike', stop: () => services.widgetSpike?.dispose?.() },
     // Closing transports releases idle stores; clear them now rather than after a grace period.
     { name: 'session-stores', stop: () => services.sessionDomainService?.stopStoreRetention() },
