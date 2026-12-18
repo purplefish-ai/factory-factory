@@ -21,6 +21,9 @@ vi.mock('@/client/features/chat', async () => {
       createMockElement('summary', null, item.id)
     );
   return {
+    useGroupedChatMessages: (
+      await vi.importActual<typeof import('@/lib/chat-protocol')>('@/lib/chat-protocol')
+    ).groupAdjacentToolCalls,
     GroupedMessageItemRenderer: ({ item }: { item: { id: string } }) => renderItem(item),
     ChatTranscript: (props: { messages: Array<{ id: string }>; header?: ReactNode }) => {
       chatMocks.virtualizedMessageList(props);

@@ -220,7 +220,13 @@ describe('stable ACP v1 subagents', () => {
         content: [{ type: 'text', text }],
       });
     assignment('first', 'Task 1');
+    const read = () => tracker.read({ subagentId: 'worker', limit: 1 });
+    const first = read();
+    assignment('first', 'Task 1 continued');
+    expect(read().historyRevision).toEqual(first.historyRevision);
     assignment('second', 'Task 2');
+    const second = read();
+    expect(second.historyRevision).not.toEqual(first.historyRevision);
     assignment('first', 'Task 1 clarified');
     emit('worker', {
       sessionUpdate: 'session_message_chunk',
@@ -228,12 +234,15 @@ describe('stable ACP v1 subagents', () => {
       content: { type: 'text', text: ' with tests' },
     });
     const newest = tracker.read({ subagentId: 'worker', limit: 1 });
+    expect(newest.historyRevision).not.toEqual(second.historyRevision);
+    expect(newest.nextCursor).toBe(second.nextCursor);
     expect(newest.updates).toMatchObject([{ content: [{ text: 'Task 2' }] }]);
     expect(newest.nextCursor).not.toBeNull();
     expect(
       tracker.read({ subagentId: 'worker', cursor: newest.nextCursor, limit: 1 }).updates
     ).toMatchObject([
       { content: [{ text: 'Task 1' }] },
+      { content: [{ text: 'Task 1 continued' }] },
       { content: [{ text: 'Task 1 clarified' }] },
       { content: { text: ' with tests' } },
     ]);

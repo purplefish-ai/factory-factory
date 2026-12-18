@@ -368,6 +368,7 @@ describe('AcpNativeSessionTracker', () => {
     ]);
     expect(tracker.read({ subagentId: 'grandchild', limit: 10 })).toEqual({
       projectionBoundary: 'turn',
+      historyRevision: expect.any(String),
       updates: [],
       nextCursor: null,
     });
@@ -428,7 +429,11 @@ describe('AcpNativeSessionTracker', () => {
         content: { type: 'text', text: 'Full delegated prompt' },
       },
     ]);
+    const prompt = tracker.read({ subagentId: 'child', limit: 1 });
     text(tracker, 'child', 'user', 'Full delegated prompt', 'actual-id');
+    expect(tracker.read({ subagentId: 'child', limit: 1 }).historyRevision).not.toBe(
+      prompt.historyRevision
+    );
     text(tracker, 'child', 'agent', 'Answer');
     expect(tracker.read({ subagentId: 'child', limit: 10 }).updates).toHaveLength(2);
   });
@@ -460,6 +465,10 @@ describe('AcpNativeSessionTracker', () => {
     expect(first.updates).toHaveLength(4);
     expect(first.updates[0]).toMatchObject({ content: { text: 'Second' } });
     expect(first.nextCursor).not.toBeNull();
+    text(tracker, 'child', 'agent', 'Still working');
+    expect(tracker.read({ subagentId: 'child', limit: 1 }).historyRevision).toBe(
+      first.historyRevision
+    );
     text(tracker, 'child', 'user', 'Third', 'u3');
     const older = tracker.read({ subagentId: 'child', limit: 1, cursor: first.nextCursor });
     expect(older.updates).toMatchObject([

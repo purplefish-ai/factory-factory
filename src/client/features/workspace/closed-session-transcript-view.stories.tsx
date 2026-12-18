@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useRef, useState } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { trpc } from '@/client/data/trpc';
 import { ClosedSessionReadTranscriptSchema } from '@/shared/acp-protocol/protocol/closed-session-transcript-schema';
 import { ClosedSessionTranscriptView } from './closed-session-transcript-view';
@@ -118,6 +118,32 @@ export const CurrentRich: Story = {
     await expect(canvas.queryByLabelText('Archived message JSON')).not.toBeInTheDocument();
   },
 };
+
+export const LongArchive: Story = {
+  render: () => (
+    <ArchiveFixture
+      wire={JSON.stringify({
+        messages: Array.from({ length: 150 }, (_, index) =>
+          current(String(index), [{ type: 'text', text: `Archived reply ${index + 1}` }])
+        ),
+      })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByText('Archived reply 150')).toBeVisible());
+    await expect(canvas.queryByText('Archived reply 1')).not.toBeInTheDocument();
+    canvas.getByRole('button', { name: 'Show all for Find and copy' }).click();
+    await expect(await canvas.findByText('Archived reply 1')).toBeInTheDocument();
+    canvas.getByRole('button', { name: 'Return to latest' }).click();
+    await expect(
+      await canvas.findByRole('region', { name: 'Archived conversation' })
+    ).toBeVisible();
+    await waitFor(() => expect(canvas.getByText('Archived reply 150')).toBeVisible());
+    await expect(canvas.queryByText('Archived reply 1')).not.toBeInTheDocument();
+  },
+};
+
 export const LegacyOnly: Story = {
   render: () => (
     <ArchiveFixture

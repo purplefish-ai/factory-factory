@@ -4,8 +4,10 @@ import type {
   FileMentionKeyResult,
   FileMentionPaletteHandle,
 } from '@/client/features/composer/file-mention-palette';
+import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 
 const FILE_LIST_LIMIT = 50;
+type MentionKeyEvent = Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>;
 
 /**
  * The tRPC file-list procedure the palette searches, such as
@@ -13,8 +15,8 @@ const FILE_LIST_LIMIT = 50;
  */
 export interface FileMentionFileQuery<TScope> {
   useQuery: (
-    input: TScope & { query: string; limit: number },
-    options: { enabled: boolean; staleTime: number }
+    input: TScope & { query?: string; limit: number },
+    options: { enabled: boolean; staleTime: number; trpc: { abortOnUnmount: true } }
   ) => {
     data: { files: string[] } | undefined;
     isLoading: boolean;
@@ -44,7 +46,7 @@ interface UseFileMentionsReturn {
   handleFileMentionSelect: (filePath: string) => void;
   handleFileMentionMenuClose: () => void;
   /** Call from keydown handler to check if file mention menu should handle the key */
-  delegateToFileMentionMenu: (key: string) => FileMentionKeyResult;
+  delegateToFileMentionMenu: (event: MentionKeyEvent) => FileMentionKeyResult;
   /** Call this from the input change handler to detect @ mentions */
   detectFileMention: (newValue: string) => void;
 }
@@ -88,16 +90,29 @@ export function useFileMentions<TScope>({
   const [fileMentionFilter, setFileMentionFilter] = useState('');
   const paletteRef = useRef<FileMentionPaletteHandle>(null);
 
+  // Switch keys immediately to detach the previous walk and expose only exact
+  // cache hits. Debounce starting the request, never the palette's live input.
+  const active = fileMentionMenuOpen && scopeReady;
+  const settled =
+    useDebouncedValue(fileMentionFilter, 100, {
+      immediate: !active || !fileMentionFilter,
+    }) === fileMentionFilter;
   const {
     data: filesData,
-    isLoading: filesLoading,
+    isLoading,
     error,
   } = fileQuery.useQuery(
-    { ...scope, query: fileMentionFilter, limit: FILE_LIST_LIMIT },
-    { enabled: fileMentionMenuOpen && scopeReady, staleTime: STALE_TIME_MS.background }
+    // An inactive key must also detach the immediate empty-prefix lookup.
+    { ...scope, query: active ? fileMentionFilter : undefined, limit: FILE_LIST_LIMIT },
+    {
+      enabled: active && settled,
+      staleTime: STALE_TIME_MS.background,
+      trpc: { abortOnUnmount: true },
+    }
   );
 
-  const files = useMemo(() => filesData?.files ?? [], [filesData]);
+  const filesLoading = active && (isLoading || (!settled && !filesData && !error));
+  const files = useMemo(() => (active && filesData ? filesData.files : []), [active, filesData]);
 
   const closeMenu = useCallback(() => {
     setFileMentionMenuOpen(false);
@@ -138,7 +153,12 @@ export function useFileMentions<TScope>({
         inputRef.current.selectionStart === inputRef.current.selectionEnd &&
         (charAtCursor === undefined || isWhitespace(charAtCursor));
 
-      if (atPos === -1 || !isValidAtPosition(currentValue, atPos) || !cursorAtMentionEnd) {
+      if (
+        !active ||
+        atPos === -1 ||
+        !isValidAtPosition(currentValue, atPos) ||
+        !cursorAtMentionEnd
+      ) {
         closeMenu();
         return;
       }
@@ -159,21 +179,24 @@ export function useFileMentions<TScope>({
       onChange?.(newValue);
       closeMenu();
     },
-    [inputRef, onChange, closeMenu]
+    [active, inputRef, onChange, closeMenu]
   );
 
   const delegateToFileMentionMenu = useCallback(
-    (key: string): FileMentionKeyResult => {
+    ({ key, altKey, ctrlKey, metaKey, shiftKey }: MentionKeyEvent): FileMentionKeyResult => {
+      if (key === 'Enter' && filesLoading) {
+        return altKey || ctrlKey || metaKey || shiftKey ? 'passthrough' : 'handled';
+      }
       if (!(fileMentionMenuOpen && paletteRef.current)) {
         return 'passthrough';
       }
       const result = paletteRef.current.handleKeyDown(key);
       if (result === 'close-and-passthrough') {
-        setFileMentionMenuOpen(false);
+        closeMenu();
       }
       return result;
     },
-    [fileMentionMenuOpen]
+    [fileMentionMenuOpen, filesLoading, closeMenu]
   );
 
   return {

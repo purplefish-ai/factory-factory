@@ -22,6 +22,7 @@ export type ShutdownGraph = {
     readonly periodicTaskService: { stop(): Promise<void> };
     readonly worktreeTrashReclaimer: { stop(): Promise<void> };
     readonly agentRuntime?: { stop(): Promise<void> };
+    readonly metadataSearchService?: { stop(): Promise<void> };
     readonly workspaceMetadata?: { stop(): Promise<void> };
     readonly claudeModelCatalogService?: { stop(): Promise<void> };
     readonly codexModelCatalogService?: { stop(): Promise<void> };
@@ -115,6 +116,7 @@ export function createShutdownPlan(
       stop: () => hooks.settleServerWork?.(),
     },
     { name: 'interceptors', stop: () => lifecycle.interceptors.stop() },
+    { name: 'metadata-search', stop: () => services.metadataSearchService?.stop() },
     { name: 'workspace-metadata', stop: () => services.workspaceMetadata?.stop() },
     { name: 'transports', stop: () => hooks.closeTransports?.() },
     {

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { SessionStopTarget, AcpBackgroundWork } from '@/shared/acp-protocol/subagents';
 import {
@@ -61,6 +62,7 @@ type ChildSession = {
   summary: SubagentSummary;
   turns: TranscriptTurn[];
   turnOffset: number;
+  historyRevision: string;
   transcriptBytes: number;
   discardingTurn: boolean;
   previousUserChunk?: { messageId?: string | null };
@@ -481,6 +483,7 @@ export class AcpNativeSessionTracker {
     const start = Math.max(child.turnOffset, end - input.limit);
     return {
       projectionBoundary: 'turn',
+      historyRevision: child.historyRevision,
       // Stored updates are never mutated, so a fresh array is enough; deep-cloning a
       // multi-megabyte transcript on every read blocked the event loop.
       updates: child.turns
@@ -579,6 +582,7 @@ export class AcpNativeSessionTracker {
       replayed: native && this.isNativeReplay(),
       turns: [],
       turnOffset: 0,
+      historyRevision: randomUUID(),
       transcriptBytes: 0,
       discardingTurn: false,
       pendingPrompt: false,
@@ -614,6 +618,7 @@ export class AcpNativeSessionTracker {
     child.startNewTurn = true;
     child.previousUserChunk = undefined;
     child.pendingPrompt = false;
+    child.historyRevision = randomUUID();
     child.receivedAirSpawn = false;
     child.summary.nativeLifecycle = undefined;
     child.nativeState = undefined;
@@ -811,6 +816,7 @@ export class AcpNativeSessionTracker {
     ) {
       turn = { updates: [], bytes: 0 };
       child.turns.push(turn);
+      child.historyRevision = randomUUID();
       child.discardingTurn = false;
       child.startNewTurn = false;
     }
@@ -830,6 +836,9 @@ export class AcpNativeSessionTracker {
   ): void {
     const bytes = Buffer.byteLength(JSON.stringify(value), 'utf8');
     turn.updates.push(value);
+    if (turn !== child.turns.at(-1)) {
+      child.historyRevision = randomUUID();
+    }
     turn.bytes += bytes;
     child.transcriptBytes += bytes;
     this.evictOldTurns(child);
@@ -856,6 +865,7 @@ export class AcpNativeSessionTracker {
       }
       child.transcriptBytes -= oldest.bytes;
       child.turnOffset += 1;
+      child.historyRevision = randomUUID();
       // Never retain a partial turn with orphaned tool results after its beginning was evicted.
       if (oldest === currentTurn) {
         child.discardingTurn = true;

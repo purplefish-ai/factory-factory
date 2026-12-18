@@ -801,3 +801,62 @@ test('desktop to mobile resizing during output preserves following and reading i
   await expect.poll(() => gap(viewport)).toBeLessThanOrEqual(1);
   await expect(jump).toBeHidden();
 });
+
+for (const count of [3000, 12_000]) {
+  test(`archived transcript bounds mounted rows at ${count} messages`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({
+      width: testInfo.project.name === 'desktop' ? 1100 : 375,
+      height: 900,
+    });
+    await page.goto(`/__transcript-scroll?archive=${count}`);
+    const viewport = page.getByRole('region', { name: 'Archived conversation' });
+    const rows = viewport.locator('[data-transcript-key]');
+    await expect(
+      viewport.getByText(`Read ${count / 3 - 1}. Next.`, { exact: true })
+    ).toBeInViewport();
+    const openMs = await page.evaluate(
+      () => performance.measure('latest-visible', 'archive-open').duration
+    );
+    await waitForStableGeometry(viewport);
+    expect(await gap(viewport)).toBeLessThanOrEqual(1);
+    const endRows = await rows.count();
+    expect(endRows).toBeLessThanOrEqual(60);
+    await viewport.focus();
+    await expect(viewport).toBeFocused();
+    const disclosure = viewport
+      .locator(`[data-index="${(count / 3) * 2 - 2}"] button[aria-expanded]`)
+      .first();
+    await disclosure.click();
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    await viewport.evaluate((el) => {
+      el.dispatchEvent(new WheelEvent('wheel', { deltaY: -1 }));
+      el.scrollTop = el.scrollHeight / 2;
+    });
+    await waitForStableGeometry(viewport);
+    const middleRows = await rows.count();
+    expect(middleRows).toBeLessThanOrEqual(60);
+    await testInfo.attach('archive-render', {
+      contentType: 'application/json',
+      body: JSON.stringify({ endRows, middleRows, openMs }),
+    });
+    expect(await gap(viewport)).toBeGreaterThan(900);
+    await viewport.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await expect(viewport.getByText('Read 0. Next.', { exact: true })).toBeInViewport();
+    await viewport.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  });
+}
+test('archive allows whole-document find and copy', async ({ page }) => {
+  await page.goto('/__transcript-scroll?archive=120');
+  await page.getByRole('button', { name: 'Show all for Find and copy' }).click();
+  await expect(page.getByText('Read 0. Next.', { exact: true })).toBeAttached();
+  await expect(page.getByText('Read 39. Next.', { exact: true })).toBeAttached();
+  await page.getByRole('button', { name: 'Return to latest' }).click();
+  await expect(page.getByText('Read 39. Next.', { exact: true })).toBeInViewport();
+});

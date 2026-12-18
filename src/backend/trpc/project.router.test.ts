@@ -60,43 +60,47 @@ function createCaller(
   },
   corsConfig: CorsConfig = {
     allowedOrigins: ['http://localhost:3000', 'http://localhost:3001'],
-  }
+  },
+  signal?: AbortSignal
 ) {
-  return projectRouter.createCaller({
-    requestTrust,
-    appContext: {
-      services: {
-        configService: {
-          getWorktreeBaseDir: () => '/tmp/worktrees',
-          getReposDir: () => '/repos',
-          getCorsConfig: () => corsConfig,
+  return projectRouter.createCaller(
+    {
+      requestTrust,
+      appContext: {
+        services: {
+          configService: {
+            getWorktreeBaseDir: () => '/tmp/worktrees',
+            getReposDir: () => '/repos',
+            getCorsConfig: () => corsConfig,
+          },
+          cryptoService: {
+            encrypt: (value: string) => mockEncrypt(value),
+          },
+          checkGithubAuth: (...args: unknown[]) => mockCheckGithubAuth(...args),
+          factoryConfigService: {
+            readConfig: (...args: unknown[]) => mockReadConfig(...args),
+          },
+          gitCloneService: {
+            getClonePath: (...args: unknown[]) => mockGetClonePath(...args),
+            checkExistingClone: (...args: unknown[]) => mockCheckExistingClone(...args),
+            clone: (...args: unknown[]) => mockCloneRepo(...args),
+          },
+          projectManagementService: mockProjectManagementService,
+          workspaceQueryService: { boardCountsForProject: mockBoardCounts },
+          createLogger: () => ({ warn: vi.fn() }),
+          updateProjectSettings: (input: Parameters<typeof updateProjectSettings>[0]) =>
+            updateProjectSettings(input, {
+              validateRepoPath: mockProjectManagementService.validateRepoPath,
+              findById: mockProjectManagementService.findById,
+              update: mockProjectManagementService.update,
+              updateIfStartupUnchanged: mockProjectManagementService.updateIfStartupUnchanged,
+              encrypt: mockEncrypt,
+            }),
         },
-        cryptoService: {
-          encrypt: (value: string) => mockEncrypt(value),
-        },
-        checkGithubAuth: (...args: unknown[]) => mockCheckGithubAuth(...args),
-        factoryConfigService: {
-          readConfig: (...args: unknown[]) => mockReadConfig(...args),
-        },
-        gitCloneService: {
-          getClonePath: (...args: unknown[]) => mockGetClonePath(...args),
-          checkExistingClone: (...args: unknown[]) => mockCheckExistingClone(...args),
-          clone: (...args: unknown[]) => mockCloneRepo(...args),
-        },
-        projectManagementService: mockProjectManagementService,
-        workspaceQueryService: { boardCountsForProject: mockBoardCounts },
-        createLogger: () => ({ warn: vi.fn() }),
-        updateProjectSettings: (input: Parameters<typeof updateProjectSettings>[0]) =>
-          updateProjectSettings(input, {
-            validateRepoPath: mockProjectManagementService.validateRepoPath,
-            findById: mockProjectManagementService.findById,
-            update: mockProjectManagementService.update,
-            updateIfStartupUnchanged: mockProjectManagementService.updateIfStartupUnchanged,
-            encrypt: mockEncrypt,
-          }),
       },
-    },
-  } as never);
+    } as never,
+    { signal }
+  );
 }
 
 describe('projectRouter', () => {
@@ -387,7 +391,8 @@ describe('projectRouter', () => {
   });
 
   it('delegates file autocomplete to bounded search and validates project exists', async () => {
-    const caller = createCaller();
+    const { signal } = new AbortController();
+    const caller = createCaller(undefined, undefined, signal);
     mockProjectManagementService.findById.mockResolvedValueOnce({
       id: 'p1',
       repoPath: '/repo/path',
@@ -405,6 +410,7 @@ describe('projectRouter', () => {
     });
 
     expect(mockSearchFilesRecursive).toHaveBeenCalledWith('/repo/path', {
+      signal,
       query: 'SRC',
       limit: 2,
     });

@@ -5,22 +5,29 @@ import { searchRouter } from './search.trpc';
 const search = vi.fn().mockResolvedValue([]);
 const list = vi.fn();
 const searchIssues = vi.fn();
-const caller = searchRouter.createCaller({
-  appContext: {
-    services: {
-      metadataSearchService: { search },
-      projectManagementService: { list },
-      githubCLIService: { searchIssues },
-      searchGitHubIssues: (input: Parameters<typeof searchGitHubIssues>[0]) =>
-        searchGitHubIssues(input, { listProjects: list, searchIssues }),
+const { signal } = new AbortController();
+const caller = searchRouter.createCaller(
+  {
+    appContext: {
+      services: {
+        metadataSearchService: { search },
+        projectManagementService: { list },
+        githubCLIService: { searchIssues },
+        searchGitHubIssues: (input: Parameters<typeof searchGitHubIssues>[0]) =>
+          searchGitHubIssues(input, { listProjects: list, searchIssues }),
+      },
     },
-  },
-} as never);
+  } as never,
+  { signal }
+);
 
 describe('metadata search boundary', () => {
   it('provides bounded defaults and trims input', async () => {
     await expect(caller.metadata({ query: '  branch  ' })).resolves.toEqual([]);
-    expect(search).toHaveBeenCalledWith({ query: 'branch', limit: 30, includeArchived: false });
+    expect(search).toHaveBeenCalledWith(
+      { query: 'branch', limit: 30, includeArchived: false },
+      signal
+    );
   });
   it.each([{ query: 'x'.repeat(201) }, { limit: 0 }, { limit: 51 }, { limit: 1.5 }])(
     'rejects invalid input %j',

@@ -7,5 +7,7 @@ export const searchRouter = router({
     .query(({ ctx, input }) => ctx.appContext.services.searchGitHubIssues(input)),
   metadata: publicProcedure
     .input(SearchInputSchema)
-    .query(({ ctx, input }) => ctx.appContext.services.metadataSearchService.search(input)),
+    .query(({ ctx, input, signal }) =>
+      ctx.appContext.services.metadataSearchService.search(input, signal)
+    ),
 });

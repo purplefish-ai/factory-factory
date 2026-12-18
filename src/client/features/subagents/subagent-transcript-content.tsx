@@ -4,10 +4,13 @@ import { Loading } from '@/client/components/loading';
 import { PanelHeader } from '@/client/components/panel-header';
 import { SectionLabel } from '@/client/components/section-label';
 import { StatusCallout } from '@/client/components/status-callout';
-import { ChatTranscript, type TranscriptScrollOptions } from '@/client/features/chat';
+import {
+  ChatTranscript,
+  useGroupedChatMessages,
+  type TranscriptScrollOptions,
+} from '@/client/features/chat';
 import { Button } from '@/components/ui/button';
 import type { ChatMessage } from '@/lib/chat-protocol';
-import { groupAdjacentToolCalls } from '@/lib/chat-protocol';
 import type { SubagentSelection } from './types';
 
 export type SubagentTranscriptState =
@@ -77,7 +80,7 @@ function ReadyState({
   state: Extract<SubagentTranscriptState, { kind: 'ready' }>;
   scroll: SubagentTranscriptContentProps['scroll'];
 }) {
-  const groupedMessages = groupAdjacentToolCalls(state.messages);
+  const groupedMessages = useGroupedChatMessages(state.messages);
   return (
     <ChatTranscript
       workspaceId={workspaceId}

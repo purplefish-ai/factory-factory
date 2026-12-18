@@ -15,7 +15,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const projectorPath = 'src/client/features/chat/project-acp-transcript.ts';
 
 export default defineConfig({
-  ...base,
+  resolve: base.resolve,
   plugins: [
     {
       name: 'subagent-transcript-baseline',
@@ -38,15 +38,19 @@ export default defineConfig({
           cwd: root,
           encoding: 'utf8',
         });
+        // Use the same current wire validator for both projections.
+        const compatibleSource = source.replace(
+          "import { isWebSocketMessage } from '@/lib/chat-protocol';",
+          "import { parseChatServerMessage } from '@/shared/acp-protocol/protocol/chat-server-message-schema'; const isWebSocketMessage = (value) => parseChatServerMessage(value).success;"
+        );
         return transformWithOxc(
-          `${source}\nexport const baselineRevision = '${baselineRevision}';\n`,
+          `${compatibleSource}\nexport const baselineRevision = '${baselineRevision}';\n`,
           projectorPath
         );
       },
     },
   ],
   test: {
-    ...base.test,
     include: ['scripts/bench-subagent-transcript.ts'],
     setupFiles: [],
     disableConsoleIntercept: true,

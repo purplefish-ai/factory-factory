@@ -340,6 +340,8 @@ export const subagentReadParamsSchema = z
 export const subagentReadResultSchema = z
   .object({
     projectionBoundary: z.literal('turn'),
+    // Factory Factory native sessions only. Identifies all turns before the active turn.
+    historyRevision: z.string().min(1).optional(),
     updates: z.array(subagentTranscriptUpdateSchema),
     nextCursor: nextCursorSchema,
   })

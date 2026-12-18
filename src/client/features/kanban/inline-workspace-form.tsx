@@ -46,7 +46,7 @@ function handleFormKeyDown(
   e: React.KeyboardEvent,
   opts: {
     delegateToSlashMenu: (key: string) => string;
-    delegateToFileMentionMenu: (key: string) => string;
+    delegateToFileMentionMenu: (event: React.KeyboardEvent) => string;
     isCreating: boolean;
     onCancel: () => void;
     onLaunch: () => void;
@@ -56,7 +56,7 @@ function handleFormKeyDown(
     e.preventDefault();
     return;
   }
-  if (opts.delegateToFileMentionMenu(e.key) === 'handled') {
+  if (opts.delegateToFileMentionMenu(e) === 'handled') {
     e.preventDefault();
     return;
   }

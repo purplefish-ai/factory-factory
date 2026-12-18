@@ -6,6 +6,7 @@
         "src/backend/index.ts!",
         "src/backend/server.ts!",
         "src/backend/migrate.ts!",
+        "src/backend/services/search/resources/metadata-search.worker.ts!",
         "src/backend/mcp/workspace-mcp-server.ts!",
         "src/cli/index.ts!",
         "src/client/main.tsx!",

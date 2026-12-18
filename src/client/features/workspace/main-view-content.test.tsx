@@ -30,14 +30,15 @@ vi.mock('@/client/features/chat', async (importOriginal) => ({
   },
 }));
 
+vi.mock('@/client/features/subagents/use-subagent-transcript-query', () => ({
+  useSubagentTranscriptQuery: mocks.readSubagentTranscript,
+}));
+
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
       listSubagents: {
         useInfiniteQuery: mocks.listSubagents,
-      },
-      readSubagentTranscript: {
-        useInfiniteQuery: mocks.readSubagentTranscript,
       },
     },
   },
@@ -138,8 +139,7 @@ describe('MainViewContent sub-agent tabs', () => {
       expect(container.textContent).toContain('No privilege boundary issues found.')
     );
     expect(mocks.readSubagentTranscript).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sessionId: 'session-1', subagentId: 'child-1' }),
-      expect.any(Object)
+      expect.objectContaining({ sessionId: 'session-1', subagentId: 'child-1' })
     );
 
     await act(() => root.unmount());

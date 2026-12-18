@@ -127,7 +127,7 @@ import {
   runScriptStateMachine,
   startupScriptService,
 } from './services/run-script';
-import { metadataSearchService } from './services/search';
+import { createMetadataSearchService } from './services/search';
 import {
   type ServerInstanceService,
   serverInstanceService,
@@ -262,7 +262,7 @@ export type ApplicationServices = BridgeServices & {
   createLogger: typeof createLogger;
   dataBackupService: typeof dataBackupService;
   decisionLogQueryService: typeof decisionLogService;
-  metadataSearchService: typeof metadataSearchService;
+  metadataSearchService: ReturnType<typeof createMetadataSearchService>;
   searchGitHubIssues: (
     input: Parameters<typeof searchGitHubIssues>[0]
   ) => ReturnType<typeof searchGitHubIssues>;
@@ -537,7 +537,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     createLogger,
     dataBackupService,
     decisionLogQueryService: decisionLogService,
-    metadataSearchService,
+    metadataSearchService: createMetadataSearchService(),
     searchGitHubIssues: (input) =>
       searchGitHubIssues(input, {
         listProjects: (filters) => services.projectManagementService.list(filters),

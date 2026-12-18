@@ -103,6 +103,8 @@ describe('closed-session JSON text decode', () => {
     '[]',
     '{}',
     '{"messages":false}',
+    '{"messages":[{"value":1e400}]}',
+    '{"messages":[],"__proto__":{"other":-1e400}}',
   ])('rejects invalid wire or envelope %#', (wire) => {
     expect(() => parseClosedSessionReadTranscript(wire)).toThrow();
   });

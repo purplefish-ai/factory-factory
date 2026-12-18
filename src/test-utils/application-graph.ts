@@ -235,7 +235,9 @@ vi.mock('@/backend/services/decision-log', () =>
   withAutoStubs('decision-log', { decisionLogService: {} })
 );
 vi.mock('@/backend/services/search', () =>
-  withAutoStubs('search', { metadataSearchService: { search: vi.fn() } })
+  withAutoStubs('search', {
+    createMetadataSearchService: () => ({ search: vi.fn(), stop: vi.fn() }),
+  })
 );
 vi.mock('@/backend/services/github', () =>
   withAutoStubs('github', {

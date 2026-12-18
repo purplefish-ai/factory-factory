@@ -1,3 +1,4 @@
+export { ReadOnlyTranscript } from './read-only-transcript';
 // Components
 export type { AgentErrorStripProps } from './agent-error-strip';
 export { AgentErrorStrip } from './agent-error-strip';
