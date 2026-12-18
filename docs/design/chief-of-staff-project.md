@@ -275,7 +275,7 @@ model ActivityPrompt {
   sourceRef   String   // e.g. HumanSubmission messageId, mail revision, PR event id; dedupe key
   text        String   // HUMAN: full text up to a cap (e.g. 8 KB); others: a short label only
   createdAt   DateTime
-  @@unique([origin, sourceRef])
+  @@unique([sessionId, origin, sourceRef])
   @@index([createdAt]) @@index([workspaceId])
 }
 
@@ -345,9 +345,9 @@ its dependencies as ports through the domain bridges.
      with the agent run id as `sourceRef`: one run sends one initial prompt, and
      its permitted retries share the run id.
    - Retries re-send the same message id, keep the original origin and are
-     deduplicated by `(origin, sourceRef)`; no row is recorded as a retry. The
-     startup "Continue with the task." prompt and the adversarial review prompt
-     are `SYSTEM`, with a label.
+     deduplicated by `(sessionId, origin, sourceRef)`; no row is recorded as a
+     retry. The startup "Continue with the task." prompt and the adversarial
+     review prompt are `SYSTEM`, with a label.
 
    The `HumanSubmission` row cascades with its session, so the ledger copies the
    text rather than referencing it.
@@ -419,10 +419,13 @@ Excerpts can contain pasted secrets; the ledger lives in the same local database
 as transcripts. The ledger and the user's time zone are left out of backups: the
 ledger is local history, and a time zone belongs to a machine.
 
+A workspace deleted without ever being archived gets its `WorkspaceActivity`
+snapshot inside the delete transaction. The reconciler also finalizes archived
+workspaces whose snapshot was left unfinalized by a crash between `markArchived`
+and the finalize write.
+
 **Known gaps in the first version.** Steering injected after a turn's timeout is
-recorded as a prompt but attached to no turn. A workspace deleted without ever
-being archived gets no `WorkspaceActivity` snapshot; its prompts and turns
-remain. `touchedDirs` is not filled yet.
+recorded as a prompt but attached to no turn. `touchedDirs` is not filled yet.
 
 ### 4.6 Patterns and automation
 
