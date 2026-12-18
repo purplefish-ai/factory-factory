@@ -14,6 +14,10 @@ function builtin(source) {
 
 // Use the same provenance check for named imports, destructuring and member access.
 function member(owner, key) {
+  // CommonJS exposes the entry module through both of these properties.
+  if ((owner === 'process' && key === 'mainModule') || (owner === 'require' && key === 'main')) {
+    return 'module';
+  }
   if (owner === 'module' && (key === 'createRequire' || key === 'require')) {
     return key;
   }
