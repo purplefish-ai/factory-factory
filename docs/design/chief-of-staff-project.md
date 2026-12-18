@@ -178,18 +178,25 @@ only if all hold:
 
 - status is `READY` (not provisioning, failed or already archiving);
 - no session is running and no question or approval is pending;
-- not the Chief of Staff's own workspace;
-- every linked PR is merged or closed, or the workspace is marked Done with no
-  PR;
-- no uncommitted or unpushed changes (the existing unmerged-changes logic);
+- not in the Chief of Staff project;
+- every linked PR is merged or closed, or the workspace is in the board's Done
+  column (which also holds idle workspaces) with no PR;
+- no uncommitted or unpushed changes, read fresh from Git, never from cached
+  stats. "Unpushed" means `HEAD` reaches commits no remote-tracking ref reaches;
+  a repository with no remote counts as unpushed, and a failed Git read excludes
+  the workspace. Both err toward keeping it;
 - idle longer than a threshold (default: 14 days; the user can pass another).
 
-Each result lists which conditions held, so the user can see why.
+Each result lists which conditions held, so the user can see why. Paging uses
+the same key-based cursor as `cos_list_workspaces`.
 
-**Confirmation flow.** `cos_propose_archive` stores the chosen ids as a draft
-and renders a widget, following the `propose_automation` pattern (the model
-drafts, only the user's click commits). The widget's Archive button calls a
-procedure that:
+**Confirmation flow.** `cos_propose_archive` returns the chosen ids with their
+evidence and renders a widget; nothing is stored. The model drafts, and only the
+user's click commits. A stored draft would add nothing, because the click
+re-checks everything, and it would need a new table with all its registry,
+backup and migration steps. The widget's Archive button calls a trusted-local
+procedure that takes only ids and the idle threshold, not a grant: ids are
+requests, not authority, because the procedure:
 
 1. re-evaluates the rule for each id at click time (state may have changed);
 2. skips any that no longer qualify, reporting why;
