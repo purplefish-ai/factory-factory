@@ -260,6 +260,27 @@ export const workspaceChildrenRouter = router({
       );
     }),
 
+  wakeChildren: trustedLocalProcedure
+    .input(
+      z.object({
+        parentWorkspaceId: z.string(),
+        childWorkspaceIds: z.array(z.string().min(1)).min(1).max(50).optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { wakeChildWorkspaceMail, workspaceDataService } = ctx.appContext.services;
+      if (!(await workspaceDataService.findByIdWithProject(input.parentWorkspaceId))) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: `Workspace not found: ${input.parentWorkspaceId}`,
+        });
+      }
+      return wakeChildWorkspaceMail({
+        parentWorkspaceId: input.parentWorkspaceId,
+        ...(input.childWorkspaceIds && { childWorkspaceIds: input.childWorkspaceIds }),
+      });
+    }),
+
   unreadMailCounts: trustedLocalProcedure
     .input(unreadMailCountsInputSchema)
     .output(unreadMailCountsResultSchema)
