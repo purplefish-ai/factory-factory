@@ -67,7 +67,7 @@ describe('startup prompt origin', () => {
       initialPromptIsDefault: true,
     });
     expect(harness.sendSessionMessage.mock.calls[0]?.[2]).toEqual([
-      expect.objectContaining({ origin: 'SYSTEM' }),
+      expect.objectContaining({ origin: 'SYSTEM', text: 'initial prompt' }),
     ]);
   });
 });

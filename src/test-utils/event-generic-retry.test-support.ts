@@ -184,7 +184,13 @@ export async function beginIndependentPrompt(sessionId: string, replacement: tru
   }
   const turn =
     replacement === true
-      ? h.session.sessionService.sendSessionMessage(sessionId, 'New runtime prompt', [])
+      ? h.session.sessionService.sendSessionMessage(sessionId, 'New runtime prompt', [
+          {
+            origin: 'HUMAN',
+            sourceRef: `event-generic-retry-independent-${sessionId}`,
+            text: 'New runtime prompt',
+          },
+        ])
       : h.session.acpRuntimeManager.sendPrompt(sessionId, [
           { type: 'text', text: 'Independent current prompt' },
         ]);

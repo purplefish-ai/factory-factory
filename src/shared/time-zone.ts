@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 export function isValidTimeZone(value: string): boolean {
+  // Intl also accepts fixed offsets such as +01:00; the setting is an IANA zone name.
+  if (/^[+-]/.test(value)) {
+    return false;
+  }
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value });
     return true;
