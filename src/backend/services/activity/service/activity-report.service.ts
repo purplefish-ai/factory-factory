@@ -1,5 +1,9 @@
 import { activityLedgerAccessor } from '@/backend/services/activity/resources/activity-ledger.accessor';
-import { ACTIVITY_PROMPT_TEXT_CAP, type PrFact } from '@/shared/activity-ledger';
+import {
+  ACTIVITY_CLEARED_MARKER_ID,
+  ACTIVITY_PROMPT_TEXT_CAP,
+  type PrFact,
+} from '@/shared/activity-ledger';
 /**
  * Read side of the activity ledger for the Chief of Staff tools. Every method is read-only and
  * bounded. Live workspace data comes from the caller, so this module never reaches into other
@@ -85,12 +89,14 @@ export class ActivityReportService {
     window: ActivityWindow;
     timeZone: string;
     projectId?: string;
+    /** Projects whose rows are not the user's work, such as the Chief of Staff's own. */
+    exclude: string[];
     live: SummaryLiveWorkspace[];
     projectNames: Map<string, string>;
   }): Promise<ActivitySummaryResult> {
     const since = new Date(input.window.start);
     const until = new Date(input.window.end);
-    const scope = { since, until, projectId: input.projectId };
+    const scope = { since, until, projectId: input.projectId, exclude: input.exclude };
     const [promptRows, turnRows, snapshots] = await Promise.all([
       activityLedgerAccessor.promptMetaInWindow({ ...scope, limit: SUMMARY_PROMPT_ROW_LIMIT }),
       activityLedgerAccessor.turnOutcomesInWindow({ ...scope, limit: SUMMARY_TURN_ROW_LIMIT }),
@@ -141,8 +147,14 @@ export class ActivityReportService {
     });
   }
 
-  async patterns(input: { window: ActivityWindow; minOccurrences: number; limit: number }) {
+  async patterns(input: {
+    window: ActivityWindow;
+    minOccurrences: number;
+    limit: number;
+    exclude: string[];
+  }) {
     const scope = {
+      exclude: input.exclude,
       since: new Date(input.window.start),
       until: new Date(input.window.end),
     };
@@ -186,6 +198,7 @@ export class ActivityReportService {
     query: string;
     window: { start: number | null; end: number | null };
     projectId?: string;
+    exclude: string[];
     cursor?: string;
     limit: number;
     live: LiveWorkspaceName[];
@@ -205,6 +218,7 @@ export class ActivityReportService {
       since: input.window.start === null ? undefined : new Date(input.window.start),
       until: input.window.end === null ? undefined : new Date(input.window.end),
       projectId: input.projectId,
+      exclude: input.exclude,
       before: before ? { at: new Date(before.at), id: before.id } : undefined,
       limit: input.limit + 1,
     });
@@ -213,6 +227,7 @@ export class ActivityReportService {
       since: input.window.start === null ? undefined : new Date(input.window.start),
       until: input.window.end === null ? undefined : new Date(input.window.end),
       projectId: input.projectId,
+      exclude: input.exclude,
       before: before ? { at: new Date(before.at), id: before.id } : undefined,
       limit: input.limit + 1,
     });
@@ -299,6 +314,7 @@ export class ActivityReportService {
     workspaceId: string;
     cursor?: string;
     limit: number;
+    exclude: string[];
   }): Promise<ReadWorkspaceActivityResult> {
     const parsed = parsePosition(input.cursor);
     const cursorType = parsed?.rest ?? '';
@@ -315,10 +331,18 @@ export class ActivityReportService {
       activityLedgerAccessor.workspaceHumanPromptsAfter(
         input.workspaceId,
         afterPrompt,
-        input.limit + 1
+        input.limit + 1,
+        input.exclude
       ),
-      activityLedgerAccessor.workspaceTurnsAfter(input.workspaceId, afterTurn, input.limit + 1),
-      parsed ? null : activityLedgerAccessor.findWorkspaceActivity(input.workspaceId),
+      activityLedgerAccessor.workspaceTurnsAfter(
+        input.workspaceId,
+        afterTurn,
+        input.limit + 1,
+        input.exclude
+      ),
+      parsed || input.workspaceId === ACTIVITY_CLEARED_MARKER_ID
+        ? null
+        : activityLedgerAccessor.findWorkspaceActivity(input.workspaceId),
       parsed ? null : activityLedgerAccessor.otherPromptCounts(input.workspaceId),
     ]);
     type Entry = {
@@ -359,17 +383,18 @@ export class ActivityReportService {
     const last = page.at(-1);
     return {
       workspaceId: input.workspaceId,
-      facts: snapshot
-        ? {
-            name: snapshot.name,
-            projectId: snapshot.projectId,
-            projectName: snapshot.projectName,
-            creationSource: snapshot.creationSource,
-            createdAt: new Date(snapshot.createdAt).toISOString(),
-            archivedAt: snapshot.archivedAt ? new Date(snapshot.archivedAt).toISOString() : null,
-            prFacts: prFactList(snapshot.prFacts),
-          }
-        : null,
+      facts:
+        snapshot && !input.exclude.includes(snapshot.projectId)
+          ? {
+              name: snapshot.name,
+              projectId: snapshot.projectId,
+              projectName: snapshot.projectName,
+              creationSource: snapshot.creationSource,
+              createdAt: new Date(snapshot.createdAt).toISOString(),
+              archivedAt: snapshot.archivedAt ? new Date(snapshot.archivedAt).toISOString() : null,
+              prFacts: prFactList(snapshot.prFacts),
+            }
+          : null,
       otherPromptCounts: otherCounts,
       items: page.map((entry) => entry.item),
       nextCursor:

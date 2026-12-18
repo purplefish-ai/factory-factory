@@ -1,4 +1,5 @@
 import { prisma } from '@/backend/db';
+import { ACTIVITY_CLEARED_MARKER_ID } from '@/shared/activity-ledger';
 import type { Prisma } from '@prisma-gen/client';
 
 /**
@@ -46,6 +47,12 @@ export interface WorkspaceActivityRow {
 }
 
 type Client = Prisma.TransactionClient | typeof prisma;
+
+/** Rows of the projects to leave out, such as the Chief of Staff's own. */
+const notIn = (exclude: string[] | undefined) =>
+  exclude && exclude.length > 0 ? { projectId: { notIn: exclude } } : {};
+/** The reserved cleared-marker row is not a workspace. */
+const realWorkspaces = { workspaceId: { not: ACTIVITY_CLEARED_MARKER_ID } };
 
 export const activityLedgerAccessor = {
   /** Idempotent on (sessionId, origin, sourceRef): the first row wins. Says whether this call inserted it. */
@@ -212,11 +219,18 @@ export const activityLedgerAccessor = {
     return prisma.workspaceActivity.findUnique({ where: { workspaceId } });
   },
   /** Prompt facts without text, newest first, for counting and active-time estimates. */
-  promptMetaInWindow(where: { since: Date; until: Date; projectId?: string; limit: number }) {
+  promptMetaInWindow(where: {
+    since: Date;
+    until: Date;
+    projectId?: string;
+    exclude?: string[];
+    limit: number;
+  }) {
     return prisma.activityPrompt.findMany({
       where: {
         createdAt: { gte: where.since, lt: where.until },
         ...(where.projectId ? { projectId: where.projectId } : {}),
+        ...notIn(where.exclude),
       },
       select: { id: true, workspaceId: true, projectId: true, origin: true, createdAt: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -225,12 +239,19 @@ export const activityLedgerAccessor = {
   },
 
   /** The newest HUMAN prompts in the window, with text, for clustering. */
-  humanPromptsInWindow(where: { since: Date; until: Date; projectId?: string; limit: number }) {
+  humanPromptsInWindow(where: {
+    since: Date;
+    until: Date;
+    projectId?: string;
+    exclude?: string[];
+    limit: number;
+  }) {
     return prisma.activityPrompt.findMany({
       where: {
         origin: 'HUMAN',
         createdAt: { gte: where.since, lt: where.until },
         ...(where.projectId ? { projectId: where.projectId } : {}),
+        ...notIn(where.exclude),
       },
       select: { id: true, workspaceId: true, projectId: true, createdAt: true, text: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -238,11 +259,18 @@ export const activityLedgerAccessor = {
     });
   },
 
-  turnsInWindow(where: { since: Date; until: Date; projectId?: string; limit: number }) {
+  turnsInWindow(where: {
+    since: Date;
+    until: Date;
+    projectId?: string;
+    exclude?: string[];
+    limit: number;
+  }) {
     return prisma.activityTurn.findMany({
       where: {
         startedAt: { gte: where.since, lt: where.until },
         ...(where.projectId ? { projectId: where.projectId } : {}),
+        ...notIn(where.exclude),
       },
       select: {
         id: true,
@@ -261,11 +289,18 @@ export const activityLedgerAccessor = {
   },
 
   /** Turn facts the summary counts; leaves out the JSON columns. */
-  turnOutcomesInWindow(where: { since: Date; until: Date; projectId?: string; limit: number }) {
+  turnOutcomesInWindow(where: {
+    since: Date;
+    until: Date;
+    projectId?: string;
+    exclude?: string[];
+    limit: number;
+  }) {
     return prisma.activityTurn.findMany({
       where: {
         startedAt: { gte: where.since, lt: where.until },
         ...(where.projectId ? { projectId: where.projectId } : {}),
+        ...notIn(where.exclude),
       },
       select: { projectId: true, startedAt: true, outcome: true },
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
@@ -296,6 +331,7 @@ export const activityLedgerAccessor = {
     since: Date;
     until: Date;
     projectId?: string;
+    exclude?: string[];
     limit: number;
   }) {
     return prisma.workspaceActivity.findMany({
@@ -304,6 +340,8 @@ export const activityLedgerAccessor = {
           { createdAt: { gte: where.since, lt: where.until } },
           { archivedAt: { gte: where.since, lt: where.until } },
         ],
+        ...realWorkspaces,
+        ...notIn(where.exclude),
         ...(where.projectId ? { projectId: where.projectId } : {}),
       },
       orderBy: { workspaceId: 'asc' },
@@ -312,7 +350,11 @@ export const activityLedgerAccessor = {
   },
 
   workspaceActivityByIds(workspaceIds: string[]) {
-    return prisma.workspaceActivity.findMany({ where: { workspaceId: { in: workspaceIds } } });
+    return prisma.workspaceActivity.findMany({
+      where: {
+        workspaceId: { in: workspaceIds.filter((id) => id !== ACTIVITY_CLEARED_MARKER_ID) },
+      },
+    });
   },
 
   /** Snapshots whose name contains the text, newest first, strictly after the keyset cursor. */
@@ -321,12 +363,15 @@ export const activityLedgerAccessor = {
     since?: Date;
     until?: Date;
     projectId?: string;
+    exclude?: string[];
     before?: { at: Date; id: string };
     limit: number;
   }) {
     return prisma.workspaceActivity.findMany({
       where: {
         name: { contains: where.text },
+        ...realWorkspaces,
+        ...notIn(where.exclude),
         ...(where.projectId ? { projectId: where.projectId } : {}),
         ...(where.since || where.until ? { createdAt: { gte: where.since, lt: where.until } } : {}),
         ...(where.before
@@ -349,6 +394,7 @@ export const activityLedgerAccessor = {
     since?: Date;
     until?: Date;
     projectId?: string;
+    exclude?: string[];
     before?: { at: Date; id: string };
     limit: number;
   }) {
@@ -358,6 +404,7 @@ export const activityLedgerAccessor = {
         origin: 'HUMAN',
         text: { contains: where.text },
         ...(where.projectId ? { projectId: where.projectId } : {}),
+        ...notIn(where.exclude),
         ...(where.since || where.until ? { createdAt: range } : {}),
         ...(where.before
           ? {
@@ -377,12 +424,14 @@ export const activityLedgerAccessor = {
   workspaceHumanPromptsAfter(
     workspaceId: string,
     after: { at: Date; id: string } | null,
-    limit: number
+    limit: number,
+    exclude?: string[]
   ) {
     return prisma.activityPrompt.findMany({
       where: {
         workspaceId,
         origin: 'HUMAN',
+        ...notIn(exclude),
         ...(after
           ? {
               OR: [{ createdAt: { gt: after.at } }, { createdAt: after.at, id: { gt: after.id } }],
@@ -394,10 +443,16 @@ export const activityLedgerAccessor = {
     });
   },
 
-  workspaceTurnsAfter(workspaceId: string, after: { at: Date; id: string } | null, limit: number) {
+  workspaceTurnsAfter(
+    workspaceId: string,
+    after: { at: Date; id: string } | null,
+    limit: number,
+    exclude?: string[]
+  ) {
     return prisma.activityTurn.findMany({
       where: {
         workspaceId,
+        ...notIn(exclude),
         ...(after
           ? {
               OR: [{ startedAt: { gt: after.at } }, { startedAt: after.at, id: { gt: after.id } }],

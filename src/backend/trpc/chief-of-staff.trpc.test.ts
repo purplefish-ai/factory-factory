@@ -54,7 +54,7 @@ function fixture() {
       workspacesOmitted: 0,
       truncated: false,
     })),
-    search: vi.fn(async () => ({ page: [], nextCursor: null })),
+    search: vi.fn(async (_input: unknown) => ({ page: [], nextCursor: null })),
     patterns: vi.fn(async () => ({
       method: 'm',
       promptsAnalysed: 0,
@@ -287,6 +287,41 @@ describe('Chief of Staff activity routes', () => {
     ).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
+  });
+
+  it('searches only the last 92 days when no start is given, and says so', async () => {
+    const f = fixture();
+    const result = await f.caller(f.authorization).searchActivity({ query: 'deploy' });
+    const [call] = f.activityReports.search.mock.calls[0] as unknown as [
+      { window: { start: number; end: number | null } },
+    ];
+    expect(Date.now() - call.window.start).toBeGreaterThan(91 * DAY);
+    expect(Date.now() - call.window.start).toBeLessThan(93 * DAY);
+    expect(result.searchedSince).toBe(new Date(call.window.start).toISOString());
+    expect(result.note).toMatch(/last 92 days/);
+
+    await f.caller(f.authorization).searchActivity({ query: 'deploy', since: '2026-01-01' });
+    const [second] = f.activityReports.search.mock.calls[1] as unknown as [
+      { window: { start: number } },
+    ];
+    expect(second.window.start).toBe(Date.parse('2026-01-01T05:00:00Z'));
+  });
+
+  it('leaves the Chief of Staff project out of every ledger read', async () => {
+    const f = fixture();
+    const caller = f.caller(f.authorization);
+    await caller.activitySummary(window);
+    await caller.searchActivity({ query: 'deploy' });
+    await caller.findPatterns(window);
+    await caller.readWorkspaceActivity({ workspaceId: 'w1' });
+    for (const fn of [
+      f.activityReports.summary,
+      f.activityReports.search,
+      f.activityReports.patterns,
+      f.activityReports.readWorkspace,
+    ]) {
+      expect(fn).toHaveBeenCalledWith(expect.objectContaining({ exclude: ['cos'] }));
+    }
   });
 
   it('does not offer the Chief of Staff project as work', async () => {

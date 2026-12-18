@@ -4,6 +4,7 @@ import {
   destroyIntegrationDatabase,
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
+import { ACTIVITY_CLEARED_MARKER_ID } from '@/shared/activity-ledger';
 
 const MIN = 60_000;
 const T0 = Date.parse('2026-12-10T09:00:00Z');
@@ -56,6 +57,7 @@ const search = (extra: Partial<Parameters<typeof reports.search>[0]> = {}) =>
     window: noWindow,
     limit: 2,
     live: [],
+    exclude: [],
     timeZone: 'UTC',
     ...extra,
   });
@@ -188,7 +190,12 @@ describe('readWorkspace', () => {
     let cursor: string | undefined;
     let first = true;
     for (let page = 0; page < 10; page += 1) {
-      const result = await reports.readWorkspace({ workspaceId: 'w1', cursor, limit: 3 });
+      const result = await reports.readWorkspace({
+        workspaceId: 'w1',
+        cursor,
+        limit: 3,
+        exclude: [],
+      });
       expect(result.items.length).toBeLessThanOrEqual(3);
       expect(result.facts === null).toBe(!first);
       expect(result.otherPromptCounts === null).toBe(!first);
@@ -223,7 +230,7 @@ describe('readWorkspace', () => {
         extractorVersion: 1,
       },
     });
-    const result = await reports.readWorkspace({ workspaceId: 'w1', limit: 5 });
+    const result = await reports.readWorkspace({ workspaceId: 'w1', limit: 5, exclude: [] });
     expect(result.facts).toBeNull();
     expect(result.items[0]).toMatchObject({ type: 'PROMPT', text: 'x'.repeat(5000) });
     expect(result.items[1]).toEqual({
@@ -255,6 +262,7 @@ describe('patterns and summary bounds', () => {
       window: { start: T0 - MIN, end: T0 + 7 * 86_400_000 },
       minOccurrences: 3,
       limit: 5,
+      exclude: [],
     });
     expect(result.promptsAnalysed).toBe(reportModule.PATTERN_PROMPT_LIMIT);
     expect(result.truncated).toBe(true);
@@ -292,6 +300,7 @@ describe('patterns and summary bounds', () => {
     const result = await reports.summary({
       window: { start: T0 - 60 * MIN, end: T0 + 24 * 60 * MIN },
       timeZone: 'UTC',
+      exclude: [],
       live: [],
       projectNames: new Map([['p1', 'One']]),
     });
@@ -309,5 +318,105 @@ describe('patterns and summary bounds', () => {
       }),
     ]);
     expect(result.truncated).toBe(false);
+  });
+});
+
+describe('rows that are not the user work', () => {
+  const windowAround = { start: T0 - MIN, end: T0 + 60 * MIN };
+
+  async function seedChiefOfStaffRows() {
+    await addPrompt({ text: 'deploy the app', minute: 0 });
+    await addPrompt({
+      text: 'deploy summarize my week',
+      projectId: 'cos',
+      workspaceId: 'cosw',
+      minute: 1,
+    });
+    await db.prisma.activityTurn.createMany({
+      data: ['p1', 'cos'].map((projectId, index) => ({
+        sessionId: `s${index}`,
+        workspaceId: projectId === 'cos' ? 'cosw' : 'w1',
+        projectId,
+        promptIds: [],
+        startedAt: new Date(T0),
+        outcome: 'COMPLETED',
+        interventions: [],
+        commandSigs: [],
+        touchedDirs: [],
+        extractorVersion: 1,
+      })),
+    });
+    for (const [workspaceId, projectId] of [
+      ['arch-real', 'p1'],
+      ['arch-cos', 'cos'],
+      [ACTIVITY_CLEARED_MARKER_ID, 'p1'],
+    ] as const) {
+      await db.prisma.workspaceActivity.create({
+        data: {
+          workspaceId,
+          projectId,
+          projectName: 'Name',
+          name: `Deploy ${workspaceId}`,
+          creationSource: 'MANUAL',
+          createdAt: new Date(T0),
+          archivedAt: new Date(T0 + MIN),
+          prFacts: [],
+        },
+      });
+    }
+  }
+
+  it('leaves the Chief of Staff project out of the summary, patterns, search and drill-down', async () => {
+    await seedChiefOfStaffRows();
+    const summary = await reports.summary({
+      window: windowAround,
+      timeZone: 'UTC',
+      exclude: ['cos'],
+      live: [],
+      projectNames: new Map(),
+    });
+    expect(summary.totals.humanPrompts).toBe(1);
+    expect(summary.totals.turns.total).toBe(1);
+    expect(summary.workspaces.map((workspace) => workspace.workspaceId)).toEqual(['w1']);
+
+    const found = await search({ limit: 10, exclude: ['cos'] });
+    expect(found.page.map((item) => item.workspaceId).sort()).toEqual(['arch-real', 'w1']);
+
+    const read = await reports.readWorkspace({ workspaceId: 'cosw', limit: 10, exclude: ['cos'] });
+    expect(read.items).toEqual([]);
+
+    const patterns = await reports.patterns({
+      window: windowAround,
+      minOccurrences: 2,
+      limit: 5,
+      exclude: ['cos'],
+    });
+    expect(patterns.promptsAnalysed).toBe(1);
+    expect(patterns.turnsAnalysed).toBe(1);
+  });
+
+  it('never treats the cleared marker row as a workspace', async () => {
+    await seedChiefOfStaffRows();
+    const summary = await reports.summary({
+      window: windowAround,
+      timeZone: 'UTC',
+      exclude: ['cos'],
+      live: [],
+      projectNames: new Map(),
+    });
+    expect(summary.totals.workspacesCreated).toBe(1);
+    expect(summary.totals.workspacesArchived).toBe(1);
+
+    const names = (await search({ limit: 10, exclude: ['cos'] })).page.map(
+      (item) => item.workspaceId
+    );
+    expect(names).not.toContain(ACTIVITY_CLEARED_MARKER_ID);
+
+    const read = await reports.readWorkspace({
+      workspaceId: ACTIVITY_CLEARED_MARKER_ID,
+      limit: 5,
+      exclude: [],
+    });
+    expect(read.facts).toBeNull();
   });
 });

@@ -65,7 +65,7 @@ function compareKeys(a: CursorKey, b: CursorKey): number {
 }
 
 /** Live workspaces of every project but the Chief of Staff's own, from cached data only. */
-async function liveWorkspaces(ctx: Context, projectId?: string) {
+async function liveWorkspaces(ctx: Context, projectId?: string, withFleet = true) {
   const { projectManagementService, workspaceQueryService } = ctx.appContext.services;
   const allProjects = await projectManagementService.list({ isArchived: false });
   const projectNames = new Map(allProjects.map((project) => [project.id, project.name]));
@@ -75,7 +75,7 @@ async function liveWorkspaces(ctx: Context, projectId?: string) {
       (projectId === undefined || project.id === projectId)
   );
   const live = [];
-  for (const project of projects) {
+  for (const project of withFleet ? projects : []) {
     for (const { workspace } of await workspaceQueryService.fleetForProject(project.id)) {
       live.push({
         workspaceId: workspace.id,
@@ -87,7 +87,10 @@ async function liveWorkspaces(ctx: Context, projectId?: string) {
       });
     }
   }
-  return { live, projectNames };
+  const exclude = allProjects
+    .filter((project) => project.kind === ProjectKind.CHIEF_OF_STAFF)
+    .map((project) => project.id);
+  return { live, projectNames, exclude };
 }
 
 function parseBoundOrBadRequest(value: string, timeZone: string): number {
@@ -182,8 +185,9 @@ export const chiefOfStaffRouter = router({
       const activityReports = activityLedger.reports;
       const timeZone = await userSettingsQueryService.getTimeZone();
       const window = windowOrBadRequest(input.since, input.until, timeZone);
-      const { live, projectNames } = await liveWorkspaces(ctx, input.projectId);
+      const { live, projectNames, exclude } = await liveWorkspaces(ctx, input.projectId);
       const result = await activityReports.summary({
+        exclude,
         window,
         timeZone,
         projectId: input.projectId,
@@ -202,19 +206,23 @@ export const chiefOfStaffRouter = router({
       const { activityLedger, userSettingsQueryService } = ctx.appContext.services;
       const activityReports = activityLedger.reports;
       const timeZone = await userSettingsQueryService.getTimeZone();
-      const start =
+      const given =
         input.since === undefined ? null : parseBoundOrBadRequest(input.since, timeZone);
       const end = input.until === undefined ? null : parseBoundOrBadRequest(input.until, timeZone);
+      // Without a start, search only the last 92 days (before `until` when given): the scan is a
+      // substring match over prompt text, so it must stay bounded.
+      const start = given ?? (end ?? Date.now()) - activityMaxWindowDays * DAY_MS;
       if (input.since !== undefined && input.until !== undefined) {
         windowOrBadRequest(input.since, input.until, timeZone);
       }
-      const { live, projectNames } = await liveWorkspaces(ctx, input.projectId);
+      const { live, projectNames, exclude } = await liveWorkspaces(ctx, input.projectId);
       let found;
       try {
         found = await activityReports.search({
           query: input.query,
           window: { start, end },
           projectId: input.projectId,
+          exclude,
           cursor: input.cursor,
           limit: input.limit,
           live,
@@ -233,6 +241,11 @@ export const chiefOfStaffRouter = router({
           projectName: projectNames.get(item.projectId) ?? null,
         })),
         nextCursor: found.nextCursor,
+        searchedSince: new Date(start).toISOString(),
+        note:
+          given === null
+            ? `No since was given, so only the last ${activityMaxWindowDays} days were searched. Matching is case-insensitive for ASCII letters only.`
+            : 'Matching is case-insensitive for ASCII letters only.',
       };
     }),
 
@@ -245,7 +258,9 @@ export const chiefOfStaffRouter = router({
       const activityReports = activityLedger.reports;
       const timeZone = await userSettingsQueryService.getTimeZone();
       const window = windowOrBadRequest(input.since, input.until, timeZone);
+      const { exclude } = await liveWorkspaces(ctx, undefined, false);
       const result = await activityReports.patterns({
+        exclude,
         window,
         minOccurrences: input.minOccurrences,
         limit: input.limit,
@@ -275,7 +290,11 @@ export const chiefOfStaffRouter = router({
       const { isCurrent } = authorize(ctx);
       let result;
       try {
-        result = await ctx.appContext.services.activityLedger.reports.readWorkspace(input);
+        const { exclude } = await liveWorkspaces(ctx, undefined, false);
+        result = await ctx.appContext.services.activityLedger.reports.readWorkspace({
+          ...input,
+          exclude,
+        });
       } catch (error) {
         if (error instanceof ActivityWindowError) {
           throw new TRPCError({ code: 'BAD_REQUEST', message: error.message });
