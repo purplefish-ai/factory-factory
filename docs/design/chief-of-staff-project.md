@@ -293,7 +293,7 @@ model WorkspaceActivity {
   creationSource String
   createdAt      DateTime
   archivedAt     DateTime?
-  prFacts        Json     // [{ url, state, mergedAt }]
+  prFacts        Json     // [{ url, state }]; WorkspacePR keeps no merge time
   finalizedAt    DateTime?
 }
 ```
@@ -399,9 +399,16 @@ through the existing account-aware loader (`session-history-loader.service.ts`).
 When the history is gone it says so.
 
 **Privacy and retention.** Store only the user's own prompt text, capped. Never
-store assistant output or tool results. Provide a retention period and a "clear
-activity history" action. Excerpts can contain pasted secrets; the ledger lives
-in the same local database as transcripts.
+store assistant output or tool results. Rows older than 180 days are pruned by a
+job on the job runner, and a trusted-local procedure clears all of them.
+Excerpts can contain pasted secrets; the ledger lives in the same local database
+as transcripts. The ledger and the user's time zone are left out of backups: the
+ledger is local history, and a time zone belongs to a machine.
+
+**Known gaps in the first version.** Steering injected after a turn's timeout is
+not recorded. A workspace deleted without ever being archived gets no
+`WorkspaceActivity` snapshot; its prompts and turns remain. `touchedDirs` is not
+filled yet.
 
 ### 4.6 Patterns and automation
 
