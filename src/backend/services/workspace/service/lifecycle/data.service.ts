@@ -74,6 +74,9 @@ class WorkspaceDataService {
     workspaceDetailReadAccessor.findPRRecoveryContext(id);
   readonly findActivityIdentity = (id: string) =>
     workspaceDetailReadAccessor.findActivityIdentity(id);
+  readonly findActivityBackfillPage = (
+    input: Parameters<typeof workspaceDetailReadAccessor.findActivityBackfillPage>[0]
+  ) => workspaceDetailReadAccessor.findActivityBackfillPage(input);
   readonly findInitStatus = (id: string) => workspaceDetailReadAccessor.findInitStatus(id);
   readonly exists = (id: string) => workspaceAccessor.exists(id);
   readonly findFixerContext = (id: string) => workspaceAccessor.findFixerContext(id);
