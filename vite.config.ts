@@ -73,6 +73,7 @@ export default defineConfig({
   define: {
     'import.meta.env.DEBUG_CHAT_WS': JSON.stringify(process.env.DEBUG_CHAT_WS ?? ''),
     'import.meta.env.FF_APP_VERSION': JSON.stringify(appVersion),
+    'import.meta.env.FF_WEB_APP_BASE_PATH': JSON.stringify(webAppBasePath),
   },
   resolve: {
     alias: {
@@ -97,6 +98,10 @@ export default defineConfig({
   server: {
     allowedHosts: 'all',
     proxy: {
+      '/health': {
+        target: backendUrl,
+        changeOrigin: true,
+      },
       '/api': {
         target: backendUrl,
         changeOrigin: true,

@@ -19,6 +19,10 @@ import {
   LIVENESS_REPLY_TIMEOUT_MS,
 } from './websocket-liveness';
 
+function healthyBackend() {
+  return Response.json({ service: 'factoryfactory-backend', status: 'ok' });
+}
+
 const HELLO = { ffTransport: 'hello', version: '1.0.0' };
 
 interface HarnessProps {
@@ -36,8 +40,10 @@ function Harness({ connectedRef, ...options }: HarnessProps) {
   return null;
 }
 
-function mount(options: { url?: string; announceConnectionLoss?: boolean } = {}) {
-  const store = new ConnectionHealthStore();
+function mount(
+  options: { url?: string; announceConnectionLoss?: boolean; store?: ConnectionHealthStore } = {}
+) {
+  const store = options.store ?? new ConnectionHealthStore();
   const container = document.createElement('div');
   const root = createRoot(container);
   const connectedRef = { current: false };
@@ -85,6 +91,7 @@ describe('useWebSocketTransport connection health', () => {
   beforeEach(() => {
     installFakeWebSocket();
     vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Offline')));
     vi.spyOn(Math, 'random').mockReturnValue(0);
     setDocumentVisibility('visible');
   });
@@ -93,6 +100,7 @@ describe('useWebSocketTransport connection health', () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it('opts in to transport frames on the upgrade URL', () => {
@@ -108,23 +116,143 @@ describe('useWebSocketTransport connection health', () => {
     expect(view.store.getSnapshot().connection).toBe('reconnecting');
 
     // Far past the old ten-attempt budget: every failure schedules another
-    // attempt, never more than 10 s (plus jitter, zero here) later.
+    // attempt, never more than 4 s (plus jitter, zero here) later.
     for (let attempt = 0; attempt < 30; attempt += 1) {
       const failed = lastSocket();
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(4000);
       expect(lastSocket()).not.toBe(failed);
       flushSync(() => lastSocket().drop());
       expect(view.store.getSnapshot().connection).toBe('reconnecting');
     }
 
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(4000);
     openWithHello();
     expect(view.connectedRef.current).toBe(true);
     expect(view.store.getSnapshot().connection).toBe('ok');
     view.unmount();
   });
 
-  it('reports a silent connection at once and abandons it only after a long silence', async () => {
+  it('wakes a waiting board once when chat reaches the server, without resetting backoff', async () => {
+    const board = mount();
+    const first = openWithHello();
+    const chat = mount({ url: '/chat?sessionId=s1', store: board.store });
+    const peer = openWithHello();
+    flushSync(() => first.drop());
+    await vi.advanceTimersByTimeAsync(500);
+    flushSync(() => lastSocket().drop());
+    flushSync(() => peer.drop());
+    await vi.advanceTimersByTimeAsync(500);
+    const recovered = lastSocket();
+    expect(recovered.url).toContain('/chat?');
+    flushSync(() => recovered.open());
+    expect(lastSocket()).toBe(recovered);
+    recovered.receive(HELLO);
+    const early = lastSocket();
+    expect(early.url).toContain('/snapshots?');
+    expect(board.store.getSnapshot().connection).toBe('reconnecting');
+
+    // Repeated hellos must neither replace the new socket nor create a retry loop.
+    recovered.receive(HELLO);
+    expect(lastSocket()).toBe(early);
+    flushSync(() => early.drop());
+    recovered.receive(HELLO);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(lastSocket()).toBe(early);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(openWithHello()).not.toBe(early);
+    expect(board.store.getSnapshot().connection).toBe('ok');
+    board.unmount();
+    chat.unmount();
+  });
+
+  it('gives the replacement a full handshake window when HTTP consistently beats WebSocket', async () => {
+    const probe = vi.fn(async () => healthyBackend());
+    vi.stubGlobal('fetch', probe);
+    const view = mount();
+    const first = lastSocket();
+    await vi.advanceTimersByTimeAsync(7500);
+    const replacement = lastSocket();
+    expect(replacement).not.toBe(first);
+    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS - 1);
+    expect(replacement.readyState).toBe(FakeWebSocket.CONNECTING);
+    expect(probe).toHaveBeenCalledOnce();
+    expect(openWithHello()).toBe(replacement);
+    expect(view.store.getSnapshot().connection).toBe('ok');
+    view.unmount();
+  });
+
+  it('keeps the full deadline across retries while the backend remains unavailable', async () => {
+    const view = mount();
+    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS + 500);
+    const retry = lastSocket();
+    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS - 1);
+    expect(retry.readyState).toBe(FakeWebSocket.CONNECTING);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(retry.readyState).toBe(FakeWebSocket.CLOSED);
+    view.unmount();
+  });
+
+  it('defers an early handshake timeout while hidden and rechecks on return', async () => {
+    const probe = vi.fn(async () => healthyBackend());
+    vi.stubGlobal('fetch', probe);
+    const view = mount();
+    const pending = lastSocket();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(probe).toHaveBeenCalledOnce();
+    setDocumentVisibility('hidden');
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(pending.readyState).toBe(FakeWebSocket.CONNECTING);
+    expect(probe).toHaveBeenCalledOnce();
+    setDocumentVisibility('visible');
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(pending.readyState).toBe(FakeWebSocket.CLOSED);
+    view.unmount();
+  });
+
+  it('checks health under the configured application prefix', async () => {
+    vi.stubEnv('FF_WEB_APP_BASE_PATH', '/machine/example/api/port/3000/');
+    const probe = vi.fn(async () => healthyBackend());
+    vi.stubGlobal('fetch', probe);
+    const view = mount();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(probe).toHaveBeenCalledWith('/machine/example/api/port/3000/health', expect.anything());
+    view.unmount();
+  });
+
+  it('shortens the next stalled upgrade when HTTP recovers after a full timeout', async () => {
+    const view = mount();
+    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS + 500);
+    const retry = lastSocket();
+    expect(retry.readyState).toBe(FakeWebSocket.CONNECTING);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => healthyBackend())
+    );
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(retry.readyState).toBe(FakeWebSocket.CLOSED);
+    view.unmount();
+  });
+
+  it('replaces an overdue handshake on foreground even when its timers were suspended', async () => {
+    const view = mount();
+    const first = openWithHello();
+    setDocumentVisibility('hidden');
+    flushSync(() => first.drop());
+    await vi.advanceTimersByTimeAsync(1000);
+    const suspended = lastSocket();
+    expect(suspended.readyState).toBe(FakeWebSocket.CONNECTING);
+    vi.setSystemTime(Date.now() + 60_000);
+    setDocumentVisibility('visible');
+    expect(suspended.readyState).toBe(FakeWebSocket.CLOSED);
+    const replacement = openWithHello();
+    expect(view.store.getSnapshot().connection).toBe('ok');
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(lastSocket()).toBe(replacement);
+    view.unmount();
+  });
+
+  it('allows the full silence window while the backend is unreachable', async () => {
     const view = mount();
     const socket = openWithHello();
 
@@ -165,7 +293,111 @@ describe('useWebSocketTransport connection health', () => {
     view.unmount();
   });
 
+  it('replaces a silent socket early if HTTP works and no late frame arrives', async () => {
+    const probe = vi.fn(async () => healthyBackend());
+    vi.stubGlobal('fetch', probe);
+    const view = mount();
+    const socket = openWithHello();
+    await vi.advanceTimersByTimeAsync(7999);
+    expect(probe).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(probe).toHaveBeenCalledExactlyOnceWith('/health', {
+      cache: 'no-store',
+      signal: expect.any(AbortSignal),
+    });
+    expect(view.store.getSnapshot().connection).toBe('unresponsive');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(socket.readyState).toBe(FakeWebSocket.CLOSED);
+    expect(view.store.getSnapshot().connection).toBe('reconnecting');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(openWithHello()).not.toBe(socket);
+    expect(view.store.getSnapshot().connection).toBe('ok');
+    view.unmount();
+  });
+
+  it('retries a stuck upgrade as soon as the backend responds and the grace period ends', async () => {
+    const probe = vi
+      .fn(async () => healthyBackend())
+      .mockResolvedValueOnce(Response.json({ status: 'ok' }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    vi.stubGlobal('fetch', probe);
+    const view = mount();
+    const socket = openWithHello();
+    flushSync(() => socket.drop());
+    await vi.advanceTimersByTimeAsync(500);
+    const hanging = lastSocket();
+    expect(hanging).not.toBe(socket);
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(probe).toHaveBeenCalledTimes(3);
+    expect(hanging.readyState).toBe(FakeWebSocket.CONNECTING);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(hanging.readyState).toBe(FakeWebSocket.CLOSED);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(openWithHello()).not.toBe(hanging);
+    expect(view.store.getSnapshot().connection).toBe('ok');
+    view.unmount();
+  });
+
+  it('cancels probing when the handshake finishes and ignores a late health result', async () => {
+    const deferred = Promise.withResolvers<Response>();
+    const probe = vi.fn((_url: string, _init: RequestInit) => deferred.promise);
+    vi.stubGlobal('fetch', probe);
+    const view = mount();
+    await vi.advanceTimersByTimeAsync(4000);
+    const signal = probe.mock.calls[0]?.[1].signal;
+    expect(signal?.aborted).toBe(false);
+    const socket = openWithHello();
+    expect(signal?.aborted).toBe(true);
+    deferred.resolve(healthyBackend());
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(socket.readyState).toBe(FakeWebSocket.OPEN);
+    expect(probe).toHaveBeenCalledOnce();
+    view.unmount();
+  });
+
+  it('replaces an unfinished upgrade on network return but leaves a fresh foreground attempt alone', async () => {
+    const view = mount();
+    const socket = openWithHello();
+    flushSync(() => socket.drop());
+    await vi.advanceTimersByTimeAsync(500);
+    const hanging = lastSocket();
+    setDocumentVisibility('hidden');
+    setDocumentVisibility('visible');
+    expect(lastSocket()).toBe(hanging);
+
+    window.dispatchEvent(new Event('online'));
+    expect(hanging.readyState).toBe(FakeWebSocket.CLOSED);
+    const replacement = openWithHello();
+    expect(replacement).not.toBe(hanging);
+    expect(view.store.getSnapshot().connection).toBe('ok');
+    window.dispatchEvent(new Event('online'));
+    expect(lastSocket()).toBe(replacement);
+    expect(replacement.pings()).toEqual([0]);
+    view.unmount();
+  });
+
+  it('cancels the early timeout while hidden and checks again on return', async () => {
+    const probe = vi.fn(async () => healthyBackend());
+    vi.stubGlobal('fetch', probe);
+    const view = mount();
+    const socket = openWithHello();
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(probe).toHaveBeenCalledOnce();
+    setDocumentVisibility('hidden');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(socket.readyState).toBe(FakeWebSocket.OPEN);
+    expect(probe).toHaveBeenCalledOnce();
+    setDocumentVisibility('visible');
+    socket.answerPing();
+    expect(view.store.getSnapshot().connection).toBe('ok');
+    view.unmount();
+  });
+
   it('keeps the socket and replays nothing when a reply comes 6 s late', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => healthyBackend())
+    );
     const view = mount();
     const socket = openWithHello();
     await vi.advanceTimersByTimeAsync(4000);
@@ -177,7 +409,7 @@ describe('useWebSocketTransport connection health', () => {
     expect(view.store.getSnapshot().connection).toBe('unresponsive');
     socket.answerPing();
     expect(view.store.getSnapshot().connection).toBe('ok');
-    await vi.advanceTimersByTimeAsync(LIVENESS_ABANDON_AFTER_MS);
+    await vi.advanceTimersByTimeAsync(4000);
 
     expect(socket.readyState).toBe(FakeWebSocket.OPEN);
     expect(FakeWebSocket.created).toEqual([socket]);
@@ -191,9 +423,8 @@ describe('useWebSocketTransport connection health', () => {
     const silentFor = async () => {
       await vi.advanceTimersByTimeAsync(LIVENESS_PING_INTERVAL_MS + LIVENESS_ABANDON_AFTER_MS);
     };
-    // A server that accepts every upgrade and then stalls: each retry waits
-    // longer (1 s, 2 s, 4 s), rather than 1 s every time.
-    for (const delay of [1000, 2000, 4000]) {
+    // A server that accepts every upgrade and then stalls still sees increasing delays.
+    for (const delay of [500, 1000, 2000, 4000]) {
       const socket = openWithHello();
       await silentFor();
       expect(socket.readyState).toBe(FakeWebSocket.CLOSED);
@@ -210,18 +441,18 @@ describe('useWebSocketTransport connection health', () => {
       healthy.answerPing();
     }
     flushSync(() => healthy.drop());
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(500);
     expect(lastSocket()).not.toBe(healthy);
     view.unmount();
   });
 
   it('restarts the stability window when a late reply ends a silence', async () => {
     const view = mount();
-    // Two failed attempts: the next delay is 4 s unless the backoff resets.
+    // Two failed attempts: the next delay is 2 s unless the backoff resets.
+    flushSync(() => lastSocket().drop());
+    await vi.advanceTimersByTimeAsync(500);
     flushSync(() => lastSocket().drop());
     await vi.advanceTimersByTimeAsync(1000);
-    flushSync(() => lastSocket().drop());
-    await vi.advanceTimersByTimeAsync(2000);
 
     const socket = openWithHello();
     await vi.advanceTimersByTimeAsync(LIVENESS_PING_INTERVAL_MS + LIVENESS_REPLY_TIMEOUT_MS);
@@ -232,7 +463,7 @@ describe('useWebSocketTransport connection health', () => {
     await vi.advanceTimersByTimeAsync(500);
     flushSync(() => socket.drop());
 
-    await vi.advanceTimersByTimeAsync(4000 - 1);
+    await vi.advanceTimersByTimeAsync(2000 - 1);
     expect(lastSocket()).toBe(socket);
     await vi.advanceTimersByTimeAsync(1);
     expect(lastSocket()).not.toBe(socket);

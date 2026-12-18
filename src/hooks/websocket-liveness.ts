@@ -1,22 +1,14 @@
 /**
- * Application-level liveness for one open WebSocket.
+ * Application-level liveness for opening and open WebSockets.
  *
  * A half-open connection (laptop sleep, a network change, a stopped server)
  * reads as open until TCP gives up, which can take minutes. The client sends
  * a ping every `LIVENESS_PING_INTERVAL_MS`; any inbound frame counts as the
  * reply, so a pong waiting behind a large replay or a deflate job is not
- * mistaken for silence. Two thresholds, measured from an unanswered ping:
- *
- * - `LIVENESS_REPLY_TIMEOUT_MS` only changes what the user sees: the
- *   connection is reported unresponsive, so a stalled server shows in the
- *   banner within interval + timeout, eight seconds at worst. The socket stays
- *   open; a late reply clears the report with no reconnect and no replay.
- * - `LIVENESS_ABANDON_AFTER_MS` abandons the socket. A server that is merely
- *   slow (a busy event loop on an overloaded machine) is the common case, and
- *   tearing down every channel would add replays and baselines to its load.
- *   The server's own protocol heartbeat (30 s, `server.ts`) tolerates a silent
- *   browser for at least that long, so the client gives a silent server the
- *   same 30 s before it treats the connection as dead.
+ * mistaken for silence. After four seconds without a reply the banner shows
+ * the stall. If HTTP still works, the socket gets a short grace period to
+ * catch up. Otherwise allow the full 30 s before adding replays and baselines
+ * to a potentially overloaded server.
  *
  * Hidden tabs: browsers throttle background timers to once a second or once a
  * minute and may freeze them, so a deadline measured there says more about
@@ -57,6 +49,83 @@ export function setTrustedTimeout(callback: () => void, delayMs: number): () => 
   return () => clearTimeout(handle);
 }
 
+// Even a healthy HTTP reply can race a queued pong or upgrade on a busy server.
+const SOCKET_GRACE_MS = 3000;
+
+async function backendResponds(signal: AbortSignal): Promise<boolean> {
+  try {
+    const base = import.meta.env.FF_WEB_APP_BASE_PATH ?? '/';
+    const response = await fetch(`${base}health`, { cache: 'no-store', signal });
+    if (!response.ok) {
+      return false;
+    }
+    // A proxy login page or the SPA fallback can also return 200.
+    const body: unknown = await response.json();
+    return (
+      typeof body === 'object' &&
+      body !== null &&
+      'service' in body &&
+      body.service === 'factoryfactory-backend' &&
+      'status' in body &&
+      body.status === 'ok'
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Watch one upgrade or ping. Only probe HTTP once the socket is slow. Keep
+ * the original deadline independent of hung or failed probes, and cancel
+ * both paths when the socket makes progress or is retired.
+ */
+export function watchSocketProgress(
+  onTimeout: () => void,
+  timeoutMs: number,
+  onSlow?: () => void
+): () => void {
+  let request: AbortController | undefined;
+  let cancelProbe: (() => void) | undefined;
+  const cancel = () => {
+    cancelDeadline();
+    cancelProbe?.();
+    request?.abort();
+  };
+  const expire = () => {
+    cancel();
+    onTimeout();
+  };
+  const probe = () => {
+    request?.abort();
+    cancelProbe = setTrustedTimeout(probe, LIVENESS_REPLY_TIMEOUT_MS);
+    if (isDocumentHidden()) {
+      return;
+    }
+    request = new AbortController();
+    const { signal } = request;
+    void backendResponds(signal).then((healthy) => {
+      if (healthy && !signal.aborted && !isDocumentHidden()) {
+        cancelProbe?.();
+        cancelProbe = setTrustedTimeout(() => {
+          // An upgrade stays in flight while hidden. Recheck reachability
+          // after returning before cutting its original deadline short.
+          if (isDocumentHidden()) {
+            probe();
+          } else {
+            expire();
+          }
+        }, SOCKET_GRACE_MS);
+      }
+    });
+  };
+  let cancelDeadline = setTrustedTimeout(() => {
+    cancelDeadline = setTrustedTimeout(expire, timeoutMs - LIVENESS_REPLY_TIMEOUT_MS);
+    probe();
+    onSlow?.();
+  }, LIVENESS_REPLY_TIMEOUT_MS);
+  return cancel;
+}
+
 export interface ConnectionLivenessOptions {
   /** Sends one ping frame; returns false when the socket cannot send. */
   sendPing: (id: number) => boolean;
@@ -64,7 +133,7 @@ export interface ConnectionLivenessOptions {
   onUnresponsive: () => void;
   /** A frame arrived after `onUnresponsive`. */
   onResponsive: () => void;
-  /** Called once when a ping went unanswered for `LIVENESS_ABANDON_AFTER_MS`. */
+  /** Called once when the socket has run out of time to answer. */
   onDead: () => void;
 }
 
@@ -176,23 +245,20 @@ export class ConnectionLiveness {
       return;
     }
     this.awaitingReply = true;
-    this.cancelTimer = setTrustedTimeout(() => {
-      this.cancelTimer = null;
-      if (!this.stillWaiting()) {
-        return;
-      }
-      if (!this.unresponsive) {
-        this.unresponsive = true;
-        this.options.onUnresponsive();
-      }
-      this.cancelTimer = setTrustedTimeout(() => {
-        this.cancelTimer = null;
-        if (!this.stillWaiting()) {
-          return;
+    this.cancelTimer = watchSocketProgress(
+      () => {
+        if (this.stillWaiting()) {
+          this.stop();
+          this.options.onDead();
         }
-        this.stop();
-        this.options.onDead();
-      }, LIVENESS_ABANDON_AFTER_MS - LIVENESS_REPLY_TIMEOUT_MS);
-    }, LIVENESS_REPLY_TIMEOUT_MS);
+      },
+      LIVENESS_ABANDON_AFTER_MS,
+      () => {
+        if (this.stillWaiting() && !this.unresponsive) {
+          this.unresponsive = true;
+          this.options.onUnresponsive();
+        }
+      }
+    );
   }
 }
