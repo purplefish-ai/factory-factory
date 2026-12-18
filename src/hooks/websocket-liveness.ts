@@ -54,7 +54,8 @@ const SOCKET_GRACE_MS = 3000;
 
 async function backendResponds(signal: AbortSignal): Promise<boolean> {
   try {
-    const response = await fetch('/health', { cache: 'no-store', signal });
+    const base = import.meta.env.FF_WEB_APP_BASE_PATH ?? '/';
+    const response = await fetch(`${base}health`, { cache: 'no-store', signal });
     if (!response.ok) {
       return false;
     }
@@ -105,7 +106,15 @@ export function watchSocketProgress(
     void backendResponds(signal).then((healthy) => {
       if (healthy && !signal.aborted && !isDocumentHidden()) {
         cancelProbe?.();
-        cancelProbe = setTrustedTimeout(expire, SOCKET_GRACE_MS);
+        cancelProbe = setTrustedTimeout(() => {
+          // An upgrade stays in flight while hidden. Recheck reachability
+          // after returning before cutting its original deadline short.
+          if (isDocumentHidden()) {
+            probe();
+          } else {
+            expire();
+          }
+        }, SOCKET_GRACE_MS);
       }
     });
   };

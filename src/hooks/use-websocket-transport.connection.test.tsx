@@ -100,6 +100,7 @@ describe('useWebSocketTransport connection health', () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it('opts in to transport frames on the upgrade URL', () => {
@@ -180,7 +181,46 @@ describe('useWebSocketTransport connection health', () => {
     view.unmount();
   });
 
-  it('still detects a stalled upgrade after a full timeout with the server unavailable', async () => {
+  it('keeps the full deadline across retries while the backend remains unavailable', async () => {
+    const view = mount();
+    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS + 500);
+    const retry = lastSocket();
+    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS - 1);
+    expect(retry.readyState).toBe(FakeWebSocket.CONNECTING);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(retry.readyState).toBe(FakeWebSocket.CLOSED);
+    view.unmount();
+  });
+
+  it('defers an early handshake timeout while hidden and rechecks on return', async () => {
+    const probe = vi.fn(async () => healthyBackend());
+    vi.stubGlobal('fetch', probe);
+    const view = mount();
+    const pending = lastSocket();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(probe).toHaveBeenCalledOnce();
+    setDocumentVisibility('hidden');
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(pending.readyState).toBe(FakeWebSocket.CONNECTING);
+    expect(probe).toHaveBeenCalledOnce();
+    setDocumentVisibility('visible');
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(pending.readyState).toBe(FakeWebSocket.CLOSED);
+    view.unmount();
+  });
+
+  it('checks health under the configured application prefix', async () => {
+    vi.stubEnv('FF_WEB_APP_BASE_PATH', '/machine/example/api/port/3000/');
+    const probe = vi.fn(async () => healthyBackend());
+    vi.stubGlobal('fetch', probe);
+    const view = mount();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(probe).toHaveBeenCalledWith('/machine/example/api/port/3000/health', expect.anything());
+    view.unmount();
+  });
+
+  it('shortens the next stalled upgrade when HTTP recovers after a full timeout', async () => {
     const view = mount();
     await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS + 500);
     const retry = lastSocket();
