@@ -148,6 +148,7 @@ class WorkspaceDetailReadAccessor {
         createdAt: true,
         updatedAt: true,
         worktreePath: true,
+        status: true,
         project: { select: { name: true } },
         agentSessions: {
           orderBy: { createdAt: 'asc' },

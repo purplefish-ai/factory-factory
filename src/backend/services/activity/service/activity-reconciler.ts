@@ -32,6 +32,7 @@ export interface BackfillWorkspace {
   createdAt: Date;
   updatedAt: Date;
   worktreePath: string | null;
+  status: string;
   sessions: BackfillSession[];
 }
 
@@ -56,6 +57,7 @@ export interface ReconcileResult {
   promptsWritten: number;
   historyMissing: number;
   drifted: number;
+  finalized: number;
 }
 
 function humanCount(history: readonly HistoryMessage[], from: Date): number {
@@ -85,6 +87,7 @@ export async function reconcileActivity(
     promptsWritten: 0,
     historyMissing: 0,
     drifted: 0,
+    finalized: 0,
   };
   const since = new Date(now.getTime() - ACTIVITY_RETENTION_DAYS * DAY_MS);
   const recent = new Date(now.getTime() - DRIFT_RECENT_DAYS * DAY_MS);
@@ -96,13 +99,21 @@ export async function reconcileActivity(
       break;
     }
     afterId = page.at(-1)?.id ?? null;
-    const known = await activityLedgerAccessor.workspacesWithRows(page.map((w) => w.id));
+    const ids = page.map((w) => w.id);
+    const known = await activityLedgerAccessor.workspacesWithRows(ids);
+    const unfinalized = await activityLedgerAccessor.unfinalizedSnapshots(ids);
     for (const workspace of page) {
       if (signal.aborted || result.backfilled >= MAX_BACKFILLS_PER_RUN) {
         break;
       }
       result.scanned += 1;
       if (known.has(workspace.id)) {
+        // The archive committed but its finalize write never landed (a crash in between).
+        if (workspace.status === 'ARCHIVED' && unfinalized.has(workspace.id)) {
+          if (await activityLedgerAccessor.finalizeExisting(workspace.id, workspace.updatedAt)) {
+            result.finalized += 1;
+          }
+        }
         if (workspace.updatedAt >= recent && driftChecks < MAX_DRIFT_CHECKS_PER_RUN) {
           driftChecks += 1;
           if (await checkDrift(ports, workspace, since)) {
@@ -161,20 +172,28 @@ async function backfill(
   await activityLedgerAccessor.saveReconstructed({
     prompts,
     turns,
-    snapshot: {
-      workspaceId: workspace.id,
-      projectId: workspace.projectId,
-      projectName: workspace.projectName,
-      name: workspace.name,
-      creationSource: workspace.creationSource,
-      createdAt: workspace.createdAt,
-      archivedAt: null,
-      prFacts: [],
-      // Not finalized: archive still writes the real snapshot.
-      finalizedAt: null,
-    },
+    snapshot: snapshotRow(workspace, workspace.status === 'ARCHIVED'),
   });
   return prompts.length;
+}
+
+/**
+ * The scanned marker. PR facts are unknown here. An archived workspace's time is approximated by
+ * its last update, since the real archive time was never recorded; others stay unfinalized so the
+ * archive still writes the real snapshot.
+ */
+function snapshotRow(workspace: BackfillWorkspace, archived: boolean) {
+  return {
+    workspaceId: workspace.id,
+    projectId: workspace.projectId,
+    projectName: workspace.projectName,
+    name: workspace.name,
+    creationSource: workspace.creationSource,
+    createdAt: workspace.createdAt,
+    archivedAt: archived ? workspace.updatedAt : null,
+    prFacts: [],
+    finalizedAt: archived ? workspace.updatedAt : null,
+  };
 }
 
 /**

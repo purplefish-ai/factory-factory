@@ -21,15 +21,18 @@ export async function loadSessionHistoryMessages(
     return null;
   }
   const input = { providerSessionId: session.providerSessionId, workingDir: worktreePath ?? '' };
-  const loaded =
-    session.provider === 'CLAUDE'
-      ? await claudeSessionHistoryLoaderService.loadSessionHistory({
-          ...input,
-          ...(session.claudeAccountId ? { accountId: session.claudeAccountId } : {}),
-        })
-      : await codexSessionHistoryLoaderService.loadSessionHistory({
-          ...input,
-          ...(session.codexAccountId ? { codexAccountId: session.codexAccountId } : {}),
-        });
+  const loaders = {
+    CLAUDE: () =>
+      claudeSessionHistoryLoaderService.loadSessionHistory({
+        ...input,
+        ...(session.claudeAccountId ? { accountId: session.claudeAccountId } : {}),
+      }),
+    CODEX: () =>
+      codexSessionHistoryLoaderService.loadSessionHistory({
+        ...input,
+        ...(session.codexAccountId ? { codexAccountId: session.codexAccountId } : {}),
+      }),
+  } as const;
+  const loaded = await loaders[session.provider]();
   return loaded.status === 'loaded' ? loaded.history : null;
 }
