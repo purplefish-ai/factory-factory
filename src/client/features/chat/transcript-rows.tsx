@@ -202,7 +202,7 @@ function DeliveryReview({ review, hasWaiting }: { review: PromptReview; hasWaiti
         </div>
       ))}
       <ConfirmDialog
-        open={!!discard && missing.some((row) => row.id === discard)}
+        open={!busy && !!discard && missing.some((row) => row.id === discard)}
         onOpenChange={(open) => {
           if (!open) {
             setDiscard(undefined);
@@ -237,7 +237,8 @@ export function TranscriptRows({
     display.workspaceId
   );
   // An unresolved call belongs to the interrupted turn, before the messages
-  // it is blocking. Other notices (including startup retries) follow the queue.
+  // it is blocking. A browser-only draft has no server claim, so it cannot
+  // pause the queue or establish that it came before any queued message.
   const waitingIndex = display.promptReview?.attempts.length
     ? layout.messages.findIndex(
         ({ id }) => display.queuedMessageIds?.has(id) || layout.pendingMessageIds.has(id)

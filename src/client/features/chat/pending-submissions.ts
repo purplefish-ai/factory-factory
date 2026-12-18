@@ -68,6 +68,7 @@ function hasRpcCode(error: unknown, code: string) {
 // when a restored server has no record of a previously submitted ID.
 export class PendingSession {
   private closed = false;
+  private acting = false;
   private reading?: Promise<void>;
   private refreshRequested = false;
   private stopVersion = 0;
@@ -90,11 +91,13 @@ export class PendingSession {
     this.handoff = undefined;
   }
 
-  private publish(update: Partial<PromptReview>) {
+  private publish(update: Partial<Omit<PromptReview, 'busy'>>) {
     if (this.closed) {
       return;
     }
-    this.view = { ...this.view, ...update };
+    // Keep recovery evidence visible while Stop withdraws the handoff, but
+    // only enable its actions when they can use a current generation.
+    this.view = { ...this.view, ...update, busy: this.acting || !this.handoff };
     this.options.onChange();
   }
 
@@ -301,7 +304,7 @@ export class PendingSession {
   }
 
   private async act(action: (handoff: PromptHandoff) => Promise<DecisionResult> | Promise<void>) {
-    if (this.closed || this.view.busy) {
+    if (this.closed || this.acting) {
       return;
     }
     const handoff = this.handoff;
@@ -311,7 +314,8 @@ export class PendingSession {
       });
       return;
     }
-    this.publish({ busy: true, error: undefined });
+    this.acting = true;
+    this.publish({ error: undefined });
     try {
       const result = await action(handoff);
       await this.refresh();
@@ -329,7 +333,8 @@ export class PendingSession {
         error: 'Could not confirm that action. Review delivery before trying again.',
       });
     } finally {
-      this.publish({ busy: false });
+      this.acting = false;
+      this.publish({});
     }
   }
 
