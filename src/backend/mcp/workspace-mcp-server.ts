@@ -27,6 +27,7 @@ import {
   LIST_CHILD_WORKSPACES_DESCRIPTION,
   RUN_CHILD_REVIEWS_DESCRIPTION,
 } from './child-review-tools';
+import { formatWakeResults, WAKE_CHILD_WORKSPACES_DESCRIPTION } from './child-wake-tools';
 import { callLinearIssueTool, LINEAR_ISSUE_TOOL } from './linear-issue-tool';
 import {
   callSlackThreadTool,
@@ -195,6 +196,26 @@ const RUN_CHILD_REVIEWS_TOOL = {
   },
 };
 
+const WAKE_CHILDREN_TOOL = {
+  name: 'wake_child_workspaces',
+  hasParent: false,
+  /** Offered only in sessions where a person is chatting; see isInteractiveChatWorkflow. */
+  interactiveOnly: true,
+  handle: handleWakeChildrenTool,
+  description: WAKE_CHILD_WORKSPACES_DESCRIPTION,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      childWorkspaceIds: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Optional subset of child workspace IDs. Defaults to every active child.',
+      },
+    },
+    required: [],
+  },
+};
+
 const childWorkspaceTools: Array<{
   name: string;
   hasParent: boolean;
@@ -206,6 +227,7 @@ const childWorkspaceTools: Array<{
   LIST_PROJECTS_TOOL,
   LIST_CHILDREN_TOOL,
   RUN_CHILD_REVIEWS_TOOL,
+  WAKE_CHILDREN_TOOL,
   SPAWN_TOOL,
   SEND_MSG_TO_CHILD_TOOL,
   ARCHIVE_CHILD_TOOL,
@@ -393,6 +415,27 @@ async function handleListChildrenTool(
 
 const childIdList = z.array(z.string().min(1)).min(1).max(50).optional();
 const prIdList = z.array(z.string().min(1)).min(1).max(100).optional();
+
+async function handleWakeChildrenTool(
+  req: JsonRpcRequest,
+  { workspaceId, args, apiBase }: WorkspaceToolContext
+): Promise<void> {
+  const parsedArgs = z.object({ childWorkspaceIds: childIdList }).safeParse(args);
+  if (!parsedArgs.success) {
+    sendMailError(req, `Invalid arguments: ${parsedArgs.error.issues[0]?.message ?? 'invalid'}`);
+    return;
+  }
+  const { result, error } = await callTrpcMutation(apiBase, 'workspace.wakeChildren', {
+    parentWorkspaceId: workspaceId,
+    ...parsedArgs.data,
+  });
+  const text = error ? `Error: ${error}` : formatWakeResults(result);
+  send({
+    jsonrpc: '2.0',
+    id: req.id,
+    result: { content: [{ type: 'text', text }], ...(error ? { isError: true } : {}) },
+  });
+}
 
 async function handleRunChildReviewsTool(
   req: JsonRpcRequest,

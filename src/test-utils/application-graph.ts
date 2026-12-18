@@ -140,6 +140,7 @@ vi.mock(
     withAutoStubs('workspace-notification-delivery.orchestrator', {
       deliverWorkspaceNotification: vi.fn(),
       recoverWorkspaceMail: vi.fn().mockResolvedValue({ queued: false }),
+      wakeChildWorkspaceMail: vi.fn().mockResolvedValue([]),
     })
 );
 vi.mock('@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator', () =>
@@ -400,7 +401,10 @@ import {
 import { SnapshotReconciliationService } from '@/backend/orchestration/snapshots/snapshot-reconciliation.orchestrator';
 import { WorkspaceArchiveRecovery } from '@/backend/orchestration/workspace-lifecycle/workspace-archive-recovery.orchestrator';
 import { enqueueWorkspaceInitializationTask } from '@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator';
-import { recoverWorkspaceMail } from '@/backend/orchestration/workspace-lifecycle/workspace-notification-delivery.orchestrator';
+import {
+  recoverWorkspaceMail,
+  wakeChildWorkspaceMail,
+} from '@/backend/orchestration/workspace-lifecycle/workspace-notification-delivery.orchestrator';
 import { slackConnectionService } from '@/backend/services/agent-definition';
 import { codexAccountService } from '@/backend/services/codex-accounts';
 import { configService } from '@/backend/services/config.service';
@@ -515,6 +519,7 @@ export function createFakeApplicationGraph(label = 'test'): FakeApplicationGraph
     codexAccountService,
     computePendingRequestType,
     recoverWorkspaceMail,
+    wakeChildWorkspaceMail,
     enqueueWorkspaceInitializationTask,
     getWorkspaceLinearContext,
     slackConnectionService,

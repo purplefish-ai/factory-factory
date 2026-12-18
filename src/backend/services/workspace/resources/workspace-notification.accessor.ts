@@ -373,6 +373,50 @@ class WorkspaceNotificationAccessor {
     return result.count === 1;
   }
 
+  /**
+   * Re-issue a wake the recipient may never have acted on: delivered but not
+   * acknowledged, or left ambiguous. A wake claimed within the lease is still in
+   * flight and is left alone. Returns whether the latch changed.
+   */
+  rearmStaleWake({ workspaceId }: { workspaceId: string }): Promise<boolean> {
+    return prisma.$transaction(async (tx) => {
+      await tx.workspaceMailState.updateMany({
+        where: { workspaceId },
+        data: { revision: { increment: 0 } },
+      });
+      const state = await tx.workspaceMailState.findUnique({ where: { workspaceId } });
+      if (!state) {
+        return false;
+      }
+      const unacknowledged = state.notifiedRevision > state.wakeAcknowledgedRevision;
+      if (!(unacknowledged || state.wakeAmbiguousAt)) {
+        return false;
+      }
+      const inFlight =
+        state.claimedAt !== null && state.claimedAt.getTime() + WAKE_LEASE_MS > Date.now();
+      if (inFlight) {
+        return false;
+      }
+      const pending = await tx.workspaceNotification.count({
+        where: { workspaceId, ...actionable, revision: { gt: state.wakeAcknowledgedRevision } },
+      });
+      if (pending === 0) {
+        return false;
+      }
+      await tx.workspaceMailState.update({
+        where: { workspaceId },
+        data: {
+          notifiedRevision: Math.min(state.notifiedRevision, state.wakeAcknowledgedRevision),
+          claimId: null,
+          claimRevision: null,
+          claimedAt: null,
+          wakeAmbiguousAt: null,
+        },
+      });
+      return true;
+    });
+  }
+
   nextWakeRetryAt({ workspaceId }: { workspaceId: string }): Promise<Date | null> {
     return prisma.$transaction(async (tx) => {
       const state = await tx.workspaceMailState.findUnique({ where: { workspaceId } });
