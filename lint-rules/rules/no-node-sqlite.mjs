@@ -2,15 +2,49 @@ import { staticKeyName, staticStrings, unwrapExpression } from '../lib/ast.mjs';
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 import exceptions from './no-node-sqlite.exceptions.json' with { type: 'json' };
 
+function builtin(source) {
+  if (source === 'module' || source === 'node:module') {
+    return 'module';
+  }
+  if (source === 'process' || source === 'node:process') {
+    return 'process';
+  }
+  return undefined;
+}
+
+// Use the same provenance check for named imports, destructuring and member access.
+function member(owner, key) {
+  if (owner === 'module' && (key === 'createRequire' || key === 'require')) {
+    return key;
+  }
+  if (owner === 'process' && key === 'getBuiltinModule') {
+    return key;
+  }
+  if ((owner === 'globalThis' || owner === 'global') && key === 'process') {
+    return 'process';
+  }
+  return undefined;
+}
+
 // Follow both the imported factory and its result through local aliases. Resolve
 // each identifier in its own scope so a shadowing parameter ends the chain.
 function loaderName(context, expression, seen = new Set()) {
   const node = unwrapExpression(expression);
   if (node.type === 'CallExpression') {
-    return loaderName(context, node.callee, seen) === 'createRequire' ? 'require' : undefined;
+    const callee = loaderName(context, node.callee, seen);
+    if (callee === 'createRequire') {
+      return 'require';
+    }
+    if (callee === 'require' || callee === 'getBuiltinModule') {
+      return staticStrings(node.arguments[0]).map(builtin).find(Boolean);
+    }
+    return undefined;
   }
   if (node.type === 'MemberExpression') {
-    return staticKeyName(node.property, node.computed);
+    return member(
+      loaderName(context, node.object, seen),
+      staticKeyName(node.property, node.computed)
+    );
   }
   if (node.type !== 'Identifier') {
     return undefined;
@@ -20,21 +54,21 @@ function loaderName(context, expression, seen = new Set()) {
     if (!definition) {
       continue;
     }
-    if (definition.type === 'ImportSpecifier') {
-      const source = definition.parent.source.value;
-      return ['node:module', 'module', 'node:process', 'process'].includes(source)
-        ? (definition.imported.name ?? definition.imported.value)
-        : undefined;
+    if (definition.parent?.type === 'ImportDeclaration') {
+      const owner = builtin(definition.parent.source.value);
+      const key = definition.imported?.name ?? definition.imported?.value;
+      return !key || key === 'default' ? owner : member(owner, key);
     }
     if (definition.type !== 'VariableDeclarator' || !definition.init || seen.has(definition)) {
       return undefined;
     }
+    seen.add(definition);
+    const value = loaderName(context, definition.init, seen);
     if (definition.id.type === 'ObjectPattern') {
       const property = definition.id.properties.find((entry) => entry.value?.name === node.name);
-      return property && staticKeyName(property.key, property.computed);
+      return property && member(value, staticKeyName(property.key, property.computed));
     }
-    seen.add(definition);
-    return loaderName(context, definition.init, seen);
+    return value;
   }
   return node.name;
 }
