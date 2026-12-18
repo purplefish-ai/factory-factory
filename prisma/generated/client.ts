@@ -325,6 +325,13 @@ export type HumanSubmission = Prisma.HumanSubmissionModel
  */
 export type PromptAttempt = Prisma.PromptAttemptModel
 /**
+ * Model SeededTask
+ * Records that a built-in task was created for a project, so it is created once and never
+ * recreated after the user deletes or renames it. Written in the same transaction as the task.
+ * No foreign key: the row is a fact about the installation, like the ledger tables.
+ */
+export type SeededTask = Prisma.SeededTaskModel
+/**
  * Model ActivityPrompt
  * One row per origin segment of a prompt dispatched to an agent.
  */

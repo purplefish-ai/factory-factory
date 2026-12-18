@@ -1,8 +1,18 @@
 import { TRPCError } from '@trpc/server';
+import { ActivityWindowError, parseBound, resolveWindow } from '@/shared/activity-time';
 import {
+  activityMaxWindowDays,
+  activitySummaryInputSchema,
+  activitySummaryResultSchema,
   type FleetWorkspace,
+  findPatternsInputSchema,
+  findPatternsResultSchema,
   listFleetWorkspacesInputSchema,
   listFleetWorkspacesResultSchema,
+  readWorkspaceActivityInputSchema,
+  readWorkspaceActivityResultSchema,
+  searchActivityInputSchema,
+  searchActivityResultSchema,
 } from '@/shared/chief-of-staff-tools';
 import { ProjectKind } from '@/shared/core/enums';
 import { type Context, router, trustedLocalProcedure } from './trpc';
@@ -52,6 +62,54 @@ function parseCursor(cursor: string | undefined): CursorKey | null {
 
 function compareKeys(a: CursorKey, b: CursorKey): number {
   return a.lastSeen - b.lastSeen || a.workspaceId.localeCompare(b.workspaceId);
+}
+
+/** Live workspaces of every project but the Chief of Staff's own, from cached data only. */
+async function liveWorkspaces(ctx: Context, projectId?: string, withFleet = true) {
+  const { projectManagementService, workspaceQueryService } = ctx.appContext.services;
+  const allProjects = await projectManagementService.list({ isArchived: false });
+  const projectNames = new Map(allProjects.map((project) => [project.id, project.name]));
+  const projects = allProjects.filter(
+    (project) =>
+      project.kind !== ProjectKind.CHIEF_OF_STAFF &&
+      (projectId === undefined || project.id === projectId)
+  );
+  const live = [];
+  for (const project of withFleet ? projects : []) {
+    for (const { workspace } of await workspaceQueryService.fleetForProject(project.id)) {
+      live.push({
+        workspaceId: workspace.id,
+        name: workspace.name,
+        projectId: project.id,
+        createdAt: workspace.createdAt.getTime(),
+        doneAt: workspace.doneAt ? workspace.doneAt.getTime() : null,
+        prs: workspace.prs.map((pr) => ({ state: pr.state })),
+      });
+    }
+  }
+  const exclude = allProjects
+    .filter((project) => project.kind === ProjectKind.CHIEF_OF_STAFF)
+    .map((project) => project.id);
+  return { live, projectNames, exclude };
+}
+
+function parseBoundOrBadRequest(value: string, timeZone: string): number {
+  const ms = parseBound(value, timeZone);
+  if (Number.isNaN(ms)) {
+    throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid since or until.' });
+  }
+  return ms;
+}
+
+function windowOrBadRequest(since: string, until: string, timeZone: string) {
+  try {
+    return resolveWindow(since, until, timeZone, activityMaxWindowDays);
+  } catch (error) {
+    if (error instanceof ActivityWindowError) {
+      throw new TRPCError({ code: 'BAD_REQUEST', message: error.message });
+    }
+    throw error;
+  }
 }
 
 export const chiefOfStaffRouter = router({
@@ -117,5 +175,135 @@ export const chiefOfStaffRouter = router({
         items,
         nextCursor: last && matching.length > items.length ? encodeCursor(keyOf(last)) : null,
       };
+    }),
+  activitySummary: trustedLocalProcedure
+    .input(activitySummaryInputSchema)
+    .output(activitySummaryResultSchema)
+    .query(async ({ ctx, input }) => {
+      const { isCurrent } = authorize(ctx);
+      const { activityLedger, userSettingsQueryService } = ctx.appContext.services;
+      const activityReports = activityLedger.reports;
+      const timeZone = await userSettingsQueryService.getTimeZone();
+      const window = windowOrBadRequest(input.since, input.until, timeZone);
+      const { live, projectNames, exclude } = await liveWorkspaces(ctx, input.projectId);
+      const result = await activityReports.summary({
+        exclude,
+        window,
+        timeZone,
+        projectId: input.projectId,
+        live,
+        projectNames,
+      });
+      requireCurrent(isCurrent);
+      return result;
+    }),
+
+  searchActivity: trustedLocalProcedure
+    .input(searchActivityInputSchema)
+    .output(searchActivityResultSchema)
+    .query(async ({ ctx, input }) => {
+      const { isCurrent } = authorize(ctx);
+      const { activityLedger, userSettingsQueryService } = ctx.appContext.services;
+      const activityReports = activityLedger.reports;
+      const timeZone = await userSettingsQueryService.getTimeZone();
+      const given =
+        input.since === undefined ? null : parseBoundOrBadRequest(input.since, timeZone);
+      const end = input.until === undefined ? null : parseBoundOrBadRequest(input.until, timeZone);
+      // Without a start, search only the last 92 days (before `until` when given): the scan is a
+      // substring match over prompt text, so it must stay bounded.
+      const start = given ?? (end ?? Date.now()) - activityMaxWindowDays * DAY_MS;
+      if (input.since !== undefined && input.until !== undefined) {
+        windowOrBadRequest(input.since, input.until, timeZone);
+      }
+      const { live, projectNames, exclude } = await liveWorkspaces(ctx, input.projectId);
+      let found;
+      try {
+        found = await activityReports.search({
+          query: input.query,
+          window: { start, end },
+          projectId: input.projectId,
+          exclude,
+          cursor: input.cursor,
+          limit: input.limit,
+          live,
+          timeZone,
+        });
+      } catch (error) {
+        if (error instanceof ActivityWindowError) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: error.message });
+        }
+        throw error;
+      }
+      requireCurrent(isCurrent);
+      return {
+        items: found.page.map((item) => ({
+          ...item,
+          projectName: projectNames.get(item.projectId) ?? null,
+        })),
+        nextCursor: found.nextCursor,
+        searchedSince: new Date(start).toISOString(),
+        note:
+          given === null
+            ? `No since was given, so only the ${activityMaxWindowDays} days before ${
+                end === null ? 'now' : 'until'
+              } were searched. Matching is case-insensitive for ASCII letters only.`
+            : 'Matching is case-insensitive for ASCII letters only.',
+      };
+    }),
+
+  findPatterns: trustedLocalProcedure
+    .input(findPatternsInputSchema)
+    .output(findPatternsResultSchema)
+    .query(async ({ ctx, input }) => {
+      const { isCurrent } = authorize(ctx);
+      const { activityLedger, userSettingsQueryService } = ctx.appContext.services;
+      const activityReports = activityLedger.reports;
+      const timeZone = await userSettingsQueryService.getTimeZone();
+      const window = windowOrBadRequest(input.since, input.until, timeZone);
+      const { exclude } = await liveWorkspaces(ctx, undefined, false);
+      const result = await activityReports.patterns({
+        exclude,
+        window,
+        minOccurrences: input.minOccurrences,
+        limit: input.limit,
+      });
+      requireCurrent(isCurrent);
+      return {
+        timeZone,
+        window: {
+          since: new Date(window.start).toISOString(),
+          until: new Date(window.end).toISOString(),
+        },
+        ...result,
+        patterns: result.patterns.map((pattern) => ({
+          ...pattern,
+          examples: pattern.examples.map((example) => ({
+            ...example,
+            at: new Date(example.at).toISOString(),
+          })),
+        })),
+      };
+    }),
+
+  readWorkspaceActivity: trustedLocalProcedure
+    .input(readWorkspaceActivityInputSchema)
+    .output(readWorkspaceActivityResultSchema)
+    .query(async ({ ctx, input }) => {
+      const { isCurrent } = authorize(ctx);
+      let result;
+      try {
+        const { exclude } = await liveWorkspaces(ctx, undefined, false);
+        result = await ctx.appContext.services.activityLedger.reports.readWorkspace({
+          ...input,
+          exclude,
+        });
+      } catch (error) {
+        if (error instanceof ActivityWindowError) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: error.message });
+        }
+        throw error;
+      }
+      requireCurrent(isCurrent);
+      return result;
     }),
 });

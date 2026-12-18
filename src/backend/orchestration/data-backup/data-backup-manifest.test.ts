@@ -57,6 +57,12 @@ it('declares question response and Claude profile recovery in the current manife
         status: 'EXCLUDED',
         limitation: 'activity ledger identity snapshots are local analysis data.',
       },
+      {
+        model: 'SeededTask',
+        status: 'EXCLUDED',
+        limitation:
+          'records that this installation created a built-in task; it is per installation.',
+      },
       ...fixed.meta.recovery.coverage,
       {
         model: 'ClaudeAccount',
@@ -153,6 +159,17 @@ it('accepts question-response backups with Slack reaction models and no follow-u
     recoveryMetadataSchema.safeParse({
       ...manifest,
       coverage: manifest.coverage.filter(({ model }) => model !== 'AgentSlackFollowup'),
+    }).success
+  ).toBe(true);
+});
+
+it('accepts backups that classify the activity ledger but not the seeded-task marker', () => {
+  const manifest = previousManifest();
+  expect(manifest.coverage.some(({ model }) => model === 'SeededTask')).toBe(true);
+  expect(
+    recoveryMetadataSchema.safeParse({
+      ...manifest,
+      coverage: manifest.coverage.filter(({ model }) => model !== 'SeededTask'),
     }).success
   ).toBe(true);
 });

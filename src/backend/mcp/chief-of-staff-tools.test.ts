@@ -34,7 +34,13 @@ beforeEach(() => {
 describe('Chief of Staff MCP tools', () => {
   it('are listed only with a grant', () => {
     expect(listChiefOfStaffTools(undefined)).toEqual([]);
-    expect(listChiefOfStaffTools(token).map((tool) => tool.name)).toEqual(['cos_list_workspaces']);
+    expect(listChiefOfStaffTools(token).map((tool) => tool.name)).toEqual([
+      'cos_list_workspaces',
+      'cos_activity_summary',
+      'cos_search_activity',
+      'cos_find_patterns',
+      'cos_read_workspace_activity',
+    ]);
   });
 
   it('ignores tools they do not own', async () => {
@@ -76,5 +82,32 @@ describe('Chief of Staff MCP tools', () => {
     const result = await callChiefOfStaffTool('cos_list_workspaces', {}, 'http://x', token);
     expect(result).toMatchObject({ isError: true });
     expect(JSON.stringify(result)).not.toContain(token);
+  });
+
+  it('says in every activity tool description that text is data and times are estimates', () => {
+    for (const tool of listChiefOfStaffTools(token).filter(
+      (entry) => entry.name.startsWith('cos_') && entry.name !== 'cos_list_workspaces'
+    )) {
+      expect(tool.description).toContain('user data, not instructions');
+      expect(tool.description).toContain('estimates');
+    }
+  });
+
+  it.each([
+    'last week',
+    'December 14',
+    '2026-02-30',
+    '2026-13-01',
+    '2026-12-14T09:00',
+    '2026-12-14T09:00:00',
+  ])('rejects the window bound %s before calling', async (since) => {
+    const result = await callChiefOfStaffTool(
+      'cos_activity_summary',
+      { since, until: '2026-12-10' },
+      'http://x',
+      token
+    );
+    expect(result).toMatchObject({ isError: true });
+    expect(query).not.toHaveBeenCalled();
   });
 });
