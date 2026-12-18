@@ -1,30 +1,42 @@
-import { memberName, staticStrings, unwrapExpression } from '../lib/ast.mjs';
+import { staticKeyName, staticStrings, unwrapExpression } from '../lib/ast.mjs';
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 import exceptions from './no-node-sqlite.exceptions.json' with { type: 'json' };
 
-function createsRequire(node) {
-  if (node?.type !== 'CallExpression') {
-    return false;
+// Follow both the imported factory and its result through local aliases. Resolve
+// each identifier in its own scope so a shadowing parameter ends the chain.
+function loaderName(context, expression, seen = new Set()) {
+  const node = unwrapExpression(expression);
+  if (node.type === 'CallExpression') {
+    return loaderName(context, node.callee, seen) === 'createRequire' ? 'require' : undefined;
   }
-  const callee = unwrapExpression(node.callee);
-  return (callee.name ?? memberName(callee)) === 'createRequire';
-}
-
-function isLoader(context, callee) {
-  const name = callee.name ?? memberName(callee);
-  if (name === 'require' || name === 'getBuiltinModule' || createsRequire(callee)) {
-    return true;
+  if (node.type === 'MemberExpression') {
+    return staticKeyName(node.property, node.computed);
   }
-  // A local name for createRequire's result is common in ESM modules.
-  if (callee.type === 'Identifier') {
-    for (let scope = context.sourceCode.getScope(callee); scope; scope = scope.upper) {
-      const variable = scope.set?.get(name);
-      if (variable) {
-        return variable.defs.some((def) => createsRequire(unwrapExpression(def.node.init)));
-      }
+  if (node.type !== 'Identifier') {
+    return undefined;
+  }
+  for (let scope = context.sourceCode.getScope(node); scope; scope = scope.upper) {
+    const definition = scope.set?.get(node.name)?.defs[0]?.node;
+    if (!definition) {
+      continue;
     }
+    if (definition.type === 'ImportSpecifier') {
+      const source = definition.parent.source.value;
+      return ['node:module', 'module', 'node:process', 'process'].includes(source)
+        ? (definition.imported.name ?? definition.imported.value)
+        : undefined;
+    }
+    if (definition.type !== 'VariableDeclarator' || !definition.init || seen.has(definition)) {
+      return undefined;
+    }
+    if (definition.id.type === 'ObjectPattern') {
+      const property = definition.id.properties.find((entry) => entry.value?.name === node.name);
+      return property && staticKeyName(property.key, property.computed);
+    }
+    seen.add(definition);
+    return loaderName(context, definition.init, seen);
   }
-  return false;
+  return node.name;
 }
 
 export default {
@@ -39,16 +51,17 @@ export default {
       return {};
     }
     function check(source, callee) {
-      if (
-        staticStrings(source).includes('node:sqlite') &&
-        (!callee || isLoader(context, unwrapExpression(callee)))
-      ) {
-        context.report({
-          node: source,
-          message:
-            "Use better-sqlite3 for the application database. Closing a node:sqlite connection can release Prisma's file locks.",
-        });
+      if (!staticStrings(source).includes('node:sqlite')) {
+        return;
       }
+      if (callee && !['require', 'getBuiltinModule'].includes(loaderName(context, callee))) {
+        return;
+      }
+      context.report({
+        node: source,
+        message:
+          "Use better-sqlite3 for the application database. Closing a node:sqlite connection can release Prisma's file locks.",
+      });
     }
     const checkSource = (node) => check(node.source);
     return {
