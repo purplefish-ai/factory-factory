@@ -407,9 +407,9 @@ as transcripts. The ledger and the user's time zone are left out of backups: the
 ledger is local history, and a time zone belongs to a machine.
 
 **Known gaps in the first version.** Steering injected after a turn's timeout is
-not recorded. A workspace deleted without ever being archived gets no
-`WorkspaceActivity` snapshot; its prompts and turns remain. `touchedDirs` is not
-filled yet.
+recorded as a prompt but attached to no turn. A workspace deleted without ever
+being archived gets no `WorkspaceActivity` snapshot; its prompts and turns
+remain. `touchedDirs` is not filled yet.
 
 ### 4.6 Patterns and automation
 
