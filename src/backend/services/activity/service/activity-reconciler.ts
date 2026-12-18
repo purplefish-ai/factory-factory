@@ -199,6 +199,7 @@ export async function reconcileActivity(
         live.has(workspace.id) &&
         workspace.updatedAt >= recent &&
         workspace.id > driftCursor.after &&
+        isTextCertain(workspace) &&
         driftChecks < MAX_DRIFT_CHECKS_PER_RUN
       ) {
         driftChecks += 1;
