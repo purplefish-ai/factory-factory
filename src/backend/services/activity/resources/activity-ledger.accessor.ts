@@ -241,7 +241,7 @@ export const activityLedgerAccessor = {
   async finalizeExisting(workspaceId: string, archivedAt: Date): Promise<boolean> {
     const updated = await prisma.workspaceActivity.updateMany({
       where: { workspaceId, finalizedAt: null },
-      data: { archivedAt, finalizedAt: archivedAt },
+      data: { archivedAt, endedAt: archivedAt, finalizedAt: archivedAt },
     });
     return updated.count > 0;
   },

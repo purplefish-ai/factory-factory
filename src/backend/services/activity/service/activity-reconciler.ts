@@ -191,6 +191,7 @@ function snapshotRow(workspace: BackfillWorkspace, archived: boolean) {
     creationSource: workspace.creationSource,
     createdAt: workspace.createdAt,
     archivedAt: archived ? workspace.updatedAt : null,
+    endedAt: archived ? workspace.updatedAt : null,
     prFacts: [],
     finalizedAt: archived ? workspace.updatedAt : null,
   };
