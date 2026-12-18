@@ -642,3 +642,35 @@ describe('review follow-ups', () => {
     expect(results.filter((r) => r.inserted)).toHaveLength(1);
   });
 });
+
+describe('steered prompts and a turn that already ended', () => {
+  it('rewrites an already-saved turn when a steered prompt moves onto it', async () => {
+    const ledger = makeLedger();
+    const running = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'a', text: 'first' }],
+    });
+    const doomed = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'b', text: 'retry' }],
+    });
+    ledger.recordSteered({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'MAIL', sourceRef: 'steered', text: 'workspace mail' }],
+    });
+    ledger.endTurn(running, 'COMPLETED');
+    await settle(running);
+    await settle(doomed);
+    // The running turn is already saved; the doomed attempt is abandoned only now.
+    ledger.abandonTurn(doomed);
+    await ledger.drain();
+    const steered = await db.prisma.activityPrompt.findFirstOrThrow({
+      where: { sourceRef: 'steered' },
+    });
+    const turn = await db.prisma.activityTurn.findFirstOrThrow({ where: { outcome: 'COMPLETED' } });
+    expect(turn.promptIds).toContain(steered.id);
+  });
+});
