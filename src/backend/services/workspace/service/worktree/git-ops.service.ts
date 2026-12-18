@@ -541,6 +541,52 @@ class GitOpsService {
     );
   }
 
+  /**
+   * Work that archiving would leave only in the archive snapshot, read from the
+   * worktree now and never from a cache. A value is null when git could not
+   * answer, which callers must treat as "may have work", not as "none".
+   *
+   * `hasUnpushedCommits` counts commits reachable from HEAD that no
+   * remote-tracking ref reaches. A repository with no remote therefore reports
+   * its commits as unpushed, which errs toward keeping the workspace. So does a
+   * squash-merged branch whose remote branch was deleted and pruned, unless
+   * the caller passes `savedHeads`: commits reachable from one of those (the
+   * recorded head of a merged pull request) count as saved. Heads this
+   * repository does not have are ignored, so they grant no exemption.
+   *
+   * Submodule changes count as uncommitted. Ignored files are not looked at:
+   * archiving removes them, as a manual archive does.
+   */
+  async getUnsavedWork(
+    worktreePath: string,
+    savedHeads: string[] = []
+  ): Promise<{ hasUncommitted: boolean | null; hasUnpushedCommits: boolean | null }> {
+    const known: string[] = [];
+    for (const sha of new Set(savedHeads)) {
+      if (COMMIT_SHA_PATTERN.test(sha) && (await this.hasCommit(worktreePath, sha))) {
+        known.push(sha);
+      }
+    }
+    const [status, unpushed] = await Promise.all([
+      gitCommand(
+        [
+          '--no-optional-locks',
+          'status',
+          '--porcelain=v2',
+          '--untracked-files=normal',
+          '--ignore-submodules=none',
+        ],
+        worktreePath
+      ),
+      gitCommand(['rev-list', '--count', 'HEAD', '--not', '--remotes', ...known], worktreePath),
+    ]);
+    const count = unpushed.code === 0 ? Number(unpushed.stdout.trim()) : Number.NaN;
+    return {
+      hasUncommitted: status.code === 0 ? status.stdout.trim().length > 0 : null,
+      hasUnpushedCommits: Number.isSafeInteger(count) ? count > 0 : null,
+    };
+  }
+
   async getCheckoutIdentity(worktreePath: string): Promise<WorktreeCheckoutIdentity> {
     // One `git status` reads branch, HEAD and changes from a single snapshot, so
     // a concurrent branch switch can't mix values from two different states.

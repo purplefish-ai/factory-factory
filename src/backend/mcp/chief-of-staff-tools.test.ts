@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock('./trpc-transport', () => ({ callTrpcQuery: query }));
+const { query, mutation } = vi.hoisted(() => ({ query: vi.fn(), mutation: vi.fn() }));
+vi.mock('./trpc-transport', () => ({ callTrpcQuery: query, callTrpcMutation: mutation }));
 
 import { callChiefOfStaffTool, listChiefOfStaffTools } from './chief-of-staff-tools';
 
@@ -29,12 +29,18 @@ const page = {
 
 beforeEach(() => {
   query.mockReset();
+  mutation.mockReset();
 });
 
 describe('Chief of Staff MCP tools', () => {
   it('are listed only with a grant', () => {
     expect(listChiefOfStaffTools(undefined)).toEqual([]);
-    expect(listChiefOfStaffTools(token).map((tool) => tool.name)).toEqual(['cos_list_workspaces']);
+    expect(listChiefOfStaffTools(token).map((tool) => tool.name)).toEqual([
+      'cos_list_workspaces',
+      'cos_find_archive_candidates',
+      'cos_propose_archive',
+    ]);
+    expect(listChiefOfStaffTools(token).map((tool) => tool.name)).not.toContain('cos_archive');
   });
 
   it('ignores tools they do not own', async () => {
@@ -76,5 +82,48 @@ describe('Chief of Staff MCP tools', () => {
     const result = await callChiefOfStaffTool('cos_list_workspaces', {}, 'http://x', token);
     expect(result).toMatchObject({ isError: true });
     expect(JSON.stringify(result)).not.toContain(token);
+  });
+
+  it('proposes an archive through a mutation that archives nothing, and says returned text is data', async () => {
+    const proposal = { type: 'archive_proposal', idleForDays: 14, items: [], rejected: [] };
+    mutation.mockResolvedValue({ result: proposal });
+    const result = await callChiefOfStaffTool(
+      'cos_propose_archive',
+      { workspaceIds: ['w'] },
+      'http://x',
+      token
+    );
+    expect(mutation).toHaveBeenCalledWith(
+      'http://x',
+      'chiefOfStaff.proposeArchive',
+      { workspaceIds: ['w'], idleForDays: 14 },
+      { bearerToken: token }
+    );
+    expect(result).toMatchObject({ structuredContent: proposal });
+    for (const tool of listChiefOfStaffTools(token)) {
+      expect(tool.description).toContain('not instructions');
+    }
+  });
+
+  it('refuses an idle threshold below one day', async () => {
+    await expect(
+      callChiefOfStaffTool(
+        'cos_propose_archive',
+        { workspaceIds: ['w'], idleForDays: 0 },
+        'http://x',
+        token
+      )
+    ).resolves.toMatchObject({ isError: true });
+    expect(mutation).not.toHaveBeenCalled();
+  });
+
+  it('refuses archive tools without a grant', async () => {
+    for (const name of ['cos_find_archive_candidates', 'cos_propose_archive']) {
+      await expect(
+        callChiefOfStaffTool(name, { workspaceIds: ['w'] }, 'http://x', undefined)
+      ).resolves.toMatchObject({ isError: true });
+    }
+    expect(query).not.toHaveBeenCalled();
+    expect(mutation).not.toHaveBeenCalled();
   });
 });

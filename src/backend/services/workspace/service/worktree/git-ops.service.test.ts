@@ -105,6 +105,44 @@ describe('gitOpsService', () => {
     expect(mockGetStats).toHaveBeenCalledWith(snapshot);
   });
 
+  it('reads unsaved work from git, treating a failed read as unknown', async () => {
+    mockGitCommand
+      .mockResolvedValueOnce({ code: 0, stdout: '1 .M N... file\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: '2\n', stderr: '' });
+    await expect(gitOpsService.getUnsavedWork('/tmp/w')).resolves.toEqual({
+      hasUncommitted: true,
+      hasUnpushedCommits: true,
+    });
+    expect(mockGitCommand).toHaveBeenCalledWith(
+      [
+        '--no-optional-locks',
+        'status',
+        '--porcelain=v2',
+        '--untracked-files=normal',
+        '--ignore-submodules=none',
+      ],
+      '/tmp/w'
+    );
+    expect(mockGitCommand).toHaveBeenCalledWith(
+      ['rev-list', '--count', 'HEAD', '--not', '--remotes'],
+      '/tmp/w'
+    );
+    mockGitCommand
+      .mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: '0\n', stderr: '' });
+    await expect(gitOpsService.getUnsavedWork('/tmp/w')).resolves.toEqual({
+      hasUncommitted: false,
+      hasUnpushedCommits: false,
+    });
+    mockGitCommand
+      .mockResolvedValueOnce({ code: 128, stdout: '', stderr: 'fatal' })
+      .mockResolvedValueOnce({ code: 128, stdout: '', stderr: 'fatal' });
+    await expect(gitOpsService.getUnsavedWork('/tmp/w')).resolves.toEqual({
+      hasUncommitted: null,
+      hasUnpushedCommits: null,
+    });
+  });
+
   it('invalidates the worktree cache before recomputing refreshed stats', async () => {
     const stats = { total: 1, additions: 4, deletions: 0, hasUncommitted: true };
     mockGetSnapshot.mockResolvedValue({ base: { stats } });
