@@ -274,6 +274,7 @@ export function configureDomainBridges(services: BridgeServices): void {
           createdAt: workspace.createdAt,
           updatedAt: workspace.updatedAt,
           worktreePath: workspace.worktreePath,
+          status: workspace.status,
           sessions: workspace.agentSessions,
         })),
       loadHistory: (session, workspace) =>

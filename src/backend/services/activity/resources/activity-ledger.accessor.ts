@@ -217,7 +217,10 @@ export const activityLedgerAccessor = {
     await prisma.$transaction(async (tx) => {
       const ids = new Map<string, string>();
       for (const prompt of input.prompts) {
-        ids.set(`${prompt.origin}\u0000${prompt.sourceRef}`, await this.recordPrompt(prompt, tx));
+        ids.set(
+          `${prompt.origin}\u0000${prompt.sourceRef}`,
+          (await this.recordPrompt(prompt, tx)).id
+        );
       }
       for (const turn of input.turns) {
         const promptIds = turn.promptRefs.flatMap((ref) => {
@@ -232,6 +235,24 @@ export const activityLedgerAccessor = {
         update: {},
       });
     });
+  },
+
+  /** Marks an existing snapshot archived without touching its identity or PR facts. */
+  async finalizeExisting(workspaceId: string, archivedAt: Date): Promise<boolean> {
+    const updated = await prisma.workspaceActivity.updateMany({
+      where: { workspaceId, finalizedAt: null },
+      data: { archivedAt, finalizedAt: archivedAt },
+    });
+    return updated.count > 0;
+  },
+
+  /** Snapshots that were taken but never finalized, among these workspaces. */
+  async unfinalizedSnapshots(workspaceIds: string[]): Promise<Set<string>> {
+    const rows = await prisma.workspaceActivity.findMany({
+      where: { workspaceId: { in: workspaceIds }, finalizedAt: null },
+      select: { workspaceId: true },
+    });
+    return new Set(rows.map((row) => row.workspaceId));
   },
 
   /** Human prompts recorded at the source for a workspace since a time, for drift checks. */
