@@ -27,7 +27,7 @@ describe('shellInputsSince', () => {
         message: {
           role: 'assistant',
           content: [
-            { type: 'tool_use', name: 'shell', input: { command: ['pnpm', 'check'] } },
+            { type: 'tool_use', name: 'shell', input: { command: ['bash', '-lc', 'pnpm check'] } },
             { type: 'tool_use', name: 'Read', input: { file_path: '/secret' } },
             { type: 'text', text: 'assistant prose is never read' },
           ],

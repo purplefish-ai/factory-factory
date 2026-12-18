@@ -185,7 +185,15 @@ export const activityLedgerAccessor = {
       prisma.workspaceActivity.deleteMany({
         where: {
           // Retention counts from when the workspace ended; live ones from when they began.
-          OR: [{ endedAt: { lt: cutoff } }, { endedAt: null, createdAt: { lt: cutoff } }],
+          OR: [
+            { endedAt: { lt: cutoff } },
+            {
+              endedAt: null,
+              createdAt: { lt: cutoff },
+              // A workspace read recently keeps its scanned marker, or it would be read every run.
+              OR: [{ reconstructedAt: null }, { reconstructedAt: { lt: cutoff } }],
+            },
+          ],
         },
       }),
     ]);
@@ -306,9 +314,19 @@ export const activityLedgerAccessor = {
       data: { reconstructedAt: at },
     });
     if (updated.count === 0) {
-      await prisma.workspaceActivity
-        .create({ data: { ...row, reconstructedAt: at } })
-        .catch(() => undefined);
+      try {
+        await prisma.workspaceActivity.create({ data: { ...row, reconstructedAt: at } });
+      } catch (error) {
+        // Another writer created the row between the update and the insert; it holds the marker's place.
+        const code = (error as { code?: string }).code;
+        if (code !== 'P2002') {
+          throw error;
+        }
+        await prisma.workspaceActivity.updateMany({
+          where: { workspaceId: row.workspaceId },
+          data: { reconstructedAt: at },
+        });
+      }
     }
   },
 
