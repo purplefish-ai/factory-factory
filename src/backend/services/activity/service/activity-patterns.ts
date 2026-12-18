@@ -67,13 +67,16 @@ export function scoreOf(cost: Omit<Pattern['cost'], 'score'>): number {
   );
 }
 
+/** New distinct runs counted per length; past this, only runs already seen keep counting. */
+export const MAX_SEQUENCE_CANDIDATES = 200_000;
+
 export const PATTERN_METHOD =
   `Prompts are lowercased, digits become 0, and the first ${PROMPT_COMPARE_CHARS} characters are split into words; ` +
   `two prompts are the same task when the Jaccard similarity of their word-pair sets is at least ${PROMPT_SIMILARITY_THRESHOLD} ` +
   '(single words compare as one-word sets). Prompts are visited oldest first and join the most similar earlier cluster, ' +
   'so results are deterministic. Command sequences are runs of 2 to 4 consecutive command signatures that appear in ' +
   'at least the minimum number of turns; a run contained in a longer run with the same count is dropped. ' +
-  'The search for runs stops storing new candidate runs past 200000 per length. Interventions are approvals and questions with the same kind and signature. ' +
+  `The search for runs stops storing new candidate runs past ${MAX_SEQUENCE_CANDIDATES} per length. Interventions are approvals and questions with the same kind and signature. ` +
   `Prompt minutes are an ESTIMATE: for each prompt, the time to the user's next prompt in the same workspace, at most ${ACTIVE_GAP_MS / 60_000}, ` +
   `or ${ACTIVE_TAIL_MS / 60_000} when none follows. Command sequence minutes are an ESTIMATE: the duration of each turn containing the run, ` +
   `at most ${TURN_MINUTES_CAP} per turn. Cost score = minutes + 5 x interventions + 5 x failed or interrupted turns + occurrences; ` +
@@ -263,8 +266,6 @@ function turnMinutes(turn: PatternTurn): number {
   return Math.min(Math.max(turn.endedAt - turn.startedAt, 0) / 60_000, TURN_MINUTES_CAP);
 }
 
-/** New distinct runs counted per length; past this, only runs already seen keep counting. */
-export const MAX_SEQUENCE_CANDIDATES = 200_000;
 const RUN_SEPARATOR = '\u0000';
 
 interface Run {
@@ -302,7 +303,9 @@ function frequentRuns(turns: PatternTurn[], minOccurrences: number): Run[] {
     }
     const kept = [...counts].filter(([, entry]) => entry.turns.size >= minOccurrences);
     previous = new Set(kept.map(([key]) => key));
-    all.push(...kept.map(([, entry]) => entry));
+    for (const [, entry] of kept) {
+      all.push(entry);
+    }
   }
   return all;
 }

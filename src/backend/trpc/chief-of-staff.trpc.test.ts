@@ -298,7 +298,7 @@ describe('Chief of Staff activity routes', () => {
     expect(Date.now() - call.window.start).toBeGreaterThan(91 * DAY);
     expect(Date.now() - call.window.start).toBeLessThan(93 * DAY);
     expect(result.searchedSince).toBe(new Date(call.window.start).toISOString());
-    expect(result.note).toMatch(/last 92 days/);
+    expect(result.note).toMatch(/92 days before now/);
 
     await f.caller(f.authorization).searchActivity({ query: 'deploy', since: '2026-01-01' });
     const [second] = f.activityReports.search.mock.calls[1] as unknown as [

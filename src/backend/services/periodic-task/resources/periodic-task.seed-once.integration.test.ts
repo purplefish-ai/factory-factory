@@ -50,3 +50,23 @@ it('writes neither the marker nor the task when the create fails', async () => {
   await expect(periodicTaskAccessor.createOnceForProject(input('missing'))).rejects.toThrow();
   expect(await db.prisma.seededTask.count()).toBe(0);
 });
+
+it('treats an existing task of that name as the seeded one and leaves it alone', async () => {
+  const project = await db.prisma.project.create({
+    data: { name: 'cos2', slug: 'cos2', repoPath: '/repo', worktreeBasePath: '/worktrees' },
+  });
+  await db.prisma.periodicTask.create({
+    data: {
+      projectId: project.id,
+      name: 'Weekly activity report',
+      prompt: 'Mine',
+      cadence: 'DAILY',
+      nextRunAt: new Date(0),
+    },
+  });
+  expect(await periodicTaskAccessor.createOnceForProject(input(project.id))).toBe(false);
+  expect(await db.prisma.periodicTask.findMany({ where: { projectId: project.id } })).toHaveLength(
+    1
+  );
+  expect(await db.prisma.seededTask.count({ where: { projectId: project.id } })).toBe(1);
+});

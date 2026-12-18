@@ -545,6 +545,14 @@ export const periodicTaskAccessor = {
         return false;
       }
       await transaction.seededTask.create({ data: { projectId: input.projectId } });
+      // A task of this name made before the marker existed counts as the seeded one.
+      const existing = await transaction.periodicTask.findFirst({
+        where: { projectId: input.projectId, name: input.name },
+        select: { id: true },
+      });
+      if (existing) {
+        return false;
+      }
       await transaction.periodicTask.create({ data: periodicTaskCreateData(input, new Date()) });
       return true;
     });

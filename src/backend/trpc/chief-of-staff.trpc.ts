@@ -244,7 +244,9 @@ export const chiefOfStaffRouter = router({
         searchedSince: new Date(start).toISOString(),
         note:
           given === null
-            ? `No since was given, so only the last ${activityMaxWindowDays} days were searched. Matching is case-insensitive for ASCII letters only.`
+            ? `No since was given, so only the ${activityMaxWindowDays} days before ${
+                end === null ? 'now' : 'until'
+              } were searched. Matching is case-insensitive for ASCII letters only.`
             : 'Matching is case-insensitive for ASCII letters only.',
       };
     }),

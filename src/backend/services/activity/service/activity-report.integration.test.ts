@@ -147,8 +147,18 @@ describe('search', () => {
     ]);
   });
 
+  it('excerpts around a match whose lowercase form changes length', () => {
+    // U+0130 lowercases to two code units; the match must still land on the right characters.
+    const text = `${'İ'.repeat(100)} the deploy step`;
+    const excerpt = reportModule.matchExcerpt(text, 'deploy');
+    expect(excerpt).toContain('deploy');
+  });
+
   it('rejects a malformed cursor', async () => {
-    await expect(search({ cursor: 'nonsense' })).rejects.toThrow('Invalid cursor.');
+    await expect(search({ cursor: 'nonsense' })).rejects.toMatchObject({
+      name: 'ActivityWindowError',
+      message: 'Invalid cursor.',
+    });
   });
 });
 
@@ -393,6 +403,37 @@ describe('rows that are not the user work', () => {
     });
     expect(patterns.promptsAnalysed).toBe(1);
     expect(patterns.turnsAnalysed).toBe(1);
+  });
+
+  it('applies a named project and the exclusions together', async () => {
+    await seedChiefOfStaffRows();
+    await addPrompt({ text: 'deploy other', projectId: 'p2', workspaceId: 'w2', minute: 2 });
+    const scoped = await search({ limit: 10, projectId: 'p1', exclude: ['cos'] });
+    expect(scoped.page.map((item) => item.projectId)).toEqual(['p1', 'p1']);
+    // Naming an excluded project yields nothing rather than its rows.
+    expect((await search({ limit: 10, projectId: 'cos', exclude: ['cos'] })).page).toEqual([]);
+    const summary = await reports.summary({
+      window: windowAround,
+      timeZone: 'UTC',
+      projectId: 'cos',
+      exclude: ['cos'],
+      live: [],
+      projectNames: new Map(),
+    });
+    expect(summary.totals.humanPrompts).toBe(0);
+    expect(summary.totals.turns.total).toBe(0);
+  });
+
+  it('does not count other-origin prompts of an excluded workspace', async () => {
+    await addPrompt({
+      text: 'mail',
+      origin: 'MAIL',
+      projectId: 'cos',
+      workspaceId: 'cosw',
+      minute: 0,
+    });
+    const read = await reports.readWorkspace({ workspaceId: 'cosw', limit: 5, exclude: ['cos'] });
+    expect(read.otherPromptCounts).toEqual({});
   });
 
   it('never treats the cleared marker row as a workspace', async () => {
