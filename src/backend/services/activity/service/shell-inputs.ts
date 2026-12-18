@@ -43,7 +43,8 @@ function toolUses(message: ChatMessage['message']): ToolUse[] {
 /** Shell command inputs the agent ran at or after `since`. Reads tool calls only, never output. */
 export function shellInputsSince(transcript: readonly ChatMessage[], since: Date): string[] {
   const floor = since.getTime();
-  const inputs: string[] = [];
+  // The transcript may be unsorted; only the matching entries are ordered, by their own counter.
+  const found: Array<{ order: number; text: string }> = [];
   for (const entry of transcript) {
     if (entry.source !== 'agent' || Date.parse(entry.timestamp) < floor) {
       continue;
@@ -52,10 +53,10 @@ export function shellInputsSince(transcript: readonly ChatMessage[], since: Date
       if (typeof use.name === 'string' && SHELL_TOOL_NAMES.test(use.name)) {
         const text = commandText(use.input);
         if (text) {
-          inputs.push(text);
+          found.push({ order: entry.order, text });
         }
       }
     }
   }
-  return inputs;
+  return found.sort((a, b) => a.order - b.order).map((item) => item.text);
 }

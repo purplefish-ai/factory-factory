@@ -411,14 +411,14 @@ export class SessionService {
       const result = await this.sendRuntimePrompt(sessionId, prompt, timeoutMs, observed, guard);
       promptCompleted = true;
       completedReply = result.stopReason === 'end_turn';
-      this.recordActivity((activity) =>
-        activity.endTurn(activityTurn, turnOutcomeForStopReason(result.stopReason))
-      );
       this.completeResolvedPromptTurn({
         sessionId,
         stopGeneration,
         stopReason: result.stopReason,
       });
+      this.recordActivity((activity) =>
+        activity.endTurn(activityTurn, turnOutcomeForStopReason(result.stopReason))
+      );
       return result.stopReason;
     } catch (error) {
       if (error instanceof WorkspaceInitFenceError || error instanceof SessionPromptNotSentError) {
@@ -431,11 +431,6 @@ export class SessionService {
       });
       promptError = error;
       promptErrorSet = true;
-      this.recordActivity((activity) =>
-        isTurnAlreadyInProgressError(error)
-          ? activity.abandonTurn(activityTurn)
-          : activity.endTurn(activityTurn, turnOutcomeForError(error))
-      );
       if (this.shouldRecordPromptFailure(sessionId, stopGeneration, error)) {
         await this.recordPromptFailure({
           sessionId,
@@ -445,6 +440,11 @@ export class SessionService {
         });
       }
       this.completeFailedPromptTurn({ sessionId, stopGeneration, attemptKey, error });
+      this.recordActivity((activity) =>
+        isTurnAlreadyInProgressError(error)
+          ? activity.abandonTurn(activityTurn)
+          : activity.endTurn(activityTurn, turnOutcomeForError(error))
+      );
       throw error;
     } finally {
       this.finishWorkspaceActivity(workspaceId, sessionId, workspaceActivityGeneration);

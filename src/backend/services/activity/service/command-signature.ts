@@ -124,17 +124,33 @@ function stripQuoted(input: string): string {
   return out.replace(/[()]/g, ' ');
 }
 
-function isSignatureWord(word: string): boolean {
-  if (!word || word.startsWith('-')) {
-    return false;
-  }
-  if (/[/\\~.]/.test(word) && !/^[a-z][\w.-]*$/i.test(word)) {
-    return false;
-  }
-  if (/^\d+$/.test(word) || word.includes('=') || word.includes('$')) {
-    return false;
-  }
-  return word.length <= 24 && /^[A-Za-z][\w:-]*$/.test(word);
+/**
+ * Programs whose first words are subcommands (`git push`, `pnpm run`). For every other program
+ * the words after its name are arguments and may be secrets, so only the name is kept.
+ */
+const SUBCOMMAND_TOOLS = new Set([
+  'git',
+  'gh',
+  'pnpm',
+  'npm',
+  'yarn',
+  'npx',
+  'docker',
+  'kubectl',
+  'cargo',
+  'go',
+  'uv',
+  'pip',
+  'brew',
+  'make',
+  'terraform',
+  'prisma',
+  'vitest',
+  'playwright',
+]);
+
+function isSubcommandWord(word: string): boolean {
+  return word.length <= 24 && /^[a-z][a-z0-9-]*$/.test(word);
 }
 
 function signatureOfSegment(segment: string): string | null {
@@ -150,16 +166,20 @@ function signatureOfSegment(segment: string): string | null {
   while (words.length > 0 && SHELL_KEYWORDS.has(words[0] ?? '')) {
     words.shift();
   }
-  const tool = words.shift();
+  // A path to a program keeps only the program's own name.
+  const tool = words.shift()?.split('/').pop();
   if (!(tool && /^[A-Za-z][\w.+-]*$/.test(tool)) || SHELL_KEYWORDS.has(tool)) {
     return null;
+  }
+  if (!SUBCOMMAND_TOOLS.has(tool)) {
+    return tool;
   }
   const rest: string[] = [];
   for (const word of words) {
     if (rest.length >= MAX_SIGNATURE_WORDS - 1) {
       break;
     }
-    if (!isSignatureWord(word)) {
+    if (!isSubcommandWord(word)) {
       // The first flag, path or number ends the subcommand chain; a flag's value is an argument.
       break;
     }

@@ -48,6 +48,12 @@ export interface ActivityTurnHandle {
   promptIds: string[];
   readonly interventions: TurnIntervention[];
   ended: boolean;
+  /** The ledger's clear counter when this turn began; a clear since then voids its writes. */
+  readonly epoch: number;
+  /** Prompt rows this turn inserted, so abandoning it never deletes another attempt's rows. */
+  readonly createdPromptIds: string[];
+  /** The turn that was open when this one began, restored if this one is abandoned. */
+  readonly previous: ActivityTurnHandle | null;
 }
 
 function cap(text: string, max: number): string {
@@ -58,6 +64,7 @@ function cap(text: string, max: number): string {
 export class ActivityLedgerService {
   private ports: ActivityLedgerPorts | null = null;
   private readonly openTurns = new Map<string, ActivityTurnHandle>();
+  private epoch = 0;
   private readonly facts = new Map<string, ActivityWorkspaceFacts | null>();
 
   configure(ports: ActivityLedgerPorts): void {
@@ -107,6 +114,9 @@ export class ActivityLedgerService {
       promptIds: [],
       interventions: [],
       ended: false,
+      epoch: this.epoch,
+      createdPromptIds: [],
+      previous: this.openTurns.get(sessionId) ?? null,
     };
     this.openTurns.set(sessionId, handle);
     this.enqueue(handle, async () => {
@@ -142,6 +152,9 @@ export class ActivityLedgerService {
         promptIds: [],
         interventions: [],
         ended: true,
+        epoch: this.epoch,
+        createdPromptIds: [],
+        previous: null,
       } satisfies ActivityTurnHandle);
     this.enqueue(target, async () => {
       const facts = await this.workspaceFacts(workspaceId);
@@ -166,68 +179,66 @@ export class ActivityLedgerService {
     }
     handle.ended = true;
     const endedAt = new Date();
-    // Read while the store is still hydrated; the transcript may be evicted later.
-    let sigs: string[] = [];
-    try {
-      const inputs = this.ports?.readShellInputs(handle.sessionId, handle.startedAt) ?? [];
-      sigs = inputs.flatMap((input) => commandSignatures(input)).slice(0, MAX_SIGNATURES_PER_TURN);
-    } catch (error) {
-      logger.debug('Command signature extraction failed', { error: String(error) });
-    }
     if (this.openTurns.get(handle.sessionId) === handle) {
       this.openTurns.delete(handle.sessionId);
     }
-    this.enqueue(handle, async () => {
-      const facts = await this.workspaceFacts(handle.workspaceId);
-      if (facts) {
-        await this.saveTurn(handle, facts, endedAt, outcome, sigs);
+    // Reading the transcript and parsing commands wait until the turn's own completion work is
+    // done. The port reads the store that already exists and never creates one.
+    queueMicrotask(() => {
+      let sigs: string[] = [];
+      try {
+        const inputs = this.ports?.readShellInputs(handle.sessionId, handle.startedAt) ?? [];
+        sigs = inputs
+          .flatMap((input) => commandSignatures(input))
+          .slice(0, MAX_SIGNATURES_PER_TURN);
+      } catch (error) {
+        logger.debug('Command signature extraction failed', { error: String(error) });
       }
+      this.enqueue(handle, async () => {
+        const facts = await this.workspaceFacts(handle.workspaceId);
+        if (facts) {
+          await this.saveTurn(handle, facts, endedAt, outcome, sigs);
+        }
+      });
     });
   }
 
-  /** The prompt was never sent (guard rejected it): forget it so a retry can record it. */
+  /**
+   * The prompt was never sent (a guard rejected it, or a turn was already running): forget what
+   * this attempt recorded so a retry can record it, and give the running turn back its place.
+   */
   abandonTurn(handle: ActivityTurnHandle | null): void {
     if (!handle || handle.ended) {
       return;
     }
     handle.ended = true;
     if (this.openTurns.get(handle.sessionId) === handle) {
-      this.openTurns.delete(handle.sessionId);
+      if (handle.previous && !handle.previous.ended) {
+        this.openTurns.set(handle.sessionId, handle.previous);
+      } else {
+        this.openTurns.delete(handle.sessionId);
+      }
     }
     this.enqueue(handle, async () => {
-      const facts = await this.workspaceFacts(handle.workspaceId);
-      const prompts = facts ? await this.resolveRows(handle, facts, handle.segments) : [];
       await activityLedgerAccessor.abandonTurn({
         sessionId: handle.sessionId,
         startedAt: handle.startedAt,
-        prompts,
+        promptIds: handle.createdPromptIds,
       });
     });
   }
 
   /**
-   * Snapshots identity and PR facts so they outlive the workspace row. Idempotent, best effort,
-   * and bounded: archive never waits longer than `timeoutMs` for it.
+   * Before the worktree is removed: records who this workspace was and its PR facts. Refreshable,
+   * because the archive may still fail; nothing here says the workspace was archived.
    */
+  async snapshotWorkspace(workspaceId: string, timeoutMs = 2000): Promise<void> {
+    await this.bounded(workspaceId, timeoutMs, () => this.writeSnapshot(workspaceId, false));
+  }
+
+  /** After the archive committed: marks the workspace archived. The first write wins. */
   async finalizeWorkspace(workspaceId: string, timeoutMs = 2000): Promise<void> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await Promise.race([
-        this.finalizeNow(workspaceId),
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, timeoutMs);
-        }),
-      ]);
-    } catch (error) {
-      logger.warn('Activity finalization failed; archive continues', {
-        workspaceId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    } finally {
-      if (timer) {
-        clearTimeout(timer);
-      }
-    }
+    await this.bounded(workspaceId, timeoutMs, () => this.writeSnapshot(workspaceId, true));
   }
 
   async prune(now = new Date()) {
@@ -238,33 +249,67 @@ export class ActivityLedgerService {
   }
 
   async clear() {
+    this.epoch += 1;
+    this.openTurns.clear();
     this.facts.clear();
     return await activityLedgerAccessor.clearAll();
   }
 
-  private async finalizeNow(workspaceId: string): Promise<void> {
+  /** Never throws and never waits longer than `timeoutMs`: archive must not depend on the ledger. */
+  private async bounded(workspaceId: string, timeoutMs: number, write: () => Promise<void>) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        write(),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, timeoutMs);
+        }),
+      ]);
+    } catch (error) {
+      logger.warn('Activity snapshot failed; archive continues', {
+        workspaceId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    }
+  }
+
+  private async writeSnapshot(workspaceId: string, archived: boolean): Promise<void> {
+    const epoch = this.epoch;
     this.facts.delete(workspaceId);
     const facts = await this.workspaceFacts(workspaceId);
-    if (!facts) {
+    if (!facts || epoch !== this.epoch) {
       return;
     }
     const now = new Date();
-    await activityLedgerAccessor.finalizeWorkspace({
+    const row = {
       workspaceId,
       projectId: facts.projectId,
       projectName: facts.projectName,
       name: facts.name,
       creationSource: facts.creationSource,
       createdAt: facts.createdAt,
-      archivedAt: now,
+      archivedAt: archived ? now : null,
       prFacts: facts.prFacts.map((fact) => ({ ...fact })),
-      finalizedAt: now,
-    });
+      finalizedAt: archived ? now : null,
+    };
+    await (archived
+      ? activityLedgerAccessor.finalizeWorkspace(row)
+      : activityLedgerAccessor.snapshotWorkspace(row));
     this.facts.delete(workspaceId);
   }
 
   private enqueue(handle: ActivityTurnHandle, task: () => Promise<void>): void {
-    handle.chain = handle.chain.then(task).catch((error) => {
+    // A clear since this turn began voids it, so it cannot bring cleared rows back.
+    const guarded = async () => {
+      if (handle.epoch === this.epoch) {
+        await task();
+      }
+    };
+    handle.chain = handle.chain.then(guarded).catch((error) => {
       logger.warn('Activity ledger write failed', {
         sessionId: handle.sessionId,
         error: error instanceof Error ? error.message : String(error),
@@ -332,7 +377,11 @@ export class ActivityLedgerService {
   ): Promise<string[]> {
     const ids: string[] = [];
     for (const row of await this.resolveRows(handle, facts, segments)) {
-      ids.push(await activityLedgerAccessor.recordPrompt(row));
+      const saved = await activityLedgerAccessor.recordPrompt(row);
+      ids.push(saved.id);
+      if (saved.inserted) {
+        handle.createdPromptIds.push(saved.id);
+      }
     }
     return ids;
   }

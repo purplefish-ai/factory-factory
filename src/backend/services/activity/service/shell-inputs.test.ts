@@ -40,4 +40,24 @@ describe('shellInputsSince', () => {
       'pnpm check',
     ]);
   });
+
+  it('orders matches by their own counter so the transcript need not be sorted', () => {
+    const tool = (order: number, command: string) =>
+      ({
+        id: String(order),
+        source: 'agent',
+        timestamp: '2026-01-01T00:10:00.000Z',
+        order,
+        message: {
+          type: 'stream_event',
+          event: {
+            type: 'content_block_start',
+            content_block: { type: 'tool_use', name: 'Bash', input: { command } },
+          },
+        },
+      }) as unknown as ChatMessage;
+    expect(
+      shellInputsSince([tool(3, 'third'), tool(1, 'first'), tool(2, 'second')], new Date(0))
+    ).toEqual(['first', 'second', 'third']);
+  });
 });
