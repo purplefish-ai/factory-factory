@@ -182,23 +182,32 @@ only if all hold:
 - every linked PR is merged or closed, or the workspace is in the board's Done
   column (which also holds idle workspaces) with no PR;
 - no uncommitted or unpushed changes, read fresh from Git, never from cached
-  stats. "Unpushed" means `HEAD` reaches commits no remote-tracking ref reaches;
-  a repository with no remote counts as unpushed, and a failed Git read excludes
-  the workspace. Both err toward keeping it;
-- idle longer than a threshold (default: 14 days; the user can pass another).
+  stats. "Unpushed" means `HEAD` reaches commits no remote-tracking ref reaches,
+  unless `HEAD` is the recorded head of a merged PR or an ancestor of it (a
+  squash merge whose remote branch was deleted). A repository with no remote
+  counts as unpushed, and a failed Git read excludes the workspace. Both err
+  toward keeping it. Submodule changes count; ignored files are not checked and
+  are removed by any archive, which the evidence says;
+- idle longer than a threshold (default: 14 days, at least 1; the user can pass
+  another).
 
 Each result lists which conditions held, so the user can see why. Paging uses
 the same key-based cursor as `cos_list_workspaces`.
 
 **Confirmation flow.** `cos_propose_archive` returns the chosen ids with their
-evidence and renders a widget; nothing is stored. The model drafts, and only the
-user's click commits. A stored draft would add nothing, because the click
-re-checks everything, and it would need a new table with all its registry,
-backup and migration steps. The widget's Archive button calls a trusted-local
-procedure that takes only ids and the idle threshold, not a grant: ids are
-requests, not authority, because the procedure:
+evidence and renders a widget; nothing is stored. The widget displays only what
+a read-only query returns for those ids (each workspace's current name, project
+and evidence), never names from the transcript, and it accepts results only from
+this app's own MCP server. The model drafts, and only the user's click commits.
+A stored draft would add nothing, because the click re-checks everything, and it
+would need a new table with all its registry, backup and migration steps. The
+widget's Archive button calls a trusted-local procedure that takes only ids and
+the idle threshold, not a grant: ids are requests, not authority, because the
+procedure:
 
-1. re-evaluates the rule for each id at click time (state may have changed);
+1. re-evaluates the rule for each id at click time (state may have changed),
+   inside the same concurrency slot as that id's archive, so nothing changes
+   unseen between the check and the archive;
 2. skips any that no longer qualify, reporting why;
 3. groups the rest by project and calls the existing `archiveWorkspace`, with
    the same bounded concurrency `archiveMany` uses;
