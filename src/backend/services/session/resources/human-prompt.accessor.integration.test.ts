@@ -474,21 +474,24 @@ it('rebinds an unused conversation once after restart and keeps the queue intact
   expect(await afterRollover(3)).toBeTruthy();
 });
 
-it('ignores a startup failure from before a queued edit', async () => {
-  await prepare(['first']);
-  const stale = await queuedHead();
-  expect(await editQueuedPrompts(sessionId, Date.now() + 1000, { planModeEnabled: true })).toBe(
-    true
-  );
-  const before = await sessionAuthority(db.prisma, sessionId);
-  expect(await deferDelivery(sessionId, stale, 'missing')).toBeUndefined();
-  expect(await sessionAuthority(db.prisma, sessionId)).toEqual(before);
-  expect(await readSubmission(db.prisma, { sessionId, messageId: 'first' })).toMatchObject({
-    revision: 1,
-    retryAt: null,
-    disposition: 'queued',
-  });
-});
+it.each(['startup', 'missing'] as const)(
+  'ignores a stale %s failure after a queued edit',
+  async (code) => {
+    await prepare(['first']);
+    const stale = await queuedHead();
+    expect(await editQueuedPrompts(sessionId, Date.now() + 1000, { planModeEnabled: true })).toBe(
+      true
+    );
+    const before = await sessionAuthority(db.prisma, sessionId);
+    expect(await deferDelivery(sessionId, stale, code)).toBeUndefined();
+    expect(await sessionAuthority(db.prisma, sessionId)).toEqual(before);
+    expect(await readSubmission(db.prisma, { sessionId, messageId: 'first' })).toMatchObject({
+      revision: 1,
+      retryAt: null,
+      disposition: 'queued',
+    });
+  }
+);
 
 it('retries a gate refusal only at the revision released by that attempt', async () => {
   const call = await prepare(['first']);
