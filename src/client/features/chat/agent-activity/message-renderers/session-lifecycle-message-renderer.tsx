@@ -9,6 +9,7 @@ import {
 import { IconButton } from '@/client/components/icon-button';
 import { StatusCallout } from '@/client/components/status-callout';
 import { Timestamp } from '@/client/components/timestamp';
+import type { DisplayLifecycle } from '@/client/features/chat/repeated-errors';
 import type { AgentMessage } from '@/lib/chat-protocol';
 import { cn } from '@/lib/utils';
 
@@ -36,10 +37,12 @@ function LifecycleTime({ timestamp, className }: { timestamp: string; className?
 function ErrorLifecycleRow({
   text,
   timestamp,
+  repeats,
   className,
 }: {
   text: string;
   timestamp: string;
+  repeats?: DisplayLifecycle['repeats'];
   className?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -55,7 +58,8 @@ function ErrorLifecycleRow({
         className={cn('my-2', className)}
         action={
           <>
-            <LifecycleTime timestamp={timestamp} />
+            {repeats && <span className="text-xs tabular-nums">×{repeats.count}</span>}
+            <LifecycleTime timestamp={repeats?.lastAt ?? timestamp} />
             {expanded && (
               <CopyButton
                 display="icon"
@@ -80,8 +84,24 @@ function ErrorLifecycleRow({
       >
         {!expanded && (
           <p className="truncate" title={text}>
-            {text}
+            {text === 'Turn stopped: the provider returned an error.' ? 'Turn failed' : text}
           </p>
+        )}
+        {expanded && repeats && (
+          <div className="text-xs">
+            <p>
+              First <Timestamp value={timestamp} format="datetime" precision="second" /> · Last{' '}
+              <Timestamp value={repeats.lastAt} format="datetime" precision="second" />
+            </p>
+            <ol aria-label="Error occurrences" className="mt-1 max-h-32 overflow-y-auto">
+              {repeats.occurrences.map(({ eventId, timestamp: at }) => (
+                <li key={eventId} className="break-all">
+                  <Timestamp value={at} format="datetime" precision="second" title={at} />{' '}
+                  <code>{eventId}</code>
+                </li>
+              ))}
+            </ol>
+          </div>
         )}
         <DisclosureContent asChild>
           <p className="max-h-80 overflow-y-auto rounded-sm whitespace-pre-wrap focus-ring">
@@ -101,12 +121,13 @@ export function SessionLifecycleMessageRenderer({
     return null;
   }
 
-  const { lifecycle } = message;
+  const lifecycle: DisplayLifecycle = message.lifecycle;
   if (ERROR_REASONS.has(lifecycle.reason)) {
     return (
       <ErrorLifecycleRow
         text={lifecycle.message}
         timestamp={lifecycle.timestamp}
+        repeats={lifecycle.repeats}
         className={className}
       />
     );

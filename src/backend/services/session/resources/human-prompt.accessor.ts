@@ -9,6 +9,14 @@ import { type PromptRecovery, promptRecoverySchema } from '@/shared/schemas/prom
 import { sessionLaunchSettingsSchema } from '@/shared/session-launch';
 import { AttachmentSchema, ChatSettingsSchema } from '@/shared/websocket/chat-message.schema';
 import { type AgentSession, type HumanSubmission, Prisma } from '@prisma-gen/client';
+import {
+  cancelledFailure,
+  nextFailure,
+  readDeliveryHead,
+  settledFailure,
+  retryFailure,
+  isDeliveryHold,
+} from './prompt-delivery';
 
 type Tx = Prisma.TransactionClient;
 type Key = { sessionId: string; messageId: string };
@@ -327,10 +335,17 @@ export async function revoke(
   }
   const prior = await sessionAuthority(tx, sessionId);
   const generation = randomUUID();
-  const hold = reason === 'stop' && prior.hold ? prior.hold : reason;
+  const hold = reason === 'stop' && prior.hold && !isDeliveryHold(prior.hold) ? prior.hold : reason;
   await tx.promptAuthority.update({
     where: { sessionId },
-    data: { generation, hold, revision: { increment: 1 } },
+    data: {
+      generation,
+      hold,
+      revision: { increment: 1 },
+      unusedProviderSessionId: null,
+      replacementRevision: null,
+      deliveryFailure: Prisma.DbNull,
+    },
   });
   if (reason !== 'stop' && reason !== 'delete') {
     // Keep a still-claimed submission eligible for a later proven refusal
@@ -393,9 +408,16 @@ export function cancelPrompt(key: Key, revision: number) {
       const current = await readSubmission(tx, key);
       return current?.disposition === 'claimed' ? 'already_started' : 'stale';
     }
+    const current = await sessionAuthority(tx, key.sessionId);
     await tx.promptAuthority.update({
       where: { sessionId: key.sessionId },
-      data: { revision: { increment: 1 } },
+      data: {
+        revision: { increment: 1 },
+        ...(cancelledFailure(current.deliveryFailure, key.messageId) && {
+          ...(isDeliveryHold(current.hold) && { hold: null }),
+          deliveryFailure: Prisma.DbNull,
+        }),
+      },
     });
     return 'cancelled';
   });
@@ -762,12 +784,12 @@ export async function arm(
   return id;
 }
 
-export async function observe(attemptId: string, evidence: DeliveryEvidence): Promise<void> {
+export async function observe(attemptId: string, evidence: DeliveryEvidence) {
   const { sessionId, kind, source } = evidence;
   if (kind === 'unknown') {
     return;
   } // The pre-send transaction already reserved this state.
-  await promptTransaction(async (tx) => {
+  return promptTransaction(async (tx) => {
     const attempt = await tx.promptAttempt.findUnique({
       where: { sessionId_id: { sessionId, id: attemptId } },
     });
@@ -796,7 +818,8 @@ export async function observe(attemptId: string, evidence: DeliveryEvidence): Pr
         data: { disposition: 'cancelled', revision: { increment: 1 } },
       });
     }
-    await tx.humanSubmission.updateMany({
+    const updatedRows = await tx.humanSubmission.updateManyAndReturn({
+      select: { messageId: true, revision: true, generation: true },
       where: { sessionId, attemptId, disposition: 'claimed' },
       data: {
         disposition: unsent ? 'queued' : 'settled',
@@ -805,7 +828,18 @@ export async function observe(attemptId: string, evidence: DeliveryEvidence): Pr
         revision: { increment: 1 },
       },
     });
-    await tx.promptAuthority.update({ where: { sessionId }, data: { revision: { increment: 1 } } });
+    const authority = await tx.promptAuthority.findUniqueOrThrow({ where: { sessionId } });
+    await tx.promptAuthority.update({
+      where: { sessionId },
+      data: {
+        revision: { increment: 1 },
+        ...(!unsent && {
+          unusedProviderSessionId: null,
+          deliveryFailure: settledFailure(authority.deliveryFailure, attempt.members),
+        }),
+      },
+    });
+    return unsent ? updatedRows : undefined;
   });
 }
 
@@ -823,4 +857,128 @@ export function recordPreparationFailure(key: Key, revision: number, retryAt: Da
     }
     return result.count === 1;
   });
+}
+
+/** Only an unchanged, unclaimed queue head is eligible for a safe retry. */
+export function deferDelivery(
+  sessionId: string,
+  message: QueuedMessage,
+  code: 'missing' | 'startup' | 'delivery'
+) {
+  return prisma.$transaction(async (tx) => {
+    const current = await readDeliveryHead(tx, sessionId, message);
+    if (!current) {
+      return;
+    }
+    const { head, prior } = current;
+    const { failure, delay } = nextFailure(prior, message.id, code);
+    await tx.humanSubmission.update({
+      where: { sequence: head.sequence, revision: head.revision, disposition: 'queued' },
+      data: { retryAt: delay ? new Date(Date.now() + delay) : null },
+    });
+    await tx.promptAuthority.update({
+      where: { sessionId },
+      data: {
+        hold: failure.state === 'paused' ? code : null,
+        revision: { increment: 1 },
+        replacementRevision: null,
+        deliveryFailure: failure,
+      },
+    });
+    return { delay, count: failure.count };
+  });
+}
+
+// Only the adapter creating a brand-new conversation can grant this proof.
+// A resumed conversation or a call outside the durable ledger invalidates it.
+export async function recordConversation(
+  sessionId: string,
+  unusedProviderSessionId: string | null,
+  tx: Tx = prisma
+) {
+  await tx.promptAuthority.updateMany({
+    where: {
+      sessionId,
+      ...(unusedProviderSessionId ? { session: { providerSessionId: null } } : {}),
+    },
+    data: { unusedProviderSessionId },
+  });
+}
+
+export async function replacementPermission(tx: Tx, sessionId: string, providerSessionId: string) {
+  const authority = await tx.promptAuthority.findUnique({
+    where: {
+      sessionId,
+      hold: null,
+      session: { providerSessionId },
+      submissions: { some: { disposition: 'queued' }, none: { disposition: 'claimed' } },
+      attempts: { none: { outcome: 'unknown', decision: null } },
+    },
+    include: { session: true },
+  });
+  if (
+    !authority ||
+    !(await reviewPromptBindings(tx, sessionId, promptBinding(authority.session)))
+  ) {
+    return null;
+  }
+  if (authority.replacementRevision === authority.revision) {
+    return { reason: 'requested' as const, revision: authority.revision };
+  }
+  if (
+    authority.unusedProviderSessionId !== providerSessionId ||
+    (await tx.promptAttempt.findFirst({
+      where: { sessionId, outcome: { not: 'unsent' } },
+      select: { id: true },
+    }))
+  ) {
+    return null;
+  }
+  return { reason: 'unused' as const, revision: authority.revision };
+}
+
+export function checkReplacement(sessionId: string, providerSessionId: string) {
+  return prisma.$transaction((tx) => replacementPermission(tx, sessionId, providerSessionId));
+}
+
+export async function rebindWaitingPrompts(tx: Tx, sessionId: string) {
+  const session = await tx.agentSession.findUniqueOrThrow({ where: { id: sessionId } });
+  await tx.humanSubmission.updateMany({
+    where: { sessionId, disposition: 'queued' },
+    data: { binding: promptBinding(session), retryAt: null, revision: { increment: 1 } },
+  });
+  // A second missing ID must pause, even if the replacement was never used.
+  await tx.promptAuthority.update({
+    where: { sessionId },
+    data: { unusedProviderSessionId: null, replacementRevision: null, revision: { increment: 1 } },
+  });
+}
+
+export async function resumeDelivery(
+  tx: Tx,
+  input: { sessionId: string; generation: string; revision: number; startNew?: boolean }
+) {
+  const { startNew, ...where } = input;
+  const authority = await tx.promptAuthority.findUnique({ where });
+  if (!authority?.hold) {
+    return 'stale' as const;
+  }
+  if (
+    !isDeliveryHold(authority.hold) ||
+    (startNew && authority.hold !== 'missing') ||
+    !(await reviewPromptBindings(tx, input.sessionId))
+  ) {
+    return 'blocked' as const;
+  }
+
+  await tx.promptAuthority.update({
+    where,
+    data: {
+      hold: null,
+      revision: { increment: 1 },
+      replacementRevision: startNew ? input.revision + 1 : null,
+      deliveryFailure: retryFailure(authority.deliveryFailure),
+    },
+  });
+  return 'resolved' as const;
 }

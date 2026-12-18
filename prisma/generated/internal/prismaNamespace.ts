@@ -4904,7 +4904,10 @@ export const PromptAuthorityScalarFieldEnum = {
   sessionId: 'sessionId',
   generation: 'generation',
   revision: 'revision',
-  hold: 'hold'
+  hold: 'hold',
+  unusedProviderSessionId: 'unusedProviderSessionId',
+  replacementRevision: 'replacementRevision',
+  deliveryFailure: 'deliveryFailure'
 } as const
 
 export type PromptAuthorityScalarFieldEnum = (typeof PromptAuthorityScalarFieldEnum)[keyof typeof PromptAuthorityScalarFieldEnum]

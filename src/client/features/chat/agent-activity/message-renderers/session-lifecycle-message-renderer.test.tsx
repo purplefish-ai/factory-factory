@@ -4,8 +4,9 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mergeRepeatedError } from '@/client/features/chat/repeated-errors';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import type { AgentMessage } from '@/lib/chat-protocol';
+import type { GroupedMessageItem, AgentMessage } from '@/lib/chat-protocol';
 import { SessionLifecycleMessageRenderer } from './session-lifecycle-message-renderer';
 
 function lifecycleMessage(
@@ -174,4 +175,99 @@ describe('SessionLifecycleMessageRenderer', () => {
     expect(row?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     root.unmount();
   });
+});
+
+it('keeps identical failures from different owners separate', () => {
+  const message = lifecycleMessage('PROVIDER_ERROR', 'Delivery failed');
+  const first = {
+    id: 'first',
+    source: 'agent' as const,
+    subagentId: 'a',
+    timestamp: message.lifecycle.timestamp,
+    order: 1,
+    message,
+  };
+  const next = { ...first, id: 'next', order: 2 };
+  expect(mergeRepeatedError([first], { ...next, subagentId: 'b' })).toBe(false);
+  expect(mergeRepeatedError([first], { ...next, source: 'user' })).toBe(false);
+  expect(mergeRepeatedError([first], { ...next, subagentId: undefined })).toBe(false);
+});
+
+it('collapses a live or replayed burst without changing its first key or source events', () => {
+  const first = lifecycleMessage('PROVIDER_ERROR', 'Delivery failed');
+  const messages: GroupedMessageItem[] = [
+    {
+      id: 'first',
+      source: 'agent',
+      timestamp: first.lifecycle.timestamp,
+      order: 1,
+      message: first,
+    },
+  ];
+  for (let count = 2; count <= 91; count++) {
+    const timestamp = new Date(Date.parse(first.lifecycle.timestamp) + count * 10).toISOString();
+    const event = {
+      ...first,
+      lifecycle: { ...first.lifecycle, timestamp, eventId: String(count) },
+    };
+    expect(
+      mergeRepeatedError(messages, {
+        id: String(count),
+        source: 'agent',
+        order: count,
+        timestamp,
+        message: event,
+      })
+    ).toBe(true);
+  }
+  expect(first.lifecycle).not.toHaveProperty('repeats');
+  expect(messages).toMatchObject([
+    {
+      id: 'first',
+      message: {
+        lifecycle: {
+          repeats: {
+            count: 91,
+            lastAt: new Date(Date.parse(first.lifecycle.timestamp) + 910).toISOString(),
+          },
+        },
+      },
+    },
+  ]);
+  const row = messages[0];
+  if (!row || !('message' in row) || !row.message) {
+    throw new Error('Missing row');
+  }
+  const message = row.message;
+  expect(
+    mergeRepeatedError(messages, {
+      id: 'different',
+      source: 'agent',
+      order: 92,
+      timestamp: first.lifecycle.timestamp,
+      message: lifecycleMessage('PROVIDER_ERROR', 'Other error'),
+    })
+  ).toBe(false);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  flushSync(() =>
+    root.render(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(SessionLifecycleMessageRenderer, { message })
+      )
+    )
+  );
+  expect(container.textContent).toContain('×91');
+  flushSync(() => container.querySelector('button')?.click());
+  expect(container.textContent).toContain('First');
+  expect(container.textContent).toContain('Last');
+  const occurrences = container.querySelectorAll('[aria-label="Error occurrences"] li');
+  expect(occurrences).toHaveLength(91);
+  expect(occurrences[44]?.querySelector('code')?.textContent).toBe('45');
+  expect(occurrences[44]?.querySelector('time')?.dateTime).toBe(
+    new Date(Date.parse(first.lifecycle.timestamp) + 450).toISOString()
+  );
+  root.unmount();
 });

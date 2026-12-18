@@ -1,9 +1,13 @@
 import { createLogger } from '@/backend/services/logger.service';
-import { recordPreparationFailure } from '@/backend/services/session/resources/human-prompt.accessor';
+import {
+  recordPreparationFailure,
+  deferDelivery,
+} from '@/backend/services/session/resources/human-prompt.accessor';
 import { PermanentAttachmentError } from '@/backend/services/session/service/attachments/attachment-processing';
 import type { SessionCallerGuard } from '@/backend/services/session/service/bridges';
 import { createPRDeliveryBlockedError } from '@/backend/services/session/service/delivery/pr-delivery-failure';
 import type { NotificationDispatchClaim } from '@/backend/services/session/service/delivery/session-notification-delivery.service';
+import { PromptGateError } from '@/backend/services/session/service/errors/session-prompt-not-sent-error';
 import { sessionErrorMetadata } from '@/backend/services/session/service/logging/session-log-metadata';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import {
@@ -151,6 +155,7 @@ export async function dispatchCollectedBatch(input: {
   send(messages: QueuedMessage[]): Promise<void>;
   onError(message: QueuedMessage, error: unknown): void;
   onSuccess(): void;
+  scheduleRetry?(delay: number): void;
 }): Promise<'retry' | undefined> {
   const { messages } = input.batch;
   try {
@@ -182,6 +187,7 @@ export async function dispatchCollectedBatch(input: {
         // The durable reconciler retries an unchanged eligible head on its next
         // scan. Legacy onError would requeue even an uncertain provider call.
         logger.warn('Durable dispatch interrupted', {
+          ...(error instanceof PromptGateError && { gateReason: error.reason }),
           sessionId: input.sessionId,
           stopped,
           ...sessionErrorMetadata(error),
@@ -192,6 +198,20 @@ export async function dispatchCollectedBatch(input: {
           error,
           stopped ? 'cancelled' : 'failed'
         );
+        const first = messages.find((message) => message.durable);
+        if (!stopped && first && error instanceof PromptGateError) {
+          // A gate can fail before the claim or after it. In the latter case, only
+          // the revision released by this attempt is eligible, even if an edit races us.
+          const released = error.released?.find((row) => row.messageId === first.id);
+          const retry =
+            released && first.durable && released.generation === first.durable.generation
+              ? { ...first, durable: { ...first.durable, revision: released.revision } }
+              : first;
+          const failure = await deferDelivery(input.sessionId, retry, 'delivery');
+          if (failure?.delay) {
+            input.scheduleRetry?.(failure.delay);
+          }
+        }
         await refreshPrompts(input.sessionId);
         const queue = sessionDomainService.getQueueSnapshot(input.sessionId);
         if (input.isCurrent() && queue.length && messages.some((m, i) => m.id !== queue[i]?.id)) {

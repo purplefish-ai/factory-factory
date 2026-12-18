@@ -211,3 +211,16 @@ describe('provider identity lifecycle reconciliation', () => {
     expect(h.domain.getTranscriptSnapshot(h.event.sessionId)).toHaveLength(1);
   });
 });
+
+it('refuses automatic replacement if a transcript appeared during startup', async () => {
+  const h = harness();
+  await expect(
+    h.service.reconcile({
+      ...h.event,
+      outcome: { ...h.event.outcome, reason: 'unused', replacementRevision: 3 },
+    })
+  ).rejects.toThrow('Conversation unavailable');
+  expect(h.repository.rolloverProviderIdentity).not.toHaveBeenCalled();
+  expect(h.archive.persistClosedSession).not.toHaveBeenCalled();
+  expect(h.domain.getTranscriptSnapshot(h.event.sessionId)).toHaveLength(1);
+});

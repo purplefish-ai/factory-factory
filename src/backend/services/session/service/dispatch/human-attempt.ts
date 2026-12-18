@@ -15,7 +15,10 @@ import type { AcpPromptObservation } from '@/backend/services/session/service/ac
 import type { AcpPromptGuard } from '@/backend/services/session/service/acp/acp-runtime-manager';
 import { toAcpSessionId } from '@/backend/services/session/service/acp/acp-session-identity';
 import type { SessionCallerGuard } from '@/backend/services/session/service/bridges';
-import { SessionPromptNotSentError } from '@/backend/services/session/service/prompt/session-prompt-not-sent-error';
+import {
+  PromptGateError,
+  SessionPromptNotSentError,
+} from '@/backend/services/session/service/errors/session-prompt-not-sent-error';
 import {
   activePromptAttempts as active,
   isPromptAttemptActive,
@@ -33,9 +36,20 @@ import type {
 const logger = createLogger('human-attempt');
 
 export async function hasHumanHold(tx: Prisma.TransactionClient, sessionId: string) {
-  if (
-    (await tx.promptAuthority.findUnique({ where: { sessionId }, select: { hold: true } }))?.hold
-  ) {
+  const authority = await tx.promptAuthority.findUnique({
+    where: { sessionId },
+    select: {
+      hold: true,
+      submissions: {
+        where: { disposition: 'queued' },
+        orderBy: [{ position: 'asc' }, { sequence: 'asc' }],
+        take: 1,
+        select: { retryAt: true },
+      },
+    },
+  });
+  const retryAt = authority?.submissions[0]?.retryAt;
+  if (authority?.hold || (retryAt && retryAt.getTime() > Date.now())) {
     return true;
   }
   if (!(await reviewPromptBindings(tx, sessionId))) {
@@ -64,13 +78,22 @@ function createObservation(call: PreparedCall, assertCurrent: () => void): AcpPr
       | 'unsent'
       | 'unknown'
       | 'injected'
-      | 'promptRequired'
+      | 'promptRequired',
+    cause?: unknown
   ) => {
     try {
       if (kind !== 'unknown') {
         crashAt('before-human-attempt-settlement');
       }
-      await observe(attemptId, { sessionId, source, kind, retryAt: new Date(Date.now() + 1000) });
+      const released = await observe(attemptId, {
+        sessionId,
+        source,
+        kind,
+        retryAt: new Date(Date.now() + 1000),
+      });
+      if (cause instanceof PromptGateError) {
+        cause.released = released;
+      }
       const outcome =
         kind === 'unknown'
           ? 'unknown'
@@ -118,7 +141,7 @@ function createObservation(call: PreparedCall, assertCurrent: () => void): AcpPr
     },
     steeringOutcome: settle,
     ambiguous: () => settle('unknown'),
-    unsent: () => settle('unsent'),
+    unsent: (cause) => settle('unsent', cause),
     outcome: ({ result }) => settle(result),
   };
 }

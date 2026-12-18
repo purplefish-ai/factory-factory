@@ -12,8 +12,11 @@ import {
   promptTransaction,
   requiresExistingConversation,
   reviewPromptBindings,
+  checkReplacement,
+  recordConversation,
 } from '@/backend/services/session/resources/human-prompt.accessor';
 import { runtimeOwnerAccessor as records } from '@/backend/services/session/resources/runtime-owner.accessor';
+import { PromptGateError } from '@/backend/services/session/service/errors/session-prompt-not-sent-error';
 import { isPromptAttemptActive } from '@/backend/services/session/service/store/human-attempt-activity';
 import { assertPromptAuthority } from '@/backend/services/session/service/store/human-prompt-decisions';
 
@@ -138,9 +141,19 @@ export async function prepareRuntimeOwnership(owner: DataOwner) {
   return {
     id: owner.id,
     requiresExistingConversation,
-    preparePrompt: async (sessionId: string, runtimeId: string, steering: boolean) => {
+    checkReplacement,
+    recordConversation,
+    preparePrompt: async (
+      sessionId: string,
+      runtimeId: string,
+      steering: boolean,
+      tracked = false
+    ) => {
       const authority = await promptTransaction(async (tx) => {
         await reviewPromptBindings(tx, sessionId);
+        if (!tracked) {
+          await recordConversation(sessionId, null, tx);
+        }
         return tx.promptAuthority.findUnique({
           where: { sessionId },
           select: { generation: true },
@@ -152,22 +165,28 @@ export async function prepareRuntimeOwnership(owner: DataOwner) {
           assertPromptAuthority(sessionId, authority.generation);
         }
         const rows = records.readPromptGate(owner.databasePath, sessionId);
-        if (
-          rows[0]?.generation !== authority?.generation ||
-          (attemptId !== undefined && !rows.some((row) => row.id === attemptId)) ||
-          rows.some(
-            (item) =>
-              item.hold !== null ||
-              (item.id !== null &&
-                !(
-                  typeof item.id === 'string' &&
-                  isPromptAttemptActive(item.id) &&
-                  item.runtimeId === runtimeId &&
-                  (item.id === attemptId || (steering && item.mode === 'turn'))
-                ))
-          )
-        ) {
-          throw new Error('Prompt delivery needs review.');
+        if (rows[0]?.generation !== authority?.generation) {
+          throw new PromptGateError('generation');
+        }
+        if (attemptId !== undefined && !rows.some((row) => row.id === attemptId)) {
+          throw new PromptGateError('missing-attempt');
+        }
+        for (const item of rows) {
+          if (item.hold !== null) {
+            throw new PromptGateError('hold');
+          }
+          if (item.id === null) {
+            continue;
+          }
+          if (typeof item.id !== 'string' || !isPromptAttemptActive(item.id)) {
+            throw new PromptGateError('inactive-attempt');
+          }
+          if (item.runtimeId !== runtimeId) {
+            throw new PromptGateError('runtime');
+          }
+          if (item.id !== attemptId && !(steering && item.mode === 'turn')) {
+            throw new PromptGateError('other-attempt');
+          }
         }
       };
     },

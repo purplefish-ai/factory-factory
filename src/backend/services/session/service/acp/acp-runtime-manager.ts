@@ -346,7 +346,12 @@ export class AcpRuntimeManager {
     let observation: AcpPromptObservation | undefined;
     const checkAuthority =
       identity && this.dataOwner
-        ? await this.dataOwner.preparePrompt(sessionId, identity.runtimeIncarnationId, false)
+        ? await this.dataOwner.preparePrompt(
+            sessionId,
+            identity.runtimeIncarnationId,
+            false,
+            !!guard?.observePrompt
+          )
         : undefined;
     const assertCurrent = () => {
       identity?.assertCurrent();
@@ -438,7 +443,12 @@ export class AcpRuntimeManager {
       const checkAuthority =
         identity && this.dataOwner
           ? await this.dataOwner
-              .preparePrompt(sessionId, identity.runtimeIncarnationId, true)
+              .preparePrompt(
+                sessionId,
+                identity.runtimeIncarnationId,
+                true,
+                !!options?.observePrompt
+              )
               .catch((error) => {
                 throw notSent(error);
               })

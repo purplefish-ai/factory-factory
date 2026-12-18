@@ -22,6 +22,8 @@ import {
   createAcpResumeError,
   getAcpErrorLogDetails,
   isAcpSessionInUseError,
+  isMissingConversation,
+  MissingConversationError,
 } from './acp-runtime-errors';
 import type {
   AcpRuntimeEvent,
@@ -504,18 +506,29 @@ export class AcpClientFactory {
     // Guard the adapter fallback itself. Ordinary human turns retain their normal
     // startup configuration even when this conversation must already exist.
     const bound = await this.dataOwner?.requiresExistingConversation(sessionId);
-    const resumed = await this.tryLoadStoredSession(
-      connection,
-      sessionId,
-      bound ? { ...options, resumePolicy: 'require_existing' } : options,
-      agentCapabilities,
-      mcpServers
-    );
-    if (resumed) {
-      return { ...resumed, outcome: { kind: 'resumed' } };
+    const replacement = bound
+      ? await this.replacementForQueue(sessionId, options, agentCapabilities)
+      : null;
+    if (replacement?.reason !== 'requested') {
+      const resumed = await this.tryLoadStoredSession(
+        connection,
+        sessionId,
+        bound ? { ...options, resumePolicy: 'require_existing' } : options,
+        agentCapabilities,
+        mcpServers
+      ).catch((error: unknown) => {
+        if (replacement && error instanceof MissingConversationError) {
+          return null;
+        }
+        throw error;
+      });
+      if (resumed) {
+        await this.dataOwner?.recordConversation?.(sessionId, null);
+        return { ...resumed, outcome: { kind: 'resumed' } };
+      }
     }
 
-    if (bound || options.resumePolicy === 'require_existing') {
+    if ((bound && !replacement) || options.resumePolicy === 'require_existing') {
       throw new Error('Cannot restore the existing provider conversation');
     }
     if (browseOnly) {
@@ -526,13 +539,16 @@ export class AcpClientFactory {
       );
     }
 
-    if (storedId && options.provider === 'CODEX') {
+    if (storedId && options.provider === 'CODEX' && !replacement) {
       throw new Error('Codex does not support restoring the saved conversation');
     }
     if (storedId) {
       discardFailedResumeReplay?.();
     }
     const sessionResult = await connection.newSession({ cwd: options.workingDir, mcpServers });
+    if (!storedId && !browseOnly) {
+      await this.dataOwner?.recordConversation?.(sessionId, sessionResult.sessionId);
+    }
     logger.info('ACP session created', {
       sessionId,
       providerSessionId: sessionResult.sessionId,
@@ -543,11 +559,37 @@ export class AcpClientFactory {
         ? {
             kind: 'resume_fallback',
             previousProviderSessionId: storedId,
-            reason: agentCapabilities.loadSession === true ? 'load_failed' : 'load_unsupported',
+            ...(replacement
+              ? { reason: replacement.reason, replacementRevision: replacement.revision }
+              : {
+                  reason:
+                    agentCapabilities.loadSession === true ? 'load_failed' : 'load_unsupported',
+                }),
           }
         : { kind: 'new' },
       configOptions: requireSessionConfigOptions(options.provider, 'newSession', sessionResult),
     };
+  }
+
+  private async replacementForQueue(
+    sessionId: string,
+    options: AcpClientOptions,
+    capabilities: Record<string, unknown>
+  ) {
+    if (
+      !options.resumeProviderSessionId ||
+      options.purpose === 'browse' ||
+      options.resumePolicy === 'require_existing'
+    ) {
+      return null;
+    }
+    const permission = await this.dataOwner?.checkReplacement?.(
+      sessionId,
+      options.resumeProviderSessionId
+    );
+    return permission?.reason === 'requested' || capabilities.loadSession === true
+      ? permission
+      : null;
   }
 
   private async tryLoadStoredSession(
@@ -575,7 +617,9 @@ export class AcpClientFactory {
         mcpServers,
       });
     } catch (error) {
+      const missing = isMissingConversation(error, toAcpSessionId(options.provider, storedId));
       const requireExisting =
+        missing ||
         options.provider === 'CODEX' ||
         options.resumePolicy === 'require_existing' ||
         isAcpSessionInUseError(error);
@@ -591,6 +635,12 @@ export class AcpClientFactory {
           'Provider failed to restore this session for sub-agent browsing.',
           { cause: error }
         );
+      }
+      if (
+        missing &&
+        (options.provider === 'CLAUDE' || options.resumePolicy === 'require_existing')
+      ) {
+        throw new MissingConversationError(error);
       }
       if (requireExisting) {
         throw createAcpResumeError(options.provider, storedId, error);

@@ -185,6 +185,7 @@ export const sessionRouter = router({
   resumePrompts: publicProcedure
     .input(
       z.object({
+        startNew: z.boolean().optional(),
         sessionId: z.string().min(1),
         generation: z.string().min(1),
         revision: z.number().int().nonnegative(),

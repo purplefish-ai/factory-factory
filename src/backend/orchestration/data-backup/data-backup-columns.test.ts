@@ -191,6 +191,11 @@ const exportColumns: Record<string, ModelColumns> = {
       revision: exported(),
       hold: exported(),
       generation: excluded('Rotated at import.'),
+      unusedProviderSessionId: excluded(
+        'A restored session cannot prove the conversation was unused.'
+      ),
+      replacementRevision: excluded('A new conversation requires fresh consent after restore.'),
+      deliveryFailure: excluded('Restore replaces the local delivery pause with a restore hold.'),
     }
   ),
   PromptAttempt: model(

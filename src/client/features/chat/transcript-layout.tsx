@@ -10,6 +10,7 @@ import {
 } from '@/lib/chat-protocol';
 import { PR_EVENT_MESSAGE_ID_PREFIX } from '@/shared/pr-monitoring';
 import { GroupedMessageItemRenderer } from './agent-activity';
+import { mergeRepeatedError } from './repeated-errors';
 import { SessionActivityIndicator } from './session-activity-indicator';
 import { IdentifiedPlanPanels, TodoPanel } from './todo-panel';
 import type { TranscriptDisplayProps } from './transcript-display.types';
@@ -61,6 +62,9 @@ export function useTranscriptLayout(props: TranscriptDisplayProps, hasHeader: bo
       }
       if (isThinkingStart(item)) {
         lastThinkingMessageId = item.id;
+      }
+      if (mergeRepeatedError(messages, item)) {
+        continue;
       }
       messages.push(item);
       keys.push(item.id);

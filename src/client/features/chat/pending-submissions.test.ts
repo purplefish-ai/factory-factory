@@ -229,3 +229,28 @@ it('clears old drafts before publishing a storage scope change', async () => {
   expect(session.handoff).toBeUndefined();
   expect(data.has(frame.id)).toBe(true);
 });
+
+it('offers an explicit new conversation only for missing history and binds it to the displayed revision', async () => {
+  const { lookup, open, resume, sentQueueFrames } = fixture([]);
+  lookup.mockResolvedValue({ ...status, hold: 'missing' });
+  const session = open();
+  await session.refresh();
+  expect(resume).not.toHaveBeenCalled();
+  await session.view.startNew?.();
+  expect(resume).toHaveBeenCalledWith({
+    sessionId: 'session',
+    generation: 'current',
+    revision: 4,
+    startNew: true,
+  });
+  lookup.mockResolvedValue({ ...status, revision: 5, hold: 'delivery' });
+  await session.refresh();
+  expect(session.view.startNew).toBeUndefined();
+  await session.view.resume?.();
+  expect(resume).toHaveBeenLastCalledWith({
+    sessionId: 'session',
+    generation: 'current',
+    revision: 5,
+  });
+  expect(sentQueueFrames).toEqual([]);
+});

@@ -20,6 +20,8 @@ export interface PromptReview {
   missing: QueueMessageInput[];
   busy: boolean;
   error?: string;
+  failure?: PromptStatus['failure'];
+  startNew?: () => Promise<void>;
   resume?: () => Promise<void>;
   decide(attempt: Attempt, action: Decision): Promise<void>;
   replace(id: string): Promise<void>;
@@ -31,6 +33,7 @@ interface Options {
   store: PendingStore;
   lookup(input: { sessionId: string; messageIds: string[] }): Promise<unknown>;
   resume(input: {
+    startNew?: boolean;
     sessionId: string;
     generation: string;
     revision: number;
@@ -188,6 +191,8 @@ export class PendingSession {
         this.publish({
           attempts: [],
           hold: null,
+          failure: undefined,
+          startNew: undefined,
           resume: undefined,
           missing: [],
           error: 'The signed-in user changed. Checking this session again.',
@@ -222,15 +227,29 @@ export class PendingSession {
       }
       const { hold, generation, revision } = status;
       const resume =
-        hold === 'restore' ||
-        hold === 'archive' ||
-        hold === 'authority' ||
-        hold === 'interrupted-stop'
+        hold &&
+        [
+          'delivery',
+          'startup',
+          'missing',
+          'restore',
+          'archive',
+          'authority',
+          'interrupted-stop',
+        ].includes(hold)
           ? () => this.act(() => this.options.resume({ sessionId, generation, revision }))
           : undefined;
       this.publish({
         hold,
         resume,
+        failure: status.failure,
+        startNew:
+          hold === 'missing'
+            ? () =>
+                this.act(() =>
+                  this.options.resume({ sessionId, generation, revision, startNew: true })
+                )
+            : undefined,
         decide: (attempt, action) => this.decide(attempt, action, generation),
         attempts: status.attempts,
         missing,
@@ -247,6 +266,8 @@ export class PendingSession {
         this.publish({
           attempts: [],
           hold: null,
+          failure: undefined,
+          startNew: undefined,
           resume: undefined,
           missing: [],
           error: 'Sign in again to send messages.',

@@ -51,6 +51,17 @@ export function stampPromptSnapshot(copy: string) {
   withSnapshotDatabase(copy, (db) => {
     removePendingInstructions(db);
     if (hasPromptTables(db)) {
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM pragma_table_info('PromptAuthority') WHERE name='unusedProviderSessionId'"
+          )
+          .get()
+      ) {
+        db.exec(
+          'UPDATE PromptAuthority SET unusedProviderSessionId=NULL, replacementRevision=NULL, deliveryFailure=NULL'
+        );
+      }
       db.exec(
         "UPDATE PromptAuthority SET hold=CASE WHEN hold='archive' THEN 'snapshot_archive' ELSE 'snapshot' END"
       );

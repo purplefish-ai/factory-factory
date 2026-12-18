@@ -16,6 +16,11 @@ import {
   admit,
   readSubmission,
   sessionAuthority,
+  checkReplacement,
+  deferDelivery,
+  editQueuedPrompts,
+  recordConversation,
+  resumeDelivery,
 } from './human-prompt.accessor';
 
 vi.mock('@/backend/db', () => ({
@@ -408,5 +413,153 @@ it('ignores stale provider evidence after restore removes the original source', 
   expect(await db.prisma.promptAttempt.findFirst()).toMatchObject({
     outcome: 'unknown',
     runtimeId: 'retired',
+  });
+});
+
+async function queuedHead() {
+  const head = await readSubmission(db.prisma, { sessionId, messageId: 'first' });
+  if (!head) {
+    throw new Error('Expected a queued message');
+  }
+  return head.message;
+}
+
+it('rebinds an unused conversation once after restart and keeps the queue intact', async () => {
+  await db.prisma.agentSession.update({
+    where: { id: sessionId },
+    data: { providerSessionId: null },
+  });
+  const call = await prepare(['first', 'second']);
+  await recordConversation(sessionId, 'sess_conversation');
+  const initial = await sessions.update(sessionId, { providerSessionId: 'sess_conversation' });
+  const attempt = await claim(call);
+  if (!attempt) {
+    throw new Error('Expected a claim');
+  }
+  expect(await checkReplacement(sessionId, 'sess_conversation')).toBeNull();
+  await observe(attempt, { sessionId, source, kind: 'unsent', retryAt: new Date() });
+  await db.prisma.$disconnect();
+  const permission = await checkReplacement(sessionId, 'sess_conversation');
+  expect(permission?.reason).toBe('unused');
+  const rollover = {
+    previousProviderSessionId: 'sess_conversation',
+    providerSessionId: 'replacement',
+    expectedUpdatedAt: initial.updatedAt,
+    expectedProviderMetadata: initial.providerMetadata,
+    providerMetadata: {},
+    replacementRevision: permission?.revision,
+  };
+  expect(
+    await sessions.rolloverProviderIdentity(sessionId, { ...rollover, replacementRevision: 0 })
+  ).toBe(0);
+  expect(await sessions.rolloverProviderIdentity(sessionId, rollover)).toBe(1);
+  expect(await checkReplacement(sessionId, 'replacement')).toBeNull();
+  const rows = await db.prisma.humanSubmission.findMany({ orderBy: { position: 'asc' } });
+  expect(rows.map((row) => row.messageId)).toEqual(['first', 'second']);
+  for (const row of rows) {
+    expect(row).toMatchObject({
+      binding: { providerSessionId: 'replacement' },
+      revision: 3,
+      disposition: 'queued',
+      retryAt: null,
+    });
+  }
+  const afterRollover = (revision: number) =>
+    claim({
+      ...call,
+      source: { ...source, providerSessionId: 'replacement' },
+      members: call.members.map((m) => ({ ...m, revision })),
+    });
+  expect(await afterRollover(2)).toBeNull();
+  expect(await afterRollover(3)).toBeTruthy();
+});
+
+it.each(['startup', 'missing'] as const)(
+  'ignores a stale %s failure after a queued edit',
+  async (code) => {
+    await prepare(['first']);
+    const stale = await queuedHead();
+    expect(await editQueuedPrompts(sessionId, Date.now() + 1000, { planModeEnabled: true })).toBe(
+      true
+    );
+    const before = await sessionAuthority(db.prisma, sessionId);
+    expect(await deferDelivery(sessionId, stale, code)).toBeUndefined();
+    expect(await sessionAuthority(db.prisma, sessionId)).toEqual(before);
+    expect(await readSubmission(db.prisma, { sessionId, messageId: 'first' })).toMatchObject({
+      revision: 1,
+      retryAt: null,
+      disposition: 'queued',
+    });
+  }
+);
+
+it('retries a gate refusal only at the revision released by that attempt', async () => {
+  const call = await prepare(['first']);
+  const original = await queuedHead();
+  const attemptId = await claim(call);
+  const released = await observe(attemptId!, {
+    sessionId,
+    source,
+    kind: 'unsent',
+    retryAt: new Date(),
+  });
+  expect(released).toEqual([{ messageId: 'first', revision: 2, generation: call.generation }]);
+  expect(await deferDelivery(sessionId, original, 'delivery')).toBeUndefined();
+  const current = await queuedHead();
+  expect(current.durable?.revision).toBe(released?.[0]?.revision);
+  expect(await deferDelivery(sessionId, current, 'delivery')).toEqual({ delay: 1000, count: 1 });
+  await editQueuedPrompts(sessionId, Date.now() + 1000, { planModeEnabled: true });
+  expect(await deferDelivery(sessionId, current, 'delivery')).toBeUndefined();
+});
+
+it('pauses a missing conversation until a current explicit choice and never moves uncertain work', async () => {
+  const call = await prepare(['first']);
+  const head = await queuedHead();
+  expect(await checkReplacement(sessionId, 'sess_conversation')).toBeNull();
+  expect(await deferDelivery(sessionId, head, 'missing')).toEqual({ delay: null, count: 1 });
+  const { revision, generation, hold } = await sessionAuthority(db.prisma, sessionId);
+  expect(hold).toBe('missing');
+  expect(await claim(call)).toBeNull();
+  const action = { sessionId, generation, revision, startNew: true };
+  expect(await db.prisma.$transaction((tx) => resumeDelivery(tx, { ...action, revision: 0 }))).toBe(
+    'stale'
+  );
+  expect(await db.prisma.$transaction((tx) => resumeDelivery(tx, action))).toBe('resolved');
+  expect(await checkReplacement(sessionId, 'sess_conversation')).toEqual({
+    reason: 'requested',
+    revision: revision + 1,
+  });
+  const attempt = await claim(call);
+  expect(attempt).toBeTruthy();
+  expect(await deferDelivery(sessionId, head, 'missing')).toBeUndefined();
+  expect(await checkReplacement(sessionId, 'sess_conversation')).toBeNull();
+});
+
+it('backs off before a durable pause and reports recovery on receipt', async () => {
+  const call = await prepare(['first']);
+  const head = await queuedHead();
+  for (const delay of [1000, 2000, null]) {
+    expect(await deferDelivery(sessionId, head, 'delivery')).toMatchObject({ delay });
+    expect(await claim(call)).toBeNull();
+  }
+  await db.prisma.$disconnect();
+  const { revision, generation, hold, deliveryFailure } = await sessionAuthority(
+    db.prisma,
+    sessionId
+  );
+  expect(hold).toBe('delivery');
+  expect(deliveryFailure).toMatchObject({ count: 3, state: 'paused' });
+  const action = { sessionId, generation, revision };
+  expect(
+    await db.prisma.$transaction((tx) => resumeDelivery(tx, { ...action, startNew: true }))
+  ).toBe('blocked');
+  expect(await db.prisma.$transaction((tx) => resumeDelivery(tx, action))).toBe('resolved');
+  const attempt = await claim(call);
+  if (!attempt) {
+    throw new Error('Expected a claim');
+  }
+  await observe(attempt, { sessionId, source, kind: 'COMPLETED' });
+  expect((await sessionAuthority(db.prisma, sessionId)).deliveryFailure).toMatchObject({
+    state: 'recovered',
   });
 });

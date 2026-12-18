@@ -6,10 +6,16 @@ export interface RuntimeOwnership {
   id: string;
   assertCurrent(): void;
   requiresExistingConversation(sessionId: string): Promise<boolean>;
+  recordConversation?(sessionId: string, unusedProviderSessionId: string | null): Promise<void>;
+  checkReplacement?(
+    sessionId: string,
+    providerSessionId: string
+  ): Promise<{ reason: 'unused' | 'requested'; revision: number } | null>;
   preparePrompt(
     sessionId: string,
     runtimeId: string,
-    steering: boolean
+    steering: boolean,
+    tracked?: boolean
   ): Promise<(attemptId?: string) => void>;
   ensureExclusive(sessionId: string): Promise<'available' | 'busy' | 'unverified'>;
   reserve(

@@ -1,6 +1,5 @@
 import { WorkspaceInitFenceError } from '@/backend/lib/workspace-init-fence-error';
 import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
-/** Queue execution and dispatch fencing for session messages. */
 import { createLogger } from '@/backend/services/logger.service';
 import { recordPreparationFailure } from '@/backend/services/session/resources/human-prompt.accessor';
 import type { AcpProcessHandle } from '@/backend/services/session/service/acp';
@@ -10,16 +9,16 @@ import type { SessionInitPolicyBridge } from '@/backend/services/session/service
 import type { SessionCallerGuard } from '@/backend/services/session/service/bridges';
 import { sessionDataService } from '@/backend/services/session/service/data/session-data.service';
 import { createPRDeliveryBlockedError } from '@/backend/services/session/service/delivery/pr-delivery-failure';
+import { SessionPromptNotSentError } from '@/backend/services/session/service/errors/session-prompt-not-sent-error';
 import {
   isTurnAlreadyInProgressError,
   toErrorMessage,
 } from '@/backend/services/session/service/errors/session.error-message';
 import { EventSessionFenceError } from '@/backend/services/session/service/event-agent/event-session-fence-error';
 import { DEBUG_CHAT_WS } from '@/backend/services/session/service/logging/chat-websocket-debug';
-import { SessionPromptNotSentError } from '@/backend/services/session/service/prompt/session-prompt-not-sent-error';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import { MessageState, type QueuedMessage } from '@/shared/acp-protocol';
-import { humanDispatchGuard } from './human-attempt';
+import { humanDispatchGuard, refreshPrompts } from './human-attempt';
 import {
   acknowledgeSentBatch,
   publishDispatch,
@@ -32,6 +31,7 @@ import {
 } from './session-dispatch-batch';
 import { SessionDispatchClaim } from './session-dispatch-claim';
 import {
+  handleStartupFailure,
   type DispatchGateResult,
   getPermanentBlockedDispatchReason,
 } from './session-dispatch-gate';
@@ -54,6 +54,7 @@ import { SessionQueuedSteering } from './session-queued-steering';
 
 const logger = createLogger('chat-message-handlers');
 
+/** Queue execution and dispatch fencing for session messages. */
 export class SessionDispatchService {
   private readonly steering = new SessionQueuedSteering({
     isPromptInFlight: (id) => this.dependencies.runtimeManager.isSessionPromptInFlight(id),
@@ -410,6 +411,7 @@ export class SessionDispatchService {
           clientResult.client,
           guard
         ),
+      scheduleRetry: (delay) => this.retry.schedule(dbSessionId, { guard }, delay),
       onSuccess: () => {
         this.retry.resetAttempts(dbSessionId);
       },
@@ -618,6 +620,11 @@ export class SessionDispatchService {
       if (!started) {
         return msg.source ? { blocked: 'resume_failed' } : null;
       }
+      // Replacement during startup invalidates the old selection. Collection
+      // will restart from the freshly projected queue if the head changed.
+      if (msg.durable) {
+        await refreshPrompts(dbSessionId);
+      }
       client = this.lifecycle.startup.getSessionClient(dbSessionId);
     }
 
@@ -642,7 +649,6 @@ export class SessionDispatchService {
     if (DEBUG_CHAT_WS) {
       logger.info('[Chat WS] Auto-starting client for queued message', { dbSessionId });
     }
-
     try {
       if (!msg.source) {
         msg.settings = this.dependencies.configService.resolveQueuedMessageSettings(
@@ -669,16 +675,9 @@ export class SessionDispatchService {
     } catch (error) {
       await guard?.check();
       guard?.assertCurrent?.();
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      logger.error('[Chat WS] Failed to auto-start client for queue dispatch', {
-        dbSessionId,
-        error: errorMessage,
-      });
-      sessionDomainService.markError(dbSessionId, `Failed to start agent: ${errorMessage}`);
-      sessionDomainService.emitDelta(dbSessionId, {
-        type: 'error',
-        message: `Failed to start agent: ${errorMessage}`,
-      });
+      await handleStartupFailure(dbSessionId, msg, error, (delay) =>
+        this.retry.schedule(dbSessionId, { guard }, delay)
+      );
       return false;
     }
   }
@@ -781,7 +780,6 @@ export class SessionDispatchService {
       notifications: this.lifecycle.notificationDelivery,
       isCurrent: () => this.isDispatchGenerationCurrent(dbSessionId, stopGeneration),
     });
-
     if (DEBUG_CHAT_WS) {
       logger.info('[Chat WS] Dispatched queued message to Claude', {
         dbSessionId,

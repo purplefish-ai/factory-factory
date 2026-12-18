@@ -5,13 +5,16 @@ import { PromptTimeoutError } from '@/backend/services/session/service/acp';
 import { AcpNativeSessionTracker } from '@/backend/services/session/service/acp/acp-native-session-tracker';
 import { AcpPromptController } from '@/backend/services/session/service/acp/acp-prompt-controller';
 import { createTestProcessHandle } from '@/backend/services/session/service/acp/acp-runtime-manager.test-helpers';
+import {
+  PromptGateError,
+  SessionPromptNotSentError,
+} from '@/backend/services/session/service/errors/session-prompt-not-sent-error';
 import type { EventSessionAuthority } from '@/backend/services/session/service/event-agent/event-session-authority';
 import { AcpEventProcessor } from '@/backend/services/session/service/events/acp-event-processor';
 import { SessionLifecycleEventService } from '@/backend/services/session/service/lifecycle/session-lifecycle-event.service';
 import { createDeferredCall } from '@/backend/services/session/service/lifecycle/session-lifecycle.test-helpers';
 import { userSettingsService } from '@/backend/services/settings';
 import { getSessionRuntimeErrorMessage } from '@/shared/session-runtime';
-import { SessionPromptNotSentError } from './session-prompt-not-sent-error';
 import { SessionService } from './session.service';
 
 vi.mock('@/backend/services/settings', () => ({
@@ -173,6 +176,16 @@ it('abandons a caller-revoked prompt at the ACP boundary without recording a pro
   expect(h.lifecycleEventService.record).not.toHaveBeenCalled();
   expect(h.acpEventProcessor.abandonPromptTurn).toHaveBeenCalledWith('session-1', 'attempt-key');
   expect(h.sessionDomainService.markIdle).toHaveBeenCalledWith('session-1', 'alive');
+  expect(h.promptTurnCompletionService.schedule).not.toHaveBeenCalled();
+});
+
+it('does not turn a missing delivery claim into a provider interruption or another immediate dispatch', async () => {
+  const h = createPromptService();
+  const rejection = new PromptGateError('missing-attempt');
+  h.runtimeManager.sendPrompt.mockRejectedValue(rejection);
+  await expect(h.service.sendSessionMessage('session-1', 'First message')).rejects.toBe(rejection);
+  expect(h.runtimeManager.sendPrompt).toHaveBeenCalledOnce();
+  expect(h.lifecycleEventService.record).not.toHaveBeenCalled();
   expect(h.promptTurnCompletionService.schedule).not.toHaveBeenCalled();
 });
 
