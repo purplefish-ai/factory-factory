@@ -62,6 +62,7 @@ export const browserSuites = {
     /^src\/client\/testing\//,
     clientFeatures(
       'agent-authoring',
+      'archive-proposal',
       'agents',
       'chat',
       'claude-accounts',

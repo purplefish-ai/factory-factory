@@ -8,6 +8,7 @@ import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { memo, useState } from 'react';
 import { StatusIcon } from '@/client/components/status-indicators';
 import { AgentProposalCard, extractAgentProposal } from '@/client/features/agent-authoring';
+import { ArchiveProposalCard, extractArchiveProposal } from '@/client/features/archive-proposal';
 import { getStatusToneStyle } from '@/client/lib/status-tones';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Spinner } from '@/components/ui/spinner';
@@ -182,6 +183,13 @@ export const ToolSequenceGroup = memo(function ToolSequenceGroup({
         : [];
     })
   );
+  const archiveProposals = calls.flatMap((call) => {
+    const proposal =
+      call.result && !call.result.isError
+        ? extractArchiveProposal(call.result.content, call.name)
+        : null;
+    return proposal ? [{ key: call.id, proposal }] : [];
+  });
   return (
     <div className="min-w-0">
       <Collapsible open={isOpen} onOpenChange={setIsOpen} className="min-w-0">
@@ -234,6 +242,9 @@ export const ToolSequenceGroup = memo(function ToolSequenceGroup({
       </Collapsible>
       {[...proposals].map(([key, reference]) => (
         <AgentProposalCard key={key} reference={reference} />
+      ))}
+      {archiveProposals.map(({ key, proposal }) => (
+        <ArchiveProposalCard key={key} proposal={proposal} />
       ))}
     </div>
   );

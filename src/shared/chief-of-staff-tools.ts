@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { KanbanColumn, PRState, WorkspaceStatus } from './core/enums';
+import { ARCHIVE_MANY_MAX_IDS } from './workspace-archive';
 
 export const chiefOfStaffListMaxLimit = 100;
 
@@ -46,3 +47,92 @@ export const listFleetWorkspacesResultSchema = z.object({
   items: z.array(fleetWorkspaceSchema),
   nextCursor: z.string().nullable(),
 });
+
+export const archiveIdleDaysDefault = 14;
+
+const idleDaysSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(3650)
+  .default(archiveIdleDaysDefault)
+  .describe('A workspace must have had no activity for at least this many days.');
+
+export const archiveConditionSchema = z.enum([
+  'READY',
+  'NO_ACTIVE_WORK',
+  'PULL_REQUESTS_FINISHED',
+  'NO_UNSAVED_WORK',
+  'IDLE',
+]);
+
+/** One rule condition and what the server saw when it checked. */
+const archiveCheckSchema = z.object({
+  condition: archiveConditionSchema,
+  met: z.boolean(),
+  detail: z.string(),
+});
+export type ArchiveCheck = z.infer<typeof archiveCheckSchema>;
+
+export const archiveCandidateSchema = z.object({
+  workspaceId: z.string(),
+  name: z.string(),
+  projectId: z.string(),
+  projectName: z.string(),
+  lastActivityAt: z.string().nullable(),
+  /** Every condition of the rule, each met. */
+  checks: z.array(archiveCheckSchema),
+});
+export type ArchiveCandidate = z.infer<typeof archiveCandidateSchema>;
+
+export const findArchiveCandidatesInputSchema = z.strictObject({
+  projectId: z.string().min(1).optional().describe('Only workspaces in this project.'),
+  idleForDays: idleDaysSchema,
+  cursor: z.string().min(1).optional().describe('The nextCursor returned by the previous page.'),
+  limit: z.number().int().min(1).max(chiefOfStaffListMaxLimit).default(50),
+});
+
+export const findArchiveCandidatesResultSchema = z.object({
+  items: z.array(archiveCandidateSchema),
+  nextCursor: z.string().nullable(),
+});
+
+export const proposeArchiveInputSchema = z.strictObject({
+  workspaceIds: z
+    .array(z.string().min(1))
+    .min(1)
+    .max(ARCHIVE_MANY_MAX_IDS)
+    .describe('Workspaces from cos_find_archive_candidates that the user wants to archive.'),
+  idleForDays: idleDaysSchema,
+});
+
+/**
+ * What the model's proposal tool returns and the chat card renders. Nothing is
+ * stored: the click re-checks every workspace, so a card cannot archive more
+ * than the rule allows at that moment.
+ */
+export const archiveProposalSchema = z.object({
+  type: z.literal('archive_proposal'),
+  idleForDays: z.number().int().min(0).max(3650),
+  items: z.array(archiveCandidateSchema),
+  /** Requested workspaces that do not qualify, with the first failed condition. */
+  rejected: z.array(z.object({ workspaceId: z.string(), reason: z.string() })),
+});
+export type ArchiveProposal = z.infer<typeof archiveProposalSchema>;
+
+/** Input of the click-time procedure. Only the card calls it. */
+export const confirmArchiveInputSchema = z.object({
+  workspaceIds: z.array(z.string().min(1)).min(1).max(ARCHIVE_MANY_MAX_IDS),
+  idleForDays: z.number().int().min(0).max(3650),
+});
+
+export const confirmArchiveResultSchema = z.object({
+  results: z.array(
+    z.discriminatedUnion('outcome', [
+      z.object({ workspaceId: z.string(), outcome: z.literal('archived') }),
+      z.object({ workspaceId: z.string(), outcome: z.literal('skipped'), reason: z.string() }),
+      z.object({ workspaceId: z.string(), outcome: z.literal('failed'), error: z.string() }),
+    ])
+  ),
+});
+export type ConfirmArchiveResult = z.infer<typeof confirmArchiveResultSchema>;
