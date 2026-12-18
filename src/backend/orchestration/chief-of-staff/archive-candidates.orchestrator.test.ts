@@ -33,7 +33,8 @@ function deps(work: Partial<Awaited<ReturnType<ArchiveRuleDeps['getUnsavedWork']
     hasUnpushedCommits: false,
     ...work,
   });
-  return { getUnsavedWork, now: () => NOW } satisfies ArchiveRuleDeps;
+  const getMergedPrHeads = vi.fn().mockResolvedValue([] as string[]);
+  return { getUnsavedWork, getMergedPrHeads, now: () => NOW } satisfies ArchiveRuleDeps;
 }
 
 async function reason(overrides: Partial<ArchiveRuleFacts>, d = deps()) {
@@ -94,7 +95,7 @@ describe('archive candidate rule', () => {
   it('rejects uncommitted changes and unpushed commits, reading git fresh', async () => {
     const dirty = deps({ hasUncommitted: true });
     expect(await reason({}, dirty)).toContain('uncommitted changes');
-    expect(dirty.getUnsavedWork).toHaveBeenCalledWith('/tmp/w1');
+    expect(dirty.getUnsavedWork).toHaveBeenCalledWith('/tmp/w1', []);
     expect(await reason({}, deps({ hasUnpushedCommits: true }))).toContain('not on any remote');
   });
 
@@ -119,5 +120,18 @@ describe('archive candidate rule', () => {
     const d = deps();
     await reason({ isWorking: true }, d);
     expect(d.getUnsavedWork).not.toHaveBeenCalled();
+  });
+
+  it('passes the merged pull request heads to the git check, and none when the lookup fails', async () => {
+    const d = deps();
+    d.getMergedPrHeads.mockResolvedValue(['a'.repeat(40)]);
+    await reason({}, d);
+    expect(d.getMergedPrHeads).toHaveBeenCalledWith('w1');
+    expect(d.getUnsavedWork).toHaveBeenCalledWith('/tmp/w1', ['a'.repeat(40)]);
+
+    const failing = deps();
+    failing.getMergedPrHeads.mockRejectedValue(new Error('db down'));
+    await reason({}, failing);
+    expect(failing.getUnsavedWork).toHaveBeenCalledWith('/tmp/w1', []);
   });
 });
