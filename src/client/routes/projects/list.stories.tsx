@@ -8,7 +8,19 @@ import { AppHeaderProvider } from '@/client/components/app-header-context';
 import { trpc } from '@/client/data/trpc';
 import ProjectsListPage from './list';
 
-type ProjectsResponse = 'error' | 'empty' | 'projects';
+type ProjectsResponse = 'error' | 'empty' | 'projects' | 'withChiefOfStaff';
+
+const CHIEF_OF_STAFF = {
+  id: 'project-chief-of-staff',
+  name: 'Chief of Staff',
+  slug: 'chief-of-staff',
+  kind: 'CHIEF_OF_STAFF',
+  repoPath: '/app-data/chief-of-staff',
+  defaultBranch: 'main',
+  startupScriptCommand: null,
+  startupScriptPath: null,
+  _count: { workspaces: 2 },
+};
 
 const PROJECTS = [
   {
@@ -49,7 +61,14 @@ function ProjectsListStoryContent({ response }: { response: ProjectsResponse }) 
                 );
                 return;
               }
-              const data = op.path === 'project.list' && response === 'projects' ? PROJECTS : [];
+              const data =
+                op.path !== 'project.list'
+                  ? []
+                  : response === 'projects'
+                    ? PROJECTS
+                    : response === 'withChiefOfStaff'
+                      ? [...PROJECTS, CHIEF_OF_STAFF]
+                      : [];
               observer.next({ result: { data } });
               observer.complete();
             }),
@@ -118,5 +137,27 @@ export const EmptyPhone: Story = {
 export const Projects: Story = {
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText('Factory Factory')).toBeVisible();
+  },
+};
+
+/** The built-in project is pinned first, labeled, and has no path or archive action. */
+export const WithChiefOfStaff: Story = {
+  args: { response: 'withChiefOfStaff' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Chief of Staff')).toBeVisible();
+    await expect(canvas.getByText(/Built in/)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Archive Chief of Staff' })).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Archive Factory Factory' })).toBeVisible();
+  },
+};
+
+export const WithChiefOfStaffPhone: Story = {
+  args: { response: 'withChiefOfStaff' },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Chief of Staff')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Archive Chief of Staff' })).toBeNull();
   },
 };

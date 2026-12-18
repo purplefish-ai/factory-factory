@@ -451,6 +451,30 @@ export const ProjectSettings: Story = {
   ),
 };
 
+/** The Chief of Staff has no issue tracker or startup script, and says so. */
+export const ChiefOfStaffProjectSettings: Story = {
+  render: () => (
+    <SettingsStoryProvider>
+      <ProjectSettingsSection
+        project={{
+          id: 'project-cos',
+          slug: 'chief-of-staff',
+          name: 'Chief of Staff',
+          kind: 'CHIEF_OF_STAFF',
+          issueProvider: 'GITHUB',
+          issueTrackerConfig: null,
+        }}
+      />
+    </SettingsStoryProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Built-in project')).toBeVisible();
+    await expect(canvas.queryByText('Factory configuration')).toBeNull();
+    await expect(canvas.queryByText('Issue tracking')).toBeNull();
+  },
+};
+
 export const BackupExportFailure: Story = {
   render: () => (
     <SettingsStoryProvider failRequests={['admin.exportData']}>

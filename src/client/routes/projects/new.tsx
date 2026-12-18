@@ -22,6 +22,7 @@ import { useNewProject } from '@/client/features/project/use-new-project';
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 import { Logo } from '@/client/layouts/app-shell/logo';
 import { runInBackground } from '@/client/lib/background-task';
+import { hasNoCodeProjects } from '@/client/lib/project-kind';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
@@ -86,7 +87,7 @@ export default function NewProjectPage() {
   const githubUser = authStatus?.authenticated ? (authStatus.user ?? null) : null;
   const newProject = useNewProject({ githubUser, isCheckingAuth });
 
-  const hasExistingProjects = projects && projects.length > 0;
+  const hasExistingProjects = projects && !hasNoCodeProjects(projects);
   const selectedProject = projects?.find((project) => project.slug === selectedProjectSlug);
   const selectedProjectHref = selectedProject
     ? `/projects/${selectedProject.slug}/workspaces`

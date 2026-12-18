@@ -8,7 +8,8 @@ const COLUMN_HEADER_BOX = 'h-13 shrink-0 rounded-t-lg';
 
 interface KanbanColumnHeaderProps {
   label: string;
-  count: number;
+  /** Omit to show no count, as the Chief of Staff's Todo column does. */
+  count?: number;
   /** After the count, such as the Waiting column's needs-you icon. */
   indicator?: ReactNode;
   /** Before the label, such as selection mode's "Select all" checkbox. */
@@ -38,9 +39,11 @@ export function KanbanColumnHeader({
       <div className="flex items-center gap-2">
         {leading}
         <h3 className="text-sm font-semibold">{label}</h3>
-        <Badge variant="secondary" size="count">
-          {count}
-        </Badge>
+        {count === undefined ? null : (
+          <Badge variant="secondary" size="count">
+            {count}
+          </Badge>
+        )}
         {indicator}
       </div>
       {actions}

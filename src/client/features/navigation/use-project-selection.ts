@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { getProjectSlugFromPath, isProjectSettingsPath } from '@/client/lib/project-navigation';
-import { readSelectedProjectSlug, writeSelectedProjectSlug } from '@/client/lib/project-selection';
+import {
+  pickDefaultProjectSlug,
+  readSelectedProjectSlug,
+  writeSelectedProjectSlug,
+} from '@/client/lib/project-selection';
 
 /** The project a URL selects; project settings leave the global selection alone. */
 function getSelectingProjectSlug(pathname: string): string | null {
@@ -22,7 +26,7 @@ interface Selection {
  */
 export function useProjectSelection(
   pathname: string,
-  projects: ReadonlyArray<{ slug: string }> | undefined
+  projects: ReadonlyArray<{ slug: string; kind?: string | null }> | undefined
 ) {
   const routeSlug = getSelectingProjectSlug(pathname);
   const [selection, setSelection] = useState<Selection>(() => ({
@@ -31,7 +35,7 @@ export function useProjectSelection(
 
   const overriding = selection.overridePath === pathname;
   let slug = overriding ? selection.slug : (routeSlug ?? selection.slug);
-  const firstSlug = projects?.[0]?.slug;
+  const firstSlug = pickDefaultProjectSlug(projects);
   if (!routeSlug && firstSlug && !projects?.some((project) => project.slug === slug)) {
     slug = firstSlug;
   }

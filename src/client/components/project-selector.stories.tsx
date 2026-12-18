@@ -210,3 +210,23 @@ export const PhoneNoSelection: Story = {
     await expect(canvas.queryByText('SAP', { exact: true })).not.toBeInTheDocument();
   },
 };
+
+/** The Chief of Staff is pinned first with an icon and a separator before the code projects. */
+export const ChiefOfStaffPinned: Story = {
+  args: {
+    selectedProjectSlug: 'chief-of-staff',
+    projects: [
+      { id: 'c', slug: 'chief-of-staff', name: 'Chief of Staff', kind: 'CHIEF_OF_STAFF' },
+      { id: 'a', slug: 'alpha', name: 'Alpha' },
+      { id: 'b', slug: 'beta', name: 'Beta' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const screen = await openMenu(canvasElement);
+    const items = screen.getAllByRole('menuitem');
+    await expect(items[0]).toHaveTextContent('Chief of Staff');
+    await expect(items[0]?.querySelector('svg')).not.toBeNull();
+    await expect(items[1]).toHaveTextContent('Alpha');
+    await expect(items[1]?.querySelector('svg')).toBeNull();
+  },
+};

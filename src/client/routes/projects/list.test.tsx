@@ -38,6 +38,18 @@ const ALPHA_PROJECT = {
 vi.mock('@phosphor-icons/react/dist/csr/Archive', () => ({
   ArchiveIcon: () => createElement('span', { 'data-testid': 'archive-icon' }),
 }));
+const CHIEF_OF_STAFF_PROJECT = {
+  id: 'project-cos',
+  name: 'Chief of Staff',
+  slug: 'chief-of-staff',
+  kind: 'CHIEF_OF_STAFF',
+  repoPath: '/app-data/chief-of-staff',
+  defaultBranch: 'main',
+  startupScriptCommand: null,
+  startupScriptPath: null,
+  _count: { workspaces: 1 },
+};
+
 vi.mock('@phosphor-icons/react/dist/csr/Plus', () => ({ PlusIcon: () => null }));
 
 vi.mock('react-router', () => ({
@@ -63,7 +75,7 @@ vi.mock('@phosphor-icons/react/dist/csr/WarningCircle', () => ({
 }));
 
 vi.mock('@/client/features/project/project-settings-dialog', () => ({
-  ProjectSettingsDialog: () => null,
+  ProjectSettingsDialog: () => createElement('button', { 'data-testid': 'settings-dialog' }),
 }));
 
 vi.mock('@/client/data/trpc', () => ({
@@ -182,6 +194,22 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.innerHTML = '';
+});
+
+describe('ProjectsListPage Chief of Staff row', () => {
+  it('shows it first as built in, with no path, settings or archive action', () => {
+    mocks.listData = [CHIEF_OF_STAFF_PROJECT, ALPHA_PROJECT];
+    const { container, root } = renderPage();
+    const rows = container.querySelectorAll('tbody tr');
+    expect(rows[0]?.textContent).toContain('Chief of Staff');
+    expect(rows[0]?.textContent).toContain('Built in');
+    expect(rows[0]?.textContent).not.toContain('/app-data/chief-of-staff');
+    expect(rows[0]?.querySelector('[data-testid="archive-icon"]')).toBeNull();
+    expect(rows[0]?.querySelector('[data-testid="settings-dialog"]')).toBeNull();
+    expect(rows[1]?.querySelector('[data-testid="settings-dialog"]')).not.toBeNull();
+    expect(rows[1]?.querySelector('[data-testid="archive-icon"]')).not.toBeNull();
+    root.unmount();
+  });
 });
 
 describe('ProjectsListPage archive confirmation', () => {

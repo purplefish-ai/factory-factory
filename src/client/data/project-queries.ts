@@ -1,5 +1,6 @@
 import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
 import { type AppRouter, trpc } from '@/client/data/trpc';
+import { pinChiefOfStaffFirst } from '@/client/lib/project-kind';
 
 /**
  * The only module that reads `project.list` and `project.getBySlug` or writes
@@ -16,6 +17,7 @@ type ProjectListInput = inferRouterInputs<AppRouter>['project']['list'];
 type ProjectListItem = inferRouterOutputs<AppRouter>['project']['list'][number];
 type TrpcUtils = ReturnType<typeof trpc.useUtils>;
 
+/** The Chief of Staff project comes first; the rest keep the server's order. */
 interface ProjectListQueryOptions {
   enabled?: boolean;
   refetchInterval?: number | false;
@@ -23,7 +25,7 @@ interface ProjectListQueryOptions {
 
 /** Projects matching `input`; omit it for every project, archived or not. */
 export function useProjectList(input?: ProjectListInput, options?: ProjectListQueryOptions) {
-  return trpc.project.list.useQuery(input, options);
+  return trpc.project.list.useQuery(input, { ...options, select: pinChiefOfStaffFirst });
 }
 
 /** Non-archived projects; `undefined` until the list loads, and after a failed load. */
