@@ -1,4 +1,4 @@
-// Production serve and the update supervisor probe SQLite without opening user data.
+// Serve and the update supervisor probe SQLite without opening user data.
 import { existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -29,6 +29,17 @@ export function resolveSqliteDrivers(
 }
 
 export class NativeBindingError extends Error {}
+
+// Separate copies of the same version still maintain independent lock tables.
+// Closing either can release the other copy's process-wide POSIX locks.
+export function assertSharedSqliteDriver(drivers) {
+  if (new Set(drivers.map((driver) => driver.path)).size !== 1) {
+    const locations = drivers.map(({ consumer, path }) => `${consumer}: ${path}`);
+    throw new Error(
+      `Factory Factory and Prisma resolved distinct SQLite drivers. Reinstall dependencies so both use the same copy of better-sqlite3.\n${locations.join('\n')}`
+    );
+  }
+}
 
 export function probeSqliteDrivers(drivers) {
   const checked = new Set();
@@ -62,6 +73,8 @@ export function probeSqliteDrivers(drivers) {
     }
     checked.add(path);
   }
+  // Preserve the more specific ABI diagnostics and repair steps for broken bindings.
+  assertSharedSqliteDriver(drivers);
 }
 
 // The update supervisor validates the staged package in a short-lived process.

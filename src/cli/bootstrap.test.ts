@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -20,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { probeSqliteDrivers, resolveSqliteDrivers } from './sqlite-runtime.mjs';
+import { probeSqliteDrivers, resolveSqliteDrivers } from '@/backend/lib/sqlite-runtime.mjs';
 
 // Publish the worker pid by rename: a reader of a plain write can see the
 // created but still empty file, and Number('') is 0, which names the test's own
@@ -74,12 +75,7 @@ function fixture(minimum: string, npxSpec?: string) {
   writeFileSync(join(root, '.node-minimum'), `>=${minimum}`);
   // Updating the development pin must never raise the consumer requirement.
   writeFileSync(join(root, '.node-version'), '999.0.0');
-  for (const file of [
-    'bootstrap.mjs',
-    'setup-prerequisites.mjs',
-    'sqlite-runtime.mjs',
-    'native-binding-recovery.mjs',
-  ]) {
+  for (const file of ['bootstrap.mjs', 'setup-prerequisites.mjs', 'native-binding-recovery.mjs']) {
     copyFileSync(new URL(file, import.meta.url), join(root, file));
   }
   writeFileSync(
@@ -143,6 +139,44 @@ it('opens and closes a shared driver once before starting serve', () => {
   expect(readFileSync(join(root, 'node_modules/better-sqlite3/closed'), 'utf8')).toBe('1');
 });
 
+it('accepts a source adapter symlink to the same physical driver', () => {
+  const root = fixture('1.0.0');
+  const nested = join(root, 'node_modules/@prisma/adapter-better-sqlite3/node_modules');
+  mkdirSync(nested);
+  const driver = join(root, 'node_modules/better-sqlite3');
+  symlinkSync(driver, join(nested, 'better-sqlite3'), 'junction');
+  probeSqliteDrivers(resolveSqliteDrivers(root, true));
+  expect(readFileSync(join(driver, 'closed'), 'utf8')).toBe('1');
+});
+
+it('rejects two working copies of the same driver version before migrations', () => {
+  const root = fixture('1.0.0');
+  installServeEntry(root);
+  writeFileSync(
+    join(root, 'package.json'),
+    '{"name":"factory-factory","version":"1.0.0","type":"module","engines":{"node":">=1.0.0"}}'
+  );
+  const bundle = join(root, 'dist/src/backend/lib');
+  writeFileSync(join(bundle, 'sqlite-adapter.js'), '');
+  const driver = join(root, 'node_modules/better-sqlite3');
+  const nested = join(bundle, 'node_modules/better-sqlite3');
+  cpSync(driver, nested, { recursive: true });
+  const db = join(root, 'data.db');
+  const result = spawnSync(
+    process.execPath,
+    [join(root, 'bootstrap.mjs'), 'serve', '--database-path', db],
+    {
+      encoding: 'utf8',
+      timeout: 15_000,
+    }
+  );
+  expect(result.status, result.stderr).toBe(1);
+  expect(result.stderr).toContain('distinct SQLite drivers');
+  expect(result.stderr).toContain(join(driver, 'package.json'));
+  expect(result.stderr).toContain(join(nested, 'package.json'));
+  expect(existsSync(db)).toBe(false);
+});
+
 function breakAdapterDriver(root: string) {
   installServeEntry(root);
   const driver = join(
@@ -169,12 +203,11 @@ function installServeEntry(root: string) {
     packages: 'external',
     platform: 'node',
     format: 'esm',
-    external: ['./sqlite-runtime.mjs'],
     write: false,
   }).outputFiles[0]!.contents;
   const dist = join(root, 'dist/src');
   mkdirSync(join(dist, 'cli'), { recursive: true });
-  mkdirSync(join(dist, 'backend'), { recursive: true });
+  mkdirSync(join(dist, 'backend/lib'), { recursive: true });
   mkdirSync(join(root, 'dist/client'), { recursive: true });
   symlinkSync(
     fileURLToPath(new URL('../../node_modules', import.meta.url)),
@@ -182,10 +215,6 @@ function installServeEntry(root: string) {
     'junction'
   );
   writeFileSync(join(dist, 'cli/index.js'), installedEntry);
-  copyFileSync(
-    new URL('./sqlite-runtime.mjs', import.meta.url),
-    join(dist, 'cli/sqlite-runtime.mjs')
-  );
   writeFileSync(join(dist, 'backend/index.js'), '');
   writeFileSync(join(root, 'dist/client/index.html'), '');
   writeFileSync(join(root, 'index.js'), 'import "./dist/src/cli/index.js"');

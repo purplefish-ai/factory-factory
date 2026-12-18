@@ -12,6 +12,7 @@
  */
 
 import './load-env';
+import { resolve } from 'node:path';
 import type { UpdateSupervisorMessage } from '@/shared/application-updates';
 import { createApplication } from './app-context';
 import { registerFatalErrorHandlers } from './fatal-error-handlers';
@@ -19,10 +20,16 @@ import { acquireDataOwner } from './lib/data-directory-lock';
 import { consumeDataOwnerHandoff } from './lib/env';
 import { toError } from './lib/error-utils';
 import { initializeRestoredPrompts } from './lib/prompt-snapshot';
+import { assertSharedSqliteDriver, resolveSqliteDrivers } from './lib/sqlite-runtime.mjs';
 import { createServer } from './server';
 import { configService } from './services/config.service';
 import { prepareRuntimeOwnership } from './services/session';
 import { registerShutdownSignalHandlers } from './shutdown-signal-handlers';
+
+// Direct backend launches bypass the CLI probe. Check the adapter this entry point uses.
+const source = import.meta.filename.endsWith('.ts');
+const packageRoot = resolve(import.meta.dirname, source ? '../..' : '../../..');
+assertSharedSqliteDriver(resolveSqliteDrivers(packageRoot, source));
 
 // Standalone backends (including launches by pre-lock CLIs) claim both paths
 // themselves. Keep the claim through shutdown, until the process really exits.
