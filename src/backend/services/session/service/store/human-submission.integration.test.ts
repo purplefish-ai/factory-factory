@@ -2,12 +2,15 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import {
   sessionAuthority,
   admit,
+  arm,
+  observe,
   revoke,
   promptTransaction,
   cancelPrompt,
   resolveAttempt,
 } from '@/backend/services/session/resources/human-prompt.accessor';
 import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
+import { activePromptAttempts, isPromptAttemptActive } from './human-attempt-activity';
 import {
   assertPromptAuthority,
   decidePrompt,
@@ -165,6 +168,113 @@ it('holds the waiting tail until all human uncertainty is resolved', async () =>
     await db.prisma.humanSubmission.findFirst({ where: { messageId: 'steer' } })
   ).toMatchObject({ disposition: 'claimed' });
 });
+
+const source = {
+  version: 1,
+  provider: 'CODEX',
+  providerSessionId: 'conversation',
+  runtimeIncarnationId: 'runtime',
+  lifecycleGeneration: 1,
+} as const;
+
+async function claimMessages(ids: string[], mode: 'turn' | 'steering' = 'turn') {
+  await db.prisma.agentSession.update({
+    where: { id: sessionId },
+    data: { providerSessionId: source.providerSessionId },
+  });
+  const { generation } = await sessionAuthority(db.prisma, sessionId);
+  return promptTransaction(async (tx) => {
+    for (const id of ids) {
+      await admit(tx, { generation, sessionId, message: { ...message, id } });
+    }
+    const attemptId = await arm(
+      tx,
+      {
+        sessionId,
+        generation,
+        mode,
+        settings,
+        source,
+        digest: 'digest',
+        members: ids.map((id) => ({ id, kind: 'human', revision: 0 })),
+      },
+      isPromptAttemptActive
+    );
+    expect(attemptId).toBeTruthy();
+    return attemptId!;
+  });
+}
+
+it('closes only live calls after a confirmed stop, retaining late evidence without replay', async () => {
+  const turn = await claimMessages(['first', 'second']);
+  activePromptAttempts.add(turn);
+  try {
+    const steer = await claimMessages(['steer'], 'steering');
+    activePromptAttempts.add(steer);
+    try {
+      const finish = await stopPrompts(sessionId, 'stop');
+      // The turn loses its connection during teardown. The steering RPC hangs.
+      activePromptAttempts.delete(turn);
+      expect(await promptStatus({ sessionId, messageIds: [] })).toMatchObject({
+        hold: 'stop',
+        attempts: [],
+      });
+      await finish();
+      expect(isPromptAttemptActive(steer)).toBe(false);
+      expect(await promptStatus({ sessionId, messageIds: [] })).toMatchObject({
+        hold: null,
+        attempts: [],
+      });
+      expect(
+        await db.prisma.promptAttempt.count({ where: { decision: 'stop', outcome: 'unknown' } })
+      ).toBe(2);
+      expect(await db.prisma.humanSubmission.count({ where: { disposition: 'closed' } })).toBe(3);
+      const next = await claimMessages(['next']);
+      await observe(turn, { sessionId, source, kind: 'COMPLETED' });
+      expect(await db.prisma.promptAttempt.findFirst({ where: { id: turn } })).toMatchObject({
+        outcome: 'received',
+        decision: 'stop',
+      });
+      expect(
+        await db.prisma.humanSubmission.findMany({ where: { disposition: 'claimed' } })
+      ).toMatchObject([{ attemptId: next, messageId: 'next' }]);
+      expect(await db.prisma.humanSubmission.count()).toBe(4);
+    } finally {
+      activePromptAttempts.delete(steer);
+    }
+  } finally {
+    activePromptAttempts.delete(turn);
+  }
+});
+
+it.each(['earlier crash', 'failed stop', 'terminal receipt'] as const)(
+  'preserves the original delivery state on %s',
+  async (scenario) => {
+    const id = await claimMessages(['first']);
+    if (scenario !== 'earlier crash') {
+      activePromptAttempts.add(id);
+    }
+    try {
+      const finish = await stopPrompts(sessionId, 'stop');
+      activePromptAttempts.delete(id);
+      if (scenario === 'terminal receipt') {
+        await observe(id, { sessionId, source, kind: 'CANCELLED' });
+      }
+      await finish(scenario !== 'failed stop');
+      const status = await promptStatus({ sessionId, messageIds: ['first'] });
+      expect(status.hold).toBe(scenario === 'failed stop' ? 'interrupted-stop' : null);
+      if (scenario === 'terminal receipt') {
+        expect(status.attempts).toEqual([]);
+        expect(status.submissions).toMatchObject([{ disposition: 'settled' }]);
+      } else {
+        expect(status.attempts).toMatchObject([{ id, canResolve: scenario === 'earlier crash' }]);
+        expect(status.submissions).toMatchObject([{ disposition: 'claimed' }]);
+      }
+    } finally {
+      activePromptAttempts.delete(id);
+    }
+  }
+);
 
 it('finishes an interrupted stop only after explicit review and runtime quiescence', async () => {
   const { generation } = await sessionAuthority(db.prisma, sessionId);

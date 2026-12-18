@@ -137,7 +137,12 @@ export class SessionService {
             throw error;
           }
           const errorMessage = toErrorMessage(error);
-          if (isTurnAlreadyInProgressError(error)) {
+          if (
+            this.lifecycleGate.isSessionStopping(sessionId) ||
+            !this.lifecycleGate.isGenerationCurrent(sessionId, generation)
+          ) {
+            logger.debug('ACP prompt interrupted by session stop', { sessionId });
+          } else if (isTurnAlreadyInProgressError(error)) {
             logger.debug('ACP prompt deferred because a turn is already in progress', {
               sessionId,
               error: errorMessage,

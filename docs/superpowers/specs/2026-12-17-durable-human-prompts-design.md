@@ -216,8 +216,11 @@ avoid repeating external effects.
 - **Stop session** retains the current user-facing semantics of stopping the
   runtime and clearing waiting work. Persist the stop boundary and cancel the
   queued set before acknowledging success. Reject new admissions while stopping.
-  Stop cannot prove that an outstanding send never happened. Keep its evidence.
-  If persistence fails, still interrupt the runtime for safety, block local
+  Once the runtime has stopped, close the human requests that were in flight
+  when the user pressed Stop. Preserve their delivery evidence, including an
+  unknown outcome, and never resend them. Earlier unresolved deliveries still
+  require review. If termination is unconfirmed, keep the stop hold. If
+  persistence fails, still interrupt the runtime for safety, block local
   dispatch and surface the failed stop. Routine teardown, idle suspension and
   shutdown never cancel accepted work.
 - **Resolve uncertainty.** Seek correlated evidence first, including late

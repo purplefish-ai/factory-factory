@@ -68,8 +68,10 @@ function hasRpcCode(error: unknown, code: string) {
 // when a restored server has no record of a previously submitted ID.
 export class PendingSession {
   private closed = false;
+  private acting = false;
   private reading?: Promise<void>;
   private refreshRequested = false;
+  private stopVersion = 0;
   private scope?: string;
   private revision = -1;
   handoff?: PromptHandoff;
@@ -89,11 +91,13 @@ export class PendingSession {
     this.handoff = undefined;
   }
 
-  private publish(update: Partial<PromptReview>) {
+  private publish(update: Partial<Omit<PromptReview, 'busy'>>) {
     if (this.closed) {
       return;
     }
-    this.view = { ...this.view, ...update };
+    // Keep recovery evidence visible while Stop withdraws the handoff, but
+    // only enable its actions when they can use a current generation.
+    this.view = { ...this.view, ...update, busy: this.acting || !this.handoff };
     this.options.onChange();
   }
 
@@ -113,7 +117,14 @@ export class PendingSession {
 
   // Serialize status reads so a slow connection still makes progress under
   // repeated queue notifications. One more read covers everything that changed.
-  refresh(): Promise<void> {
+  refresh(reason?: 'stopping'): Promise<void> {
+    if (reason === 'stopping') {
+      // Stop rotates the server generation. Withdraw it immediately, including
+      // from a status read that started before the stop.
+      this.stopVersion++;
+      this.handoff = undefined;
+      this.publish({});
+    }
     if (this.reading) {
       this.refreshRequested = true;
       return this.reading;
@@ -165,6 +176,7 @@ export class PendingSession {
     if (this.closed) {
       return;
     }
+    const stopVersion = this.stopVersion;
     const { store, sessionId } = this.options;
     try {
       const first = this.scope ? null : await this.status([]);
@@ -215,9 +227,14 @@ export class PendingSession {
       if (confirmed.length) {
         this.options.settled(confirmed);
       }
+      if (stopVersion !== this.stopVersion) {
+        return;
+      }
       this.scope = scope;
       this.revision = status.revision;
-      if (this.handoff?.generation !== status.generation) {
+      if (status.hold === 'stop') {
+        this.handoff = undefined;
+      } else if (this.handoff?.generation !== status.generation) {
         this.handoff = {
           sessionId,
           generation: status.generation,
@@ -287,7 +304,7 @@ export class PendingSession {
   }
 
   private async act(action: (handoff: PromptHandoff) => Promise<DecisionResult> | Promise<void>) {
-    if (this.closed || this.view.busy) {
+    if (this.closed || this.acting) {
       return;
     }
     const handoff = this.handoff;
@@ -297,7 +314,8 @@ export class PendingSession {
       });
       return;
     }
-    this.publish({ busy: true, error: undefined });
+    this.acting = true;
+    this.publish({ error: undefined });
     try {
       const result = await action(handoff);
       await this.refresh();
@@ -315,7 +333,8 @@ export class PendingSession {
         error: 'Could not confirm that action. Review delivery before trying again.',
       });
     } finally {
-      this.publish({ busy: false });
+      this.acting = false;
+      this.publish({});
     }
   }
 
