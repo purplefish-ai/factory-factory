@@ -1,4 +1,5 @@
 import { localStore } from '@/client/lib/browser-storage';
+import { isChiefOfStaffKind } from '@/client/lib/project-kind';
 
 export const SELECTED_PROJECT_KEY = 'factoryfactory_selected_project_slug';
 
@@ -24,7 +25,7 @@ export function writeSelectedProjectSlug(
 }
 
 export function resolveSelectedProjectSlug(
-  projects: Array<{ slug: string }> | undefined
+  projects: Array<{ slug: string; kind?: string }> | undefined
 ): string | undefined {
   if (!projects || projects.length === 0) {
     return undefined;
@@ -35,5 +36,6 @@ export function resolveSelectedProjectSlug(
     return storedSlug;
   }
 
-  return projects[0]?.slug;
+  // Prefer the user's own project over the pinned Chief of Staff when nothing is saved.
+  return (projects.find((project) => !isChiefOfStaffKind(project.kind)) ?? projects[0])?.slug;
 }

@@ -66,6 +66,7 @@ function KanbanBoardContent() {
     projectId,
     projectSlug,
     issueProvider,
+    projectKind,
     togglingWorkspaceIds,
     isSelecting,
     archiveGitLockWorkspaceIds,
@@ -111,7 +112,10 @@ function KanbanBoardContent() {
   );
 
   const isMobile = useIsMobile();
-  const columns = useMemo(() => getKanbanColumns(issueProvider), [issueProvider]);
+  const columns = useMemo(
+    () => getKanbanColumns(issueProvider, projectKind),
+    [issueProvider, projectKind]
+  );
   const [workspaceCreationRequest, setWorkspaceCreationRequest] = useState(0);
   const [search, setSearch] = useState('');
   const [waitingSortOrder, setWaitingSortOrder] = useWaitingSortOrder();

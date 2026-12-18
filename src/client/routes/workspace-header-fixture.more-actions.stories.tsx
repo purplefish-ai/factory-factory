@@ -125,3 +125,41 @@ export const PendingActionsAfterUpdate: Story = {
     ).toBeDisabled();
   },
 };
+
+/** The Chief of Staff repository is local: no PR chip, Create PR, dev server setup or GitHub link. */
+export const ChiefOfStaffWorkspace: Story = {
+  args: { chiefOfStaff: true },
+  globals: { viewport: { value: 'desktop', isRotated: false } },
+  parameters: { docs: { story: { inline: false, iframeHeight: 420 } } },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await canvas.findByRole('button', { name: 'More actions' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Create PR' })).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole('button', { name: /^Pull requests and updates/ })
+    ).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole('button', { name: 'Setup dev server' })
+    ).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
+    const menu = await within(canvasElement.ownerDocument.body).findByRole('menu');
+    await within(menu).findByRole('menuitem', { name: 'Rename workspace' });
+    await expect(
+      within(menu).queryByRole('menuitem', { name: 'Open branch on GitHub' })
+    ).not.toBeInTheDocument();
+    await expect(
+      within(menu).queryByRole('menuitem', { name: 'Create PR' })
+    ).not.toBeInTheDocument();
+  },
+};
+
+export const ChiefOfStaffWorkspacePhone: Story = {
+  args: { chiefOfStaff: true },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  parameters: { docs: { story: { inline: false, iframeHeight: 420 } } },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('button', { name: 'More actions' })).toBeVisible();
+    await expect(
+      canvas.queryByRole('button', { name: /^Pull requests and updates/ })
+    ).not.toBeInTheDocument();
+  },
+};

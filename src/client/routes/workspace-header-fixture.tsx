@@ -165,7 +165,14 @@ export function WorkspaceHeaderFixture({
   variant: storyVariant,
   projectsError = false,
   pendingActions = false,
-}: { variant?: string; projectsError?: boolean; pendingActions?: boolean } = {}) {
+  chiefOfStaff = false,
+}: {
+  variant?: string;
+  projectsError?: boolean;
+  pendingActions?: boolean;
+  /** The workspace belongs to the built-in Chief of Staff project. */
+  chiefOfStaff?: boolean;
+} = {}) {
   const [params] = useSearchParams();
   const pendingActionsRef = useRef(pendingActions);
   useEffect(() => {
@@ -194,9 +201,11 @@ export function WorkspaceHeaderFixture({
               const data = (() => {
                 switch (op.path) {
                   case 'project.getBySlug':
-                    return project;
+                    return chiefOfStaff ? { ...project, kind: 'CHIEF_OF_STAFF' } : project;
                   case 'project.getById':
-                    return { ...project, githubOwner: 'example', githubRepo: 'repo' };
+                    return chiefOfStaff
+                      ? { ...project, githubOwner: null, githubRepo: null }
+                      : { ...project, githubOwner: 'example', githubRepo: 'repo' };
                   case 'workspace.getRunScriptStatus':
                     return {
                       hasRunScript: true,

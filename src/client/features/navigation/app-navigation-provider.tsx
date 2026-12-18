@@ -103,6 +103,7 @@ export function AppNavigationProvider({ children }: { children?: ReactNode }) {
         selectedProjectSlug,
         selectedProjectId,
         issueProvider: selectedProject?.issueProvider ?? 'GITHUB',
+        projectKind: selectedProject?.kind,
         selectProjectSlug,
         refetchProjects,
         serverWorkspaces: projectState?.workspaces,

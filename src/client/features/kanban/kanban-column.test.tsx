@@ -87,3 +87,16 @@ describe('empty workspace columns', () => {
     expect(render(true)).toContain('No matching workspaces');
   });
 });
+
+describe('getKanbanColumns', () => {
+  it('names the issue provider on the Todo column of a code project', () => {
+    expect(getKanbanColumns('LINEAR')[0]?.label).toBe('Todo · My Linear Issues');
+    expect(getKanbanColumns('GITHUB', 'CODE')[0]?.label).toBe('Todo · My GitHub Issues');
+  });
+
+  it('drops the issue provider from the Chief of Staff Todo column', () => {
+    const columns = getKanbanColumns('GITHUB', 'CHIEF_OF_STAFF');
+    expect(columns.map((column) => column.id)).toEqual(['ISSUES', 'WAITING', 'WORKING', 'DONE']);
+    expect(columns[0]?.label).toBe('Todo');
+  });
+});
