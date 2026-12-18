@@ -1,7 +1,7 @@
 import type { ChatMessage } from '@/shared/acp-protocol';
 
 const SHELL_TOOL_NAMES =
-  /^(bash|shell|execute|exec|exec_command|local_shell|terminal|run_shell_command)$/i;
+  /^(bash|shell|execute|exec|exec_command|execute_command|local_shell|terminal|run_shell_command)$/i;
 
 interface ToolUse {
   name?: unknown;

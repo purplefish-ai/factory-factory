@@ -1469,12 +1469,12 @@ model ActivityPrompt {
   workspaceId String
   projectId   String
   origin      String   // HUMAN | MAIL | PR_EVENT | AUTOMATION | CHILD_CONTEXT | SYSTEM
-  sourceRef   String   // dedupe key within an origin, such as the queued message id
+  sourceRef   String   // dedupe key within a session and origin, such as the queued message id
   text        String   // HUMAN: the user's text up to a cap; others: a short label
   reconstructed Boolean @default(false) // true when backfilled from provider history
   createdAt   DateTime
 
-  @@unique([origin, sourceRef])
+  @@unique([sessionId, origin, sourceRef])
   @@index([createdAt])
   @@index([workspaceId])
 }

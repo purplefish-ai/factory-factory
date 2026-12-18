@@ -230,7 +230,7 @@ export type ActivityPromptOrderByWithRelationInput = {
 
 export type ActivityPromptWhereUniqueInput = Prisma.AtLeast<{
   id?: string
-  origin_sourceRef?: Prisma.ActivityPromptOriginSourceRefCompoundUniqueInput
+  sessionId_origin_sourceRef?: Prisma.ActivityPromptSessionIdOriginSourceRefCompoundUniqueInput
   AND?: Prisma.ActivityPromptWhereInput | Prisma.ActivityPromptWhereInput[]
   OR?: Prisma.ActivityPromptWhereInput[]
   NOT?: Prisma.ActivityPromptWhereInput | Prisma.ActivityPromptWhereInput[]
@@ -242,7 +242,7 @@ export type ActivityPromptWhereUniqueInput = Prisma.AtLeast<{
   text?: Prisma.StringFilter<"ActivityPrompt"> | string
   reconstructed?: Prisma.BoolFilter<"ActivityPrompt"> | boolean
   createdAt?: Prisma.DateTimeFilter<"ActivityPrompt"> | Date | string
-}, "id" | "origin_sourceRef">
+}, "id" | "sessionId_origin_sourceRef">
 
 export type ActivityPromptOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -358,7 +358,8 @@ export type ActivityPromptUncheckedUpdateManyInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
-export type ActivityPromptOriginSourceRefCompoundUniqueInput = {
+export type ActivityPromptSessionIdOriginSourceRefCompoundUniqueInput = {
+  sessionId: string
   origin: string
   sourceRef: string
 }

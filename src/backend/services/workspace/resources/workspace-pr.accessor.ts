@@ -255,7 +255,7 @@ class WorkspacePRAccessor {
   listForDeletion(tx: Prisma.TransactionClient, workspaceId: string) {
     return tx.workspacePR.findMany({
       where: { workspaceId },
-      select: { url: true, number: true },
+      select: { url: true, number: true, state: true },
       orderBy: { id: 'asc' },
     });
   }

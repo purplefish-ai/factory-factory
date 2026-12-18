@@ -11,7 +11,7 @@ import {
 } from '@/backend/orchestration/pull-requests/pr-observation.orchestrator';
 import { listVisibleReviewRequests } from '@/backend/orchestration/pull-requests/review-requests.orchestrator';
 import type { reconciliationService } from '@/backend/orchestration/workspace-lifecycle/reconciliation.service';
-import { captureWorkspaceRunResults } from '@/backend/orchestration/workspace-lifecycle/workspace-deletion.orchestrator';
+import { createWorkspaceDeletionCapture } from '@/backend/orchestration/workspace-lifecycle/workspace-deletion.orchestrator';
 import type {
   initializeWorkspaceWorktree,
   isWorkspaceInitializationPending,
@@ -158,7 +158,7 @@ export function configureDomainBridges(services: BridgeServices): void {
     widgetSpike,
   } = services;
   const logger = createLogger('domain-bridges');
-  workspaceDataService.configureDeletionCapture(captureWorkspaceRunResults);
+  workspaceDataService.configureDeletionCapture(createWorkspaceDeletionCapture(activityLedger));
 
   const { prObservationService, sessionBackgroundDeliveryService, userSettingsService } = services;
   const observationPorts = createPRObservationPorts(services);

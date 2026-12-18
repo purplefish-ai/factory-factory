@@ -1,3 +1,4 @@
+import { COMMAND_SUBCOMMANDS } from '@/shared/command-subcommands';
 /**
  * Normalizes shell input into command signatures: the tool and its first one to three
  * non-flag words. Heredoc bodies, paths, numbers, quoted strings and `VAR=value` prefixes
@@ -29,10 +30,9 @@ const SHELL_KEYWORDS = new Set([
   'command',
   'builtin',
 ]);
-const MAX_SIGNATURE_WORDS = 3;
 export const MAX_SIGNATURES_PER_TURN = 200;
 
-const HEREDOC_START = /<<-?\s*(?:'([^']+)'|"([^"]+)"|\\?([A-Za-z_][\w-]*))/g;
+const HEREDOC_START = /<<-?\s*(?:'([^']+)'|"([^"]+)"|\\?(\w[\w-]*))/g;
 
 /** Removes heredoc bodies (including ones inside `$(...)`) but keeps the commands around them. */
 export function stripHeredocs(input: string): string {
@@ -131,35 +131,6 @@ function stripQuoted(input: string): string {
   return out.replace(/[()]/g, ' ');
 }
 
-/**
- * Programs whose first words are subcommands (`git push`, `pnpm run`). For every other program
- * the words after its name are arguments and may be secrets, so only the name is kept.
- */
-const SUBCOMMAND_TOOLS = new Set([
-  'git',
-  'gh',
-  'pnpm',
-  'npm',
-  'yarn',
-  'npx',
-  'docker',
-  'kubectl',
-  'cargo',
-  'go',
-  'uv',
-  'pip',
-  'brew',
-  'make',
-  'terraform',
-  'prisma',
-  'vitest',
-  'playwright',
-]);
-
-function isSubcommandWord(word: string): boolean {
-  return word.length <= 24 && /^[a-z][a-z0-9-]*$/.test(word);
-}
-
 function signatureOfSegment(segment: string): string | null {
   const words = segment
     .trim()
@@ -178,21 +149,18 @@ function signatureOfSegment(segment: string): string | null {
   if (!(tool && /^[A-Za-z][\w.+-]*$/.test(tool)) || SHELL_KEYWORDS.has(tool)) {
     return null;
   }
-  if (!SUBCOMMAND_TOOLS.has(tool)) {
-    return tool;
-  }
-  const rest: string[] = [];
-  for (const word of words) {
-    if (rest.length >= MAX_SIGNATURE_WORDS - 1) {
-      break;
+  // Only words in the program's fixed list are kept, to two levels; everything else is dropped.
+  const known = COMMAND_SUBCOMMANDS[tool];
+  const kept: string[] = [tool];
+  const first = words[0];
+  if (known && first && Object.hasOwn(known, first)) {
+    kept.push(first);
+    const second = words[1];
+    if (second && known[first]?.includes(second)) {
+      kept.push(second);
     }
-    if (!isSubcommandWord(word)) {
-      // The first flag, path or number ends the subcommand chain; a flag's value is an argument.
-      break;
-    }
-    rest.push(word);
   }
-  return [tool, ...rest].join(' ');
+  return kept.join(' ');
 }
 
 /** Ordered signatures, one per simple command, capped. */

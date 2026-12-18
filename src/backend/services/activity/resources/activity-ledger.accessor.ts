@@ -52,7 +52,13 @@ export const activityLedgerAccessor = {
     row: PromptRow,
     client: Client = prisma
   ): Promise<{ id: string; inserted: boolean }> {
-    const where = { origin_sourceRef: { origin: row.origin, sourceRef: row.sourceRef } };
+    const where = {
+      sessionId_origin_sourceRef: {
+        sessionId: row.sessionId,
+        origin: row.origin,
+        sourceRef: row.sourceRef,
+      },
+    };
     const existing = await client.activityPrompt.findUnique({ where, select: { id: true } });
     if (existing) {
       return { id: existing.id, inserted: false };
@@ -108,35 +114,41 @@ export const activityLedgerAccessor = {
 
   /** Before removal: identity and PR facts, refreshed until the workspace is finalized. */
   async snapshotWorkspace(row: WorkspaceActivityRow, client: Client = prisma): Promise<void> {
-    const existing = await client.workspaceActivity.findUnique({
-      where: { workspaceId: row.workspaceId },
-      select: { finalizedAt: true },
-    });
-    if (existing?.finalizedAt) {
-      return;
-    }
-    await client.workspaceActivity.upsert({
-      where: { workspaceId: row.workspaceId },
-      create: row,
-      update: { ...row, createdAt: undefined },
-    });
+    await this.writeUnfinalized(row, client);
   },
 
   /** After the archive committed. Idempotent: the first finalization wins. */
   async finalizeWorkspace(row: WorkspaceActivityRow, client: Client = prisma): Promise<boolean> {
-    const existing = await client.workspaceActivity.findUnique({
-      where: { workspaceId: row.workspaceId },
-      select: { finalizedAt: true },
+    return await this.writeUnfinalized(row, client);
+  },
+
+  /**
+   * Writes the row unless one is already finalized, in a single conditional update so concurrent
+   * callers cannot both win. Returns whether this call wrote it.
+   */
+  async writeUnfinalized(row: WorkspaceActivityRow, client: Client): Promise<boolean> {
+    const { workspaceId, createdAt: _createdAt, ...mutable } = row;
+    const updated = await client.workspaceActivity.updateMany({
+      where: { workspaceId, finalizedAt: null },
+      data: mutable,
     });
-    if (existing?.finalizedAt) {
+    if (updated.count > 0) {
+      return true;
+    }
+    const existing = await client.workspaceActivity.findUnique({
+      where: { workspaceId },
+      select: { workspaceId: true },
+    });
+    if (existing) {
       return false;
     }
-    await client.workspaceActivity.upsert({
-      where: { workspaceId: row.workspaceId },
-      create: row,
-      update: { ...row, createdAt: undefined },
-    });
-    return true;
+    try {
+      await client.workspaceActivity.create({ data: row });
+      return true;
+    } catch {
+      // Another writer created it between the check and the insert; it holds the row.
+      return false;
+    }
   },
 
   async pruneOlderThan(

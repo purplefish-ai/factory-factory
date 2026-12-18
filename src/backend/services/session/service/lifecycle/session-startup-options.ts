@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { EventInitialPermit } from '@/backend/services/session/service/event-agent/event-session-authority';
 import type { PromptProvenance } from '@/shared/activity-ledger';
 export type SessionStartupModePreset = 'non_interactive' | 'plan';
@@ -39,7 +40,7 @@ export function startupPromptProvenance(
     {
       origin,
       // A start can legitimately send the same words twice, so each send gets its own reference.
-      sourceRef: `startup-${sessionId}-${Date.now()}`,
+      sourceRef: `startup-${sessionId}-${randomUUID()}`,
       text: origin === 'HUMAN' ? prompt : 'initial prompt',
     },
   ];
