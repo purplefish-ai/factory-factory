@@ -84,7 +84,9 @@ export function WorkspaceDetailHeaderSlot({
   const routeProject = useProjectBySlug(slug);
   const boardCounts = useProjectBoardCounts(workspace.projectId);
   // The Chief of Staff repository is private and local: no PRs, issues or remote.
-  const isChiefOfStaff = isChiefOfStaffKind(routeProject.data?.kind);
+  const isChiefOfStaff = isChiefOfStaffKind(
+    (routeProject.data ?? projects?.find((candidate) => candidate.slug === slug))?.kind
+  );
 
   const isArchived = workspace.status === 'ARCHIVED' || workspace.status === 'ARCHIVING';
   const hasFamily = Boolean(workspace.parentWorkspace || workspace.childWorkspaceCount);
@@ -166,9 +168,11 @@ export function WorkspaceDetailHeaderSlot({
           />
         )}
         <div className="hidden @[72rem]/header:flex shrink-0 items-center gap-2">
-          <div data-header-inline="issue" className="flex">
-            <WorkspaceIssueLink workspace={workspace} />
-          </div>
+          {isChiefOfStaff ? null : (
+            <div data-header-inline="issue" className="flex">
+              <WorkspaceIssueLink workspace={workspace} />
+            </div>
+          )}
           <RunScriptPortBadge workspaceId={workspaceId} />
         </div>
       </HeaderLeftExtraSlot>
