@@ -182,6 +182,9 @@ export function commandSignatures(input: string): string[] {
 /** `['bash', '-lc', 'pnpm test']` runs the script in its third element; otherwise the words are the command. */
 export function joinCommandArray(parts: unknown[]): string {
   const words = parts.filter((part): part is string => typeof part === 'string');
-  const script = words.length >= 3 && /^-\w*c$/.test(words[1] ?? '') ? words[2] : undefined;
+  // Only a shell runs its third word as a script; `git -c key=value status` is not one.
+  const shell = /(?:^|\/)(?:bash|dash|sh|zsh|ksh)$/.test(words[0] ?? '');
+  const script =
+    shell && words.length >= 3 && /^-\w*c$/.test(words[1] ?? '') ? words[2] : undefined;
   return script ?? words.join(' ');
 }
