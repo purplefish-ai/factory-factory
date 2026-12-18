@@ -189,6 +189,6 @@ export const ForAnotherProject: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('Example Service')).toBeInTheDocument();
-    await expect(within(canvasElement).getByText(/For project/)).toBeInTheDocument();
+    await expect(within(canvasElement).getByText(/example-service/)).toBeInTheDocument();
   },
 };

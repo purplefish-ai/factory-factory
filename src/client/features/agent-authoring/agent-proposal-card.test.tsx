@@ -374,7 +374,7 @@ it('shows which project a Chief of Staff proposal is for, and links to that proj
   await act(async () => {
     root.render(createElement(AgentProposalEditor, { proposal: targeted, onCreate: vi.fn() }));
   });
-  expect(document.body.textContent).toContain('For project Example Service');
+  expect(document.body.textContent).toContain('For project Example Service (example-service)');
 
   await act(async () => {
     root.render(

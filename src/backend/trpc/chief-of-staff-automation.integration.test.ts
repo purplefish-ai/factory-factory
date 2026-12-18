@@ -250,6 +250,67 @@ describe('proposals for another project', () => {
   });
 });
 
+describe('proposals that outlive their conditions', () => {
+  async function draft(projectId: string) {
+    return caller(authorization).proposeAutomation({
+      projectId,
+      specification: await specification(),
+    });
+  }
+  const create = (workspaceId: string, p: Awaited<ReturnType<typeof draft>>) =>
+    agents().create({
+      workspaceId,
+      proposalId: p.id,
+      revision: p.revision,
+      specification: p.specification,
+    });
+
+  it('refuses to create once the target project is archived', async () => {
+    const proposal = await draft(otherId);
+    await db.prisma.project.update({ where: { id: otherId }, data: { isArchived: true } });
+    try {
+      await expect(create(cosWorkspaceId, proposal)).rejects.toThrow(
+        'Choose an active code project.'
+      );
+    } finally {
+      await db.prisma.project.update({ where: { id: otherId }, data: { isArchived: false } });
+    }
+  });
+
+  it('refuses to create once the Chief of Staff workspace is archived', async () => {
+    const proposal = await draft(targetId);
+    await db.prisma.workspace.update({
+      where: { id: cosWorkspaceId },
+      data: { status: 'ARCHIVED' },
+    });
+    try {
+      await expect(create(cosWorkspaceId, proposal)).rejects.toThrow(
+        'Choose an active workspace and project.'
+      );
+    } finally {
+      await db.prisma.workspace.update({ where: { id: cosWorkspaceId }, data: { status: 'NEW' } });
+    }
+  });
+
+  it('is not found from an ordinary workspace, which also cannot revise it', async () => {
+    const proposal = await draft(targetId);
+    await expect(
+      agents().getProposal({ workspaceId: ordinaryWorkspaceId, proposalId: proposal.id })
+    ).rejects.toThrow('Automation proposal not found');
+    await expect(create(ordinaryWorkspaceId, proposal)).rejects.toThrow(
+      'Automation proposal not found'
+    );
+    await expect(
+      agents().propose({
+        workspaceId: cosWorkspaceId,
+        proposalId: proposal.id,
+        revision: proposal.revision,
+        specification: proposal.specification,
+      } as never)
+    ).rejects.toThrow("A proposal's project cannot change");
+  });
+});
+
 describe('ordinary propose_automation', () => {
   it('still targets the calling workspace project, with no named target', async () => {
     const spec = await specification();

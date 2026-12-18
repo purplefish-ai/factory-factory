@@ -168,7 +168,8 @@ export function AgentProposalEditor(props: EditorProps) {
         <h3 className="text-base font-semibold">{heading(Boolean(accepted), editing)}</h3>
         {latest.targetProject && (
           <p className="text-sm">
-            For project <strong className="break-words">{latest.targetProject.name}</strong>
+            For project <strong className="break-words">{latest.targetProject.name}</strong> (
+            {latest.targetProject.slug})
           </p>
         )}
         <p className="text-xs text-muted-foreground">
