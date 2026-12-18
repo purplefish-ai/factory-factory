@@ -30,6 +30,8 @@ function makeLedger(source = 'MANUAL', shellInputs: string[] = []) {
 }
 
 async function settle(handle: { chain: Promise<void> } | null) {
+  // Turn-end work is deferred by a microtask; let it queue its write first.
+  await Promise.resolve();
   await handle?.chain;
 }
 
@@ -165,6 +167,69 @@ describe('prompt and turn recording', () => {
     expect(await db.prisma.activityPrompt.count()).toBe(1);
   });
 
+  it('abandoning a retry never deletes a prompt an earlier attempt recorded', async () => {
+    const ledger = makeLedger();
+    const send = (now: Date) =>
+      ledger.beginTurn({
+        sessionId: 's1',
+        workspaceId: 'w1',
+        provenance: [{ origin: 'HUMAN', sourceRef: 'same-message', text: 'hello' }],
+        now,
+      });
+    const sent = send(new Date('2026-02-01T00:00:00Z'));
+    ledger.endTurn(sent, 'COMPLETED');
+    await settle(sent);
+    // The same queued message is dispatched again and rejected as "turn already in progress".
+    const rejected = send(new Date('2026-02-01T00:00:05Z'));
+    ledger.abandonTurn(rejected);
+    await settle(rejected);
+    expect(await db.prisma.activityPrompt.count({ where: { sourceRef: 'same-message' } })).toBe(1);
+    expect(await db.prisma.activityTurn.count()).toBe(1);
+  });
+
+  it('gives the running turn back its place when a second send is abandoned', async () => {
+    const ledger = makeLedger();
+    const running = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'a', text: 'first' }],
+    });
+    const rejected = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'MAIL', sourceRef: 'b', text: 'workspace mail' }],
+    });
+    ledger.abandonTurn(rejected);
+    ledger.noteIntervention('s1', { kind: 'APPROVAL', sig: 'git push' });
+    ledger.endTurn(running, 'COMPLETED');
+    await settle(running);
+    const turn = await db.prisma.activityTurn.findFirstOrThrow();
+    expect(turn.interventions).toEqual([{ kind: 'APPROVAL', sig: 'git push' }]);
+  });
+
+  it('does not bring cleared rows back from a turn that began before the clear', async () => {
+    const ledger = makeLedger();
+    const handle = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'm1', text: 'secret text' }],
+    });
+    await settle(handle);
+    await ledger.clear();
+    ledger.endTurn(handle, 'COMPLETED');
+    await settle(handle);
+    expect(await db.prisma.activityPrompt.count()).toBe(0);
+    expect(await db.prisma.activityTurn.count()).toBe(0);
+    // A turn that begins after the clear records normally.
+    const next = ledger.beginTurn({
+      sessionId: 's1',
+      workspaceId: 'w1',
+      provenance: [{ origin: 'HUMAN', sourceRef: 'm2', text: 'new' }],
+    });
+    await settle(next);
+    expect(await db.prisma.activityPrompt.count()).toBe(1);
+  });
+
   it('records steered prompts against the running turn', async () => {
     const ledger = makeLedger();
     const handle = ledger.beginTurn({
@@ -239,22 +304,34 @@ describe('durability', () => {
   });
 });
 
-describe('finalization', () => {
-  it('snapshots identity once and is idempotent', async () => {
+describe('snapshot and finalization', () => {
+  it('refreshes the snapshot until finalized, then the first finalization wins', async () => {
     const ledger = makeLedger();
+    await ledger.snapshotWorkspace('w1');
+    const snapshot = await db.prisma.workspaceActivity.findUniqueOrThrow({
+      where: { workspaceId: 'w1' },
+    });
+    // A failed archive leaves nothing claiming the workspace was archived.
+    expect(snapshot.archivedAt).toBeNull();
+    expect(snapshot.finalizedAt).toBeNull();
+    expect(snapshot.prFacts).toEqual([{ url: 'https://example.test/pr/1', state: 'MERGED' }]);
+
+    await ledger.snapshotWorkspace('w1');
+    expect(await db.prisma.workspaceActivity.count()).toBe(1);
+
     await ledger.finalizeWorkspace('w1');
     const first = await db.prisma.workspaceActivity.findUniqueOrThrow({
       where: { workspaceId: 'w1' },
     });
     expect(first.archivedAt).not.toBeNull();
-    expect(first.prFacts).toEqual([{ url: 'https://example.test/pr/1', state: 'MERGED' }]);
     await new Promise((resolve) => setTimeout(resolve, 5));
     await ledger.finalizeWorkspace('w1');
+    await ledger.snapshotWorkspace('w1');
     const second = await db.prisma.workspaceActivity.findUniqueOrThrow({
       where: { workspaceId: 'w1' },
     });
     expect(second.finalizedAt?.getTime()).toBe(first.finalizedAt?.getTime());
-    expect(await db.prisma.workspaceActivity.count()).toBe(1);
+    expect(second.archivedAt?.getTime()).toBe(first.archivedAt?.getTime());
   });
 
   it('never throws, and gives up waiting after the timeout', async () => {
@@ -265,6 +342,7 @@ describe('finalization', () => {
       },
       readShellInputs: () => [],
     });
+    await expect(failing.snapshotWorkspace('w1')).resolves.toBeUndefined();
     await expect(failing.finalizeWorkspace('w1')).resolves.toBeUndefined();
 
     const hanging = new ledgerModule.ActivityLedgerService();
@@ -341,7 +419,7 @@ describe('retention and clearing', () => {
     });
     ledger.endTurn(handle, 'COMPLETED');
     await settle(handle);
-    await ledger.finalizeWorkspace('w1');
+    await ledger.snapshotWorkspace('w1');
     const removed = await ledger.clear();
     expect(removed).toEqual({ prompts: 1, turns: 1, workspaces: 1 });
     expect(await db.prisma.activityPrompt.count()).toBe(0);

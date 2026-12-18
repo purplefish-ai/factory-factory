@@ -130,31 +130,65 @@ describe('archive activity finalization', () => {
     vi.mocked(sweepWorktreeProcesses).mockResolvedValue({ status: 'unsupported' });
   });
 
-  it('finalizes after runtimes stop and before the removal checkpoint', async () => {
-    const finalizeWorkspace = vi.fn().mockResolvedValue(undefined);
-    await archiveWorkspaceWithServices(makeWorkspace(), defaultOptions, {
-      ...services,
-      activityLedger: { finalizeWorkspace },
-    });
-
-    expect(finalizeWorkspace).toHaveBeenCalledExactlyOnceWith('ws-1');
-    expect(services.sessionLifecycleService.stopWorkspaceSessions).toHaveBeenCalledBefore(
-      finalizeWorkspace
-    );
-    expect(finalizeWorkspace).toHaveBeenCalledBefore(
-      vi.mocked(workspaceArchiveLeaseService.checkpointRemoval)
-    );
-    expect(finalizeWorkspace).toHaveBeenCalledBefore(
-      vi.mocked(worktreeLifecycleService.removeWorkspaceWorktree)
-    );
+  const ledger = () => ({
+    snapshotWorkspace: vi.fn().mockResolvedValue(undefined),
+    finalizeWorkspace: vi.fn().mockResolvedValue(undefined),
   });
 
-  it('does not fail the archive when finalization fails', async () => {
-    const finalizeWorkspace = vi.fn().mockRejectedValue(new Error('ledger unavailable'));
+  it('snapshots before the removal checkpoint and finalizes only after ARCHIVED commits', async () => {
+    const activityLedger = ledger();
+    await archiveWorkspaceWithServices(makeWorkspace(), defaultOptions, {
+      ...services,
+      activityLedger,
+    });
+
+    const { snapshotWorkspace, finalizeWorkspace } = activityLedger;
+    expect(snapshotWorkspace).toHaveBeenCalledExactlyOnceWith('ws-1');
+    expect(finalizeWorkspace).toHaveBeenCalledExactlyOnceWith('ws-1');
+    expect(services.sessionLifecycleService.stopWorkspaceSessions).toHaveBeenCalledBefore(
+      snapshotWorkspace
+    );
+    expect(snapshotWorkspace).toHaveBeenCalledBefore(
+      vi.mocked(workspaceArchiveLeaseService.checkpointRemoval)
+    );
+    expect(snapshotWorkspace).toHaveBeenCalledBefore(
+      vi.mocked(worktreeLifecycleService.removeWorkspaceWorktree)
+    );
+    expect(vi.mocked(workspaceStateMachine.markArchived)).toHaveBeenCalledBefore(finalizeWorkspace);
+  });
+
+  it('never marks a workspace archived when the archive fails after the snapshot', async () => {
+    const activityLedger = ledger();
+    vi.mocked(worktreeLifecycleService.removeWorkspaceWorktree).mockRejectedValueOnce(
+      new Error('worktree busy')
+    );
     await expect(
       archiveWorkspaceWithServices(makeWorkspace(), defaultOptions, {
         ...services,
-        activityLedger: { finalizeWorkspace },
+        activityLedger,
+      })
+    ).rejects.toThrow();
+    expect(activityLedger.snapshotWorkspace).toHaveBeenCalledOnce();
+    expect(activityLedger.finalizeWorkspace).not.toHaveBeenCalled();
+
+    // The retry succeeds and only now records the archive.
+    await archiveWorkspaceWithServices(makeWorkspace(), defaultOptions, {
+      ...services,
+      activityLedger,
+    });
+    expect(activityLedger.snapshotWorkspace).toHaveBeenCalledTimes(2);
+    expect(activityLedger.finalizeWorkspace).toHaveBeenCalledOnce();
+  });
+
+  it('does not fail the archive when either ledger write fails', async () => {
+    const activityLedger = {
+      snapshotWorkspace: vi.fn().mockRejectedValue(new Error('ledger unavailable')),
+      finalizeWorkspace: vi.fn().mockRejectedValue(new Error('ledger unavailable')),
+    };
+    await expect(
+      archiveWorkspaceWithServices(makeWorkspace(), defaultOptions, {
+        ...services,
+        activityLedger,
       })
     ).resolves.toBeDefined();
     expect(worktreeLifecycleService.removeWorkspaceWorktree).toHaveBeenCalled();

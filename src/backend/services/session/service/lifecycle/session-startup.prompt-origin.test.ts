@@ -51,6 +51,15 @@ describe('startup prompt origin', () => {
     ]);
   });
 
+  it('tags the substituted default prompt as system when no options are given', async () => {
+    const harness = createLifecycleHarness();
+    await harness.service.startSession('session-1');
+    expect(harness.sendSessionMessage.mock.calls[0]?.[1]).toBe('Continue with the task.');
+    expect(harness.sendSessionMessage.mock.calls[0]?.[2]).toEqual([
+      expect.objectContaining({ origin: 'SYSTEM' }),
+    ]);
+  });
+
   it('tags the default continuation prompt as system', async () => {
     const harness = createLifecycleHarness();
     await harness.service.startSession('session-1', {

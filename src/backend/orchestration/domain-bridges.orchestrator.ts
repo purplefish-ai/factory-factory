@@ -245,7 +245,7 @@ export function configureDomainBridges(services: BridgeServices): void {
 
   activityLedger.configure({
     readWorkspace: async (workspaceId) => {
-      const workspace = await workspaceDataService.findByIdWithProject(workspaceId);
+      const workspace = await workspaceDataService.findActivityIdentity(workspaceId);
       if (!workspace) {
         return null;
       }
@@ -262,7 +262,7 @@ export function configureDomainBridges(services: BridgeServices): void {
       };
     },
     readShellInputs: (sessionId, since) =>
-      shellInputsSince(sessionDomainService.getTranscriptSnapshot(sessionId), since),
+      shellInputsSince(sessionDomainService.peekTranscript(sessionId), since),
   });
   sessionPermissionService.setInterventionObserver((sessionId, { kind, toolName, input }) => {
     const command = typeof input.command === 'string' ? input.command : undefined;

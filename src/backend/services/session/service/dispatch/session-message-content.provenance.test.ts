@@ -28,15 +28,17 @@ describe('provenanceForQueuedMessages', () => {
         source: { type: 'pr_event', request: {} as never },
       }),
       message({ id: 'initial-workspace-w1', text: 'first instruction' }),
-      message({ id: 'initial-session-s1', text: 'first instruction' }),
+      message({ id: 'initial-session-s1', text: 'typed in a second chat' }),
+      message({ id: 'initial-create-r1-d-s2', text: 'typed at creation' }),
     ]);
     expect(segments.map((s) => [s.origin, s.sourceRef])).toEqual([
       ['HUMAN', 'typed'],
       ['MAIL', 'workspace-mail-wake-w:1'],
       ['MAIL', 'workspace-notification-n1'],
-      ['PR_EVENT', 'pr-event-queued-k'],
+      ['PR_EVENT', 'pr-event-queued-k@2026-01-01T00:00:00.000Z'],
       ['INITIAL_INSTRUCTION', 'initial-workspace-w1'],
-      ['INITIAL_INSTRUCTION', 'initial-session-s1'],
+      ['HUMAN', 'initial-session-s1'],
+      ['HUMAN', 'initial-create-r1-d-s2'],
     ]);
   });
 

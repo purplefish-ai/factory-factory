@@ -31,9 +31,10 @@ export function startupPromptProvenance(
   prompt: string,
   options: StartSessionOptions | undefined
 ): PromptProvenance {
-  const origin = options?.initialPromptIsDefault
-    ? 'SYSTEM'
-    : (options?.initialPromptOrigin ?? 'HUMAN');
+  const origin =
+    options?.initialPromptIsDefault || options?.initialPrompt === undefined
+      ? 'SYSTEM'
+      : (options?.initialPromptOrigin ?? 'HUMAN');
   return [
     {
       origin,

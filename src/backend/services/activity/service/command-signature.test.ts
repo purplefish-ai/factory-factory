@@ -4,19 +4,32 @@ import { commandSignatures, stripHeredocs } from './command-signature';
 describe('commandSignatures', () => {
   it('keeps the tool and up to two subcommand words', () => {
     expect(commandSignatures('git status')).toEqual(['git status']);
-    expect(commandSignatures('pnpm run test:unit src/foo.ts --watch')).toEqual([
-      'pnpm run test:unit',
-    ]);
+    expect(commandSignatures('pnpm run test:unit src/foo.ts --watch')).toEqual(['pnpm run']);
     expect(commandSignatures('gh pr view 123 --json state')).toEqual(['gh pr view']);
   });
 
   it('splits on pipes, &&, || and semicolons', () => {
     expect(commandSignatures('cat a.txt | grep foo && git add . ; git commit -m "x y"')).toEqual([
       'cat',
-      'grep foo',
+      'grep',
       'git add',
       'git commit',
     ]);
+  });
+
+  it('keeps only the program name for tools without subcommands', () => {
+    expect(commandSignatures('echo hunter2')).toEqual(['echo']);
+    expect(commandSignatures('mysql secretdb')).toEqual(['mysql']);
+    expect(commandSignatures('./deploy prod-key')).toEqual(['deploy']);
+    expect(commandSignatures('/usr/local/bin/psql prod-db')).toEqual(['psql']);
+    expect(commandSignatures('ssh deploy-box')).toEqual(['ssh']);
+  });
+
+  it('keeps subcommand words only for known multi-command tools and only if they look like one', () => {
+    expect(commandSignatures('git checkout feature-x')).toEqual(['git checkout feature-x']);
+    expect(commandSignatures('git checkout Feature_X')).toEqual(['git checkout']);
+    expect(commandSignatures('docker compose up -d')).toEqual(['docker compose up']);
+    expect(commandSignatures('kubectl get pods')).toEqual(['kubectl get pods']);
   });
 
   it('drops env prefixes, flags, paths, numbers and quoted strings', () => {
@@ -69,7 +82,7 @@ describe('commandSignatures', () => {
   it('keeps commands inside double-quoted substitutions', () => {
     expect(commandSignatures('echo "head: $(git rev-parse HEAD)"')).toEqual([
       'echo',
-      'git rev-parse HEAD',
+      'git rev-parse',
     ]);
   });
 
