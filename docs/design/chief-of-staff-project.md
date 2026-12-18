@@ -245,7 +245,7 @@ model ActivityPrompt {
   sessionId   String
   workspaceId String
   projectId   String
-  origin      String   // HUMAN | MAIL | WORKSPACE_NOTIFICATION | PR_EVENT | AUTOMATION | CHILD_CONTEXT | RETRY | SYSTEM
+  origin      String   // HUMAN | MAIL | PR_EVENT | AUTOMATION | CHILD_CONTEXT | RETRY | SYSTEM
   sourceRef   String   // e.g. HumanSubmission messageId, mail revision, PR event id; dedupe key
   text        String   // HUMAN: full text up to a cap (e.g. 8 KB); others: a short label only
   createdAt   DateTime
@@ -300,16 +300,37 @@ classified at analysis time), and active-time estimates.
 an `activity-ledger` directory under `src/backend/orchestration/`) that receives
 its dependencies as ports through the domain bridges.
 
-1. **Prompt dispatch.** Where each origin enters a session: human submission
-   acceptance (`submitHuman` in `human-submission.service.ts`), mail wakes, PR
-   event delivery, automation launch, child-workspace initial context and
-   retries. Each call site already knows its origin; it passes it on. The
-   `HumanSubmission` row cascades with its session, so the ledger copies the
+1. **Prompt dispatch.** Prompts reach a provider through three boundaries:
+   `sendSessionMessage` (queue dispatch, the startup prompt, adversarial review,
+   Slack follow-ups), `sendInitialSessionMessage` (event-agent and automation
+   initial prompts) and `steerSessionMessage` (mid-turn steering). Each takes a
+   required `origin`, so a new caller can't skip it; a batch of queued messages
+   yields one row per member. How each origin is known:
+   - `HUMAN`: `submitHuman` in `human-submission.service.ts`.
+   - `MAIL`: mail wakes (`workspace-mail-wake-` ids), including parent and child
+     notifications, and the older `workspace-notification-` live format.
+   - `PR_EVENT`: the queued message's `source` (`pr_event`), the only origin tag
+     queued messages carry today.
+   - `AUTOMATION` and `CHILD_CONTEXT`: these initial prompts go through the same
+     durable human path as typed ones (`initial-workspace-` ids), so the origin
+     comes from `Workspace.creationSource`. A child's whole first prompt is
+     parent-written context plus task, so it is `CHILD_CONTEXT`.
+   - Retries re-send the same message id and are deduplicated by
+     `(origin, sourceRef)`. The startup "Continue with the task." prompt and the
+     adversarial review prompt are `SYSTEM`, with a label.
+
+   The `HumanSubmission` row cascades with its session, so the ledger copies the
    text rather than referencing it.
-2. **Turn end.** The turn-completion bridge
-   (`sessionPromptTurnCompletionService` takes a single handler through
-   `setHandler`, so the existing bridge fans out) closes the turn row and fills
-   command signatures from the in-memory store while it is still hydrated.
+
+2. **Turn start and end.** `SessionService.executeAcpMessage` is the only place
+   that sees a turn begin and end with its outcome (completed, interrupted,
+   failed or timed out). An optional turn-ledger port on `SessionService`, wired
+   through the domain bridges, records both there. The turn-completion bridge
+   (`sessionPromptTurnCompletionService`) is not used: it takes a single
+   handler, receives no start or outcome, and never runs for interrupted or
+   stopped turns. Command signatures are filled from the in-memory store while
+   it is still hydrated. Permission requests are captured in memory (kind and
+   tool name only) and written with the turn.
 3. **Archive.** In `archiveWorkspace`, after `cleanupWorkspaceRuntimeResources`
    and before `checkpointRemoval`, finalize `WorkspaceActivity` (PR facts,
    `archivedAt`). Idempotent, best effort, never blocks the archive.
@@ -486,19 +507,12 @@ command-signature parsing including heredocs.
 
 **Not verified when this was written**
 
-- Where each non-human prompt origin (mail wake, PR event, child context,
-  automation, retry) enters a session. The writer list in 4.5 names them; the
-  exact call sites were not traced.
-- Whether permission approvals are persisted anywhere today. Answered agent
-  questions are (`SessionQuestionResponse`); approvals may exist only in memory.
 - Provider history retention. One archived workspace's Claude history was still
   present; Claude's and Codex's own pruning was not checked.
 - What the archive snapshot preserves for unpushed or dirty work. Confirm before
   loosening the "clean tree" condition.
 - The widget infrastructure (`widget-tools.ts`, `widget.trpc.ts`). The
   confirmation widget assumes it can follow the proposal-card pattern.
-- Interaction of the seeded row with migrations, the upgrade-from-last-release
-  test, backup and data import.
 
 ## 7. Reference: code touchpoints
 
