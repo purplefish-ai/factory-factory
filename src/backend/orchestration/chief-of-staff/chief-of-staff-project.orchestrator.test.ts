@@ -4,6 +4,7 @@ import type { Project } from '@prisma-gen/client';
 import {
   CHIEF_OF_STAFF_PROJECT_NAME,
   type ChiefOfStaffProjectPorts,
+  chiefOfStaffRepositoryParent,
   ensureChiefOfStaffProject,
 } from './chief-of-staff-project.orchestrator';
 
@@ -16,7 +17,7 @@ function ports(
   const discard = vi.fn(async () => undefined);
   const value = {
     findChiefOfStaff: vi.fn(async (): Promise<Project | null> => null),
-    dataDir: () => '/data',
+    repositoryParentDir: () => '/data',
     inspectDestination: vi.fn(async () => ({
       path: '/data/chief-of-staff',
       dirName: 'chief-of-staff',
@@ -68,6 +69,13 @@ describe('ensureChiefOfStaffProject', () => {
     });
   });
 
+  it('never removes an adopted repository when the project row cannot be written', async () => {
+    const p = ports({ exists: true, isEmpty: false, isGitRepository: true });
+    p.createProject.mockRejectedValue(new Error('database is locked'));
+    await expect(ensureChiefOfStaffProject(p)).rejects.toThrow('database is locked');
+    expect(p.discard).not.toHaveBeenCalled();
+  });
+
   it('refuses a folder with other content and never writes into it', async () => {
     const p = ports({ exists: true, isEmpty: false, isGitRepository: false });
     await expect(ensureChiefOfStaffProject(p)).rejects.toMatchObject({ code: 'CONFLICT' });
@@ -80,5 +88,26 @@ describe('ensureChiefOfStaffProject', () => {
     p.createProject.mockRejectedValue(new Error('database is locked'));
     await expect(ensureChiefOfStaffProject(p)).rejects.toThrow('database is locked');
     expect(p.discard).toHaveBeenCalledOnce();
+  });
+});
+
+describe('chiefOfStaffRepositoryParent', () => {
+  const config = (root: string | null) => ({
+    getBaseDir: () => '/data',
+    getProjectRoot: () => root,
+  });
+
+  it('uses the data directory without a project root or when it lies inside the root', () => {
+    const check = vi.fn(() => ({ valid: true }));
+    expect(chiefOfStaffRepositoryParent(config(null), check)).toBe('/data');
+    expect(check).not.toHaveBeenCalled();
+    expect(chiefOfStaffRepositoryParent(config('/'), check)).toBe('/data');
+    expect(check).toHaveBeenCalledWith('/data/chief-of-staff');
+  });
+
+  it('moves into the project root when the data directory lies outside it', () => {
+    expect(chiefOfStaffRepositoryParent(config('/projects'), () => ({ valid: false }))).toBe(
+      '/projects/.factory-factory'
+    );
   });
 });

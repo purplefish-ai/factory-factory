@@ -13,7 +13,10 @@ import {
   createSlackThreadBindingReader,
 } from '@/backend/orchestration/agents/slack-thread.orchestrator';
 import { createWidgetSpike } from '@/backend/orchestration/agents/widget-spike.orchestrator';
-import { ensureChiefOfStaffProject } from '@/backend/orchestration/chief-of-staff/chief-of-staff-project.orchestrator';
+import {
+  chiefOfStaffRepositoryParent,
+  ensureChiefOfStaffProject,
+} from '@/backend/orchestration/chief-of-staff/chief-of-staff-project.orchestrator';
 import { dataBackupService } from '@/backend/orchestration/data-backup/data-backup.service';
 import { bindIssueMonitoringSession } from '@/backend/orchestration/pull-requests/pr-monitoring.orchestrator';
 import { createRatchetService } from '@/backend/orchestration/pull-requests/ratchet-dependencies';
@@ -405,6 +408,8 @@ function getProcessRunScriptService(): RunScriptService {
 
 export function createDefaultApplicationDependencies(): ApplicationDependencies {
   let eventCollector: EventCollectorOrchestrator | null = null;
+  let chiefOfStaffSeeding: ReturnType<typeof ensureChiefOfStaffProject> | undefined;
+  const repositories = createNewRepositoryService();
   const workspaceCreationService = new WorkspaceCreationService({
     logger: createLogger('workspace-creation'),
   });
@@ -690,10 +695,14 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
         launchWorkspace: (source) => services.launchWorkspace(source),
       }),
     ensureChiefOfStaffProject: () => {
-      const repositories = createNewRepositoryService();
-      return ensureChiefOfStaffProject({
+      // One seeding at a time in this process; the data-directory lock keeps
+      // a second backend off the same database.
+      chiefOfStaffSeeding ??= ensureChiefOfStaffProject({
         findChiefOfStaff: () => services.projectManagementService.findChiefOfStaff(),
-        dataDir: () => services.configService.getBaseDir(),
+        repositoryParentDir: () =>
+          chiefOfStaffRepositoryParent(services.configService, (path) =>
+            services.projectManagementService.checkProjectLocation(path)
+          ),
         inspectDestination: (parentDir, name) => repositories.inspectDestination(parentDir, name),
         createRepository: (parentDir, name) => repositories.create(parentDir, name),
         createProject: (input) =>
@@ -701,7 +710,10 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
             worktreeBaseDir: services.configService.getWorktreeBaseDir(),
           }),
         renameProject: (id, name) => services.projectManagementService.update(id, { name }),
+      }).finally(() => {
+        chiefOfStaffSeeding = undefined;
       });
+      return chiefOfStaffSeeding;
     },
     recoverWorkspaceMail: (workspaceId) =>
       recoverWorkspaceMail(workspaceId, { sessionDispatch: services.sessionDispatchService }),

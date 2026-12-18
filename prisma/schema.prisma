@@ -230,7 +230,8 @@ model Project {
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
-  // Exactly one CHIEF_OF_STAFF project exists, created at startup; never archived.
+  // The app creates one CHIEF_OF_STAFF project at startup and never archives it.
+  // Not enforced here: seeding is single-flight, and readers take the oldest.
   kind              ProjectKind @default(CODE)
 
   // Relations

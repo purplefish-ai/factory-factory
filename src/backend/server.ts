@@ -551,11 +551,6 @@ export function createServer(application: Application, requestedPort?: number): 
         await runStartupTask('Failed to recover stale run script states on startup', () =>
           runScriptStateMachine.recoverStaleStates()
         );
-
-        // The built-in project whose agents manage work across projects.
-        await runStartupTask('Failed to set up the Chief of Staff project', async () => {
-          await services.ensureChiefOfStaffProject();
-        });
       };
 
       try {
@@ -593,6 +588,11 @@ export function createServer(application: Application, requestedPort?: number): 
         });
         await startRuntimeWork();
         startupComplete = true;
+        // The built-in project whose agents manage work across projects. Creating
+        // its repository runs Git, so it must not hold back readiness.
+        void runStartupTask('Failed to set up the Chief of Staff project', async () => {
+          await services.ensureChiefOfStaffProject();
+        });
         // Restore launcher capabilities and warm the model lists and default
         // models without delaying readiness, so the launcher opens from cache.
         void runStartupTask('Failed to warm launcher options', () =>

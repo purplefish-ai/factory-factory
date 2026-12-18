@@ -34,7 +34,11 @@ function fixture() {
   const runtime = { sessionId: 's', workspaceId: 'cos-ws', incarnationId: 'i', isActive: active };
   const grant = registry.prepare(runtime);
   const fleetForProject = vi.fn(async (projectId: string) =>
-    projectId === 'p1' ? [row('a', 30), row('b', 1)] : projectId === 'p2' ? [row('c', 10)] : []
+    projectId === 'p1'
+      ? [row('a', 30), row('b', 1)]
+      : projectId === 'p2'
+        ? [row('c', 10), { ...row('d', 0), lastActivityAt: null, gitStats: null }]
+        : []
   );
   const list = vi.fn().mockResolvedValue([
     { id: 'p1', name: 'One', kind: 'CODE' },
@@ -69,8 +73,10 @@ describe('Chief of Staff tools transport', () => {
   it('lists workspaces across projects, least recently active first, without its own project', async () => {
     const f = fixture();
     const result = await f.caller(f.authorization).listWorkspaces({});
-    expect(result.items.map((item) => item.workspaceId)).toEqual(['a', 'c', 'b']);
-    expect(result.items[0]).toMatchObject({
+    // d has never been active: it sorts by its creation, 100 days ago.
+    expect(result.items.map((item) => item.workspaceId)).toEqual(['d', 'a', 'c', 'b']);
+    expect(result.items[0]).toMatchObject({ lastActivityAt: null, gitStats: null });
+    expect(result.items[1]).toMatchObject({
       projectId: 'p1',
       projectName: 'One',
       boardColumn: 'DONE',
@@ -86,15 +92,34 @@ describe('Chief of Staff tools transport', () => {
     const f = fixture();
     const caller = f.caller(f.authorization);
     const idle = await caller.listWorkspaces({ idleForDays: 7 });
-    expect(idle.items.map((item) => item.workspaceId)).toEqual(['a', 'c']);
+    expect(idle.items.map((item) => item.workspaceId)).toEqual(['d', 'a', 'c']);
 
-    const first = await caller.listWorkspaces({ limit: 1 });
-    expect(first).toMatchObject({ items: [{ workspaceId: 'a' }], nextCursor: '1' });
-    const second = await caller.listWorkspaces({ limit: 1, cursor: '1' });
-    expect(second.items.map((item) => item.workspaceId)).toEqual(['c']);
+    const first = await caller.listWorkspaces({ limit: 2 });
+    expect(first.items.map((item) => item.workspaceId)).toEqual(['d', 'a']);
+    const second = await caller.listWorkspaces({ limit: 2, cursor: first.nextCursor ?? '' });
+    expect(second).toMatchObject({ items: [{ workspaceId: 'c' }, { workspaceId: 'b' }] });
+    expect(second.nextCursor).toBeNull();
 
     const project = await caller.listWorkspaces({ projectId: 'p2' });
-    expect(project.items.map((item) => item.workspaceId)).toEqual(['c']);
+    expect(project.items.map((item) => item.workspaceId)).toEqual(['d', 'c']);
+  });
+
+  it('does not skip a row when another row becomes active between pages', async () => {
+    const f = fixture();
+    const caller = f.caller(f.authorization);
+    const first = await caller.listWorkspaces({ limit: 1 });
+    expect(first.items.map((item) => item.workspaceId)).toEqual(['d']);
+    // d becomes active and moves to the end; an offset of 1 would now skip a.
+    f.fleetForProject.mockImplementation(async (projectId: string) =>
+      projectId === 'p1'
+        ? [row('a', 30), row('b', 1)]
+        : projectId === 'p2'
+          ? [row('c', 10), row('d', 0)]
+          : []
+    );
+    const rest = await caller.listWorkspaces({ cursor: first.nextCursor ?? '' });
+    // Every row after the cursor key, including d again at its new place.
+    expect(rest.items.map((item) => item.workspaceId)).toEqual(['a', 'c', 'b', 'd']);
   });
 
   it('rejects a missing token, a token from another grant and a stopped runtime', async () => {

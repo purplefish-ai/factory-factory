@@ -94,11 +94,17 @@ with more tools.
 
 - Add enum `ProjectKind { CODE, CHIEF_OF_STAFF }` and `Project.kind`, default
   `CODE`, with a migration. Existing rows become `CODE`.
-- At startup, idempotently ensure exactly one `CHIEF_OF_STAFF` project exists
-  with a fixed slug (for example `chief-of-staff`). Create its repo through
+- At startup, after readiness, idempotently ensure one `CHIEF_OF_STAFF` project
+  exists with slug `chief-of-staff`. Create its repo through
   `new-repository.service.ts` under app data, not the user's repos directory.
-- A unique constraint (or an application-level check inside the seeding
-  transaction) ensures a second one can't appear.
+  When `FF_PROJECT_ROOT` is set and app data lies outside it, the repo goes in a
+  `.factory-factory` folder in that root instead, so the built-in project obeys
+  the same restriction as every other project.
+- A second one is prevented in the application, not the schema: seeding is
+  single-flight in the process, the data-directory lock keeps a second backend
+  off the database, and readers take the oldest if one ever appears. A unique
+  index on `kind` would also block a second `CODE` project, and Prisma can't
+  express a partial one.
 - Refuse archive and delete of this project in the project accessor and its
   routers. Treat it as a singleton in backup and data import.
 - `project.list` includes it, so `list_projects` shows it. The child-workspace
@@ -332,8 +338,11 @@ its dependencies as ports through the domain bridges.
    it is still hydrated. Permission requests are captured in memory (kind and
    tool name only) and written with the turn.
 3. **Archive.** In `archiveWorkspace`, after `cleanupWorkspaceRuntimeResources`
-   and before `checkpointRemoval`, finalize `WorkspaceActivity` (PR facts,
-   `archivedAt`). Idempotent, best effort, never blocks the archive.
+   and before `checkpointRemoval`, persist the final PR facts, while the
+   worktree and history still exist. Set `archivedAt` only after `markArchived`
+   commits: the snapshot, removal checkpoint or worktree removal can still fail
+   before then. Both writes are idempotent and best effort and never block the
+   archive.
 4. **Reconciler.** A job on `job-runner.service` backfills workspaces with no
    rows (from provider history, marked as reconstructed) and logs drift against
    live data.

@@ -27,15 +27,31 @@ function requireCurrent(isCurrent: () => boolean): void {
   }
 }
 
-function parseCursor(cursor: string | undefined): number {
+/**
+ * A keyset cursor: the sort key of the last row returned. Activity between
+ * pages moves a workspace to the end, which would make an offset skip rows.
+ */
+type CursorKey = { lastSeen: number; workspaceId: string };
+
+function encodeCursor(key: CursorKey): string {
+  return `${key.lastSeen}:${key.workspaceId}`;
+}
+
+function parseCursor(cursor: string | undefined): CursorKey | null {
   if (cursor === undefined) {
-    return 0;
+    return null;
   }
-  const offset = Number(cursor);
-  if (!Number.isSafeInteger(offset) || offset < 0) {
+  const separator = cursor.indexOf(':');
+  const lastSeen = Number(cursor.slice(0, separator));
+  const workspaceId = cursor.slice(separator + 1);
+  if (separator <= 0 || !Number.isSafeInteger(lastSeen) || workspaceId.length === 0) {
     throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid cursor.' });
   }
-  return offset;
+  return { lastSeen, workspaceId };
+}
+
+function compareKeys(a: CursorKey, b: CursorKey): number {
+  return a.lastSeen - b.lastSeen || a.workspaceId.localeCompare(b.workspaceId);
 }
 
 export const chiefOfStaffRouter = router({
@@ -80,18 +96,26 @@ export const chiefOfStaffRouter = router({
       }
       requireCurrent(isCurrent);
 
+      const after = parseCursor(input.cursor);
       const now = Date.now();
-      const lastSeen = (row: FleetWorkspace) => Date.parse(row.lastActivityAt ?? row.createdAt);
+      const keyOf = (row: FleetWorkspace): CursorKey => ({
+        lastSeen: Date.parse(row.lastActivityAt ?? row.createdAt),
+        workspaceId: row.workspaceId,
+      });
       const matching = rows
         .filter(
           (row) =>
-            input.idleForDays === undefined || now - lastSeen(row) >= input.idleForDays * DAY_MS
+            input.idleForDays === undefined ||
+            now - keyOf(row).lastSeen >= input.idleForDays * DAY_MS
         )
+        .filter((row) => after === null || compareKeys(keyOf(row), after) > 0)
         // Least recently active first: the order cleanup reads in.
-        .sort((a, b) => lastSeen(a) - lastSeen(b) || a.workspaceId.localeCompare(b.workspaceId));
-      const offset = parseCursor(input.cursor);
-      const items = matching.slice(offset, offset + input.limit);
-      const next = offset + items.length;
-      return { items, nextCursor: next < matching.length ? String(next) : null };
+        .sort((a, b) => compareKeys(keyOf(a), keyOf(b)));
+      const items = matching.slice(0, input.limit);
+      const last = items.at(-1);
+      return {
+        items,
+        nextCursor: last && matching.length > items.length ? encodeCursor(keyOf(last)) : null,
+      };
     }),
 });
