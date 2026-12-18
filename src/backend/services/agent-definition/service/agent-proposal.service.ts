@@ -26,7 +26,8 @@ export class AgentProposalService {
   async propose(
     input: unknown,
     sourceNames: Record<string, string> = {},
-    evidence?: AgentSourceValidation
+    evidence?: AgentSourceValidation,
+    targetProjectId?: string
   ) {
     const parsed = proposeAgentInputSchema.parse(input);
     parsed.specification.triggers = parsed.specification.triggers.map((trigger) => ({
@@ -38,6 +39,7 @@ export class AgentProposalService {
         ...parsed,
         sourceNames,
         evidence: evidence ? agentSourceValidationSchema.parse(evidence) : undefined,
+        targetProjectId,
       })
     );
   }

@@ -38,17 +38,20 @@ export function useAgentProposal(reference: AgentProposalReference) {
   }, [reference.revision, query.data, refetch]);
 
   const save = async (value: CreateAgentFromProposalInput): Promise<AgentProposal> => {
-    let projectId: string;
-    try {
-      const owner = await ensureWorkspaceDetail(queryClient, utils.client, reference.workspaceId);
-      if (!owner?.projectId) {
-        throw new Error('Missing authoring workspace project.');
+    // A Chief of Staff proposal belongs to its target project, not to the conversation's project.
+    let projectId = query.data?.targetProject?.id;
+    if (!projectId) {
+      try {
+        const owner = await ensureWorkspaceDetail(queryClient, utils.client, reference.workspaceId);
+        if (!owner?.projectId) {
+          throw new Error('Missing authoring workspace project.');
+        }
+        projectId = owner.projectId;
+      } catch {
+        throw new Error(
+          "Couldn't load the authoring workspace project. Reload this proposal before saving."
+        );
       }
-      projectId = owner.projectId;
-    } catch {
-      throw new Error(
-        "Couldn't load the authoring workspace project. Reload this proposal before saving."
-      );
     }
     let result: AgentProposal;
     try {
@@ -67,7 +70,7 @@ export function useAgentProposal(reference: AgentProposalReference) {
   return {
     proposal: query.data,
     error: query.error,
-    /** Links to the saved automation only inside the workspace that authored it. */
+    /** Links to the saved automation only inside the workspace that authored it (a target project always links). */
     projectSlug: id === reference.workspaceId ? slug : undefined,
     save,
   };

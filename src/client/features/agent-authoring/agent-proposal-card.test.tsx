@@ -364,3 +364,32 @@ it('says the automation is created paused and enabled from the Automations page'
   expect(document.body.textContent).toContain('enable it on the Automations page');
   expect(document.body.textContent).not.toMatch(/not (yet )?available/);
 });
+
+it('shows which project a Chief of Staff proposal is for, and links to that project once created', async () => {
+  const targeted = {
+    ...proposal,
+    targetProject: { id: 'project-2', name: 'Example Service', slug: 'example-service' },
+  };
+  await act(async () => {
+    root.render(createElement(AgentProposalEditor, { proposal: targeted, onCreate: vi.fn() }));
+  });
+  expect(document.body.textContent).toContain('For project Example Service');
+
+  await act(async () => {
+    root.render(
+      createElement(AgentProposalEditor, {
+        proposal: { ...targeted, agentDefinitionId: 'agent-1' },
+        projectSlug: undefined,
+        onCreate: vi.fn(),
+      })
+    );
+  });
+  expect(document.querySelector('a')?.getAttribute('href')).toContain('example-service');
+});
+
+it('shows no project line for an ordinary proposal', async () => {
+  await act(async () => {
+    root.render(createElement(AgentProposalEditor, { proposal, onCreate: vi.fn() }));
+  });
+  expect(document.body.textContent).not.toContain('For project');
+});

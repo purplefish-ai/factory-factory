@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock('./trpc-transport', () => ({ callTrpcQuery: query }));
+vi.mock('./trpc-transport', () => ({ callTrpcQuery: query, callTrpcMutation: vi.fn() }));
 
 import { callChiefOfStaffTool, listChiefOfStaffTools } from './chief-of-staff-tools';
 
@@ -34,7 +34,7 @@ beforeEach(() => {
 describe('Chief of Staff MCP tools', () => {
   it('are listed only with a grant', () => {
     expect(listChiefOfStaffTools(undefined)).toEqual([]);
-    expect(listChiefOfStaffTools(token).map((tool) => tool.name)).toEqual(['cos_list_workspaces']);
+    expect(listChiefOfStaffTools(token).map((tool) => tool.name)).toContain('cos_list_workspaces');
   });
 
   it('ignores tools they do not own', async () => {
@@ -76,5 +76,47 @@ describe('Chief of Staff MCP tools', () => {
     const result = await callChiefOfStaffTool('cos_list_workspaces', {}, 'http://x', token);
     expect(result).toMatchObject({ isError: true });
     expect(JSON.stringify(result)).not.toContain(token);
+  });
+});
+
+describe('Chief of Staff automation tools', () => {
+  it('are listed with the grant and warn that sources are untrusted and the user decides', () => {
+    const tools = listChiefOfStaffTools(token);
+    expect(tools.map((tool) => tool.name)).toEqual([
+      'cos_list_workspaces',
+      'cos_list_automation_sources',
+      'cos_propose_automation',
+    ]);
+    for (const tool of tools.slice(1)) {
+      expect(tool.description).toMatch(/untrusted/);
+      expect(tool.description).toMatch(/only the user creates/);
+      expect(tool.description).toMatch(/confirm with the user which project/);
+    }
+  });
+
+  it('require a project and refuse without a grant', async () => {
+    await expect(
+      callChiefOfStaffTool('cos_list_automation_sources', {}, 'http://x', token)
+    ).resolves.toMatchObject({ isError: true });
+    await expect(
+      callChiefOfStaffTool('cos_propose_automation', { projectId: 'p' }, 'http://x', undefined)
+    ).resolves.toMatchObject({ isError: true });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('queries sources with the grant', async () => {
+    query.mockResolvedValue({ result: { slack: {}, github: {} } });
+    await callChiefOfStaffTool(
+      'cos_list_automation_sources',
+      { projectId: 'p' },
+      'http://x',
+      token
+    );
+    expect(query).toHaveBeenCalledWith(
+      'http://x',
+      'chiefOfStaff.listAutomationSources',
+      { projectId: 'p' },
+      { bearerToken: token }
+    );
   });
 });

@@ -1,5 +1,9 @@
 import { TRPCError } from '@trpc/server';
 import {
+  cosListAutomationSourcesInputSchema,
+  cosListAutomationSourcesResultSchema,
+  cosProposeAutomationInputSchema,
+  cosProposeAutomationResultSchema,
   type FleetWorkspace,
   listFleetWorkspacesInputSchema,
   listFleetWorkspacesResultSchema,
@@ -117,5 +121,27 @@ export const chiefOfStaffRouter = router({
         items,
         nextCursor: last && matching.length > items.length ? encodeCursor(keyOf(last)) : null,
       };
+    }),
+  listAutomationSources: trustedLocalProcedure
+    .input(cosListAutomationSourcesInputSchema)
+    .output(cosListAutomationSourcesResultSchema)
+    .query(async ({ ctx, input }) => {
+      const { isCurrent } = authorize(ctx);
+      const result = await ctx.appContext.services.agentAuthoring.sourcesForProject(input);
+      requireCurrent(isCurrent);
+      return result;
+    }),
+  proposeAutomation: trustedLocalProcedure
+    .input(cosProposeAutomationInputSchema)
+    .output(cosProposeAutomationResultSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { workspaceId, isCurrent } = authorize(ctx);
+      // The proposal lives in the Chief of Staff conversation; only its target is another project.
+      const proposal = await ctx.appContext.services.agentAuthoring.proposeForProject({
+        ...input,
+        workspaceId,
+      });
+      requireCurrent(isCurrent);
+      return { ...proposal, type: 'automation_proposal' as const, proposalId: proposal.id };
     }),
 });

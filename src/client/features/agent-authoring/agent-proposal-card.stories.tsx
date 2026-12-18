@@ -178,3 +178,17 @@ export const Failure: Story = {
   },
 };
 export const Creating: Story = { args: { onCreate: () => new Promise(() => undefined) } };
+
+/** A Chief of Staff proposal: the card names the project the automation will belong to. */
+export const ForAnotherProject: Story = {
+  args: proposalArgs(
+    agentProposalSchema.parse({
+      ...proposal,
+      targetProject: { id: 'project-2', name: 'Example Service', slug: 'example-service' },
+    })
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('Example Service')).toBeInTheDocument();
+    await expect(within(canvasElement).getByText(/For project/)).toBeInTheDocument();
+  },
+};
