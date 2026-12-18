@@ -79,6 +79,27 @@ export const Default: Story = {
     );
   },
 };
+export const RepeatedWarning: Story = {
+  parameters: {
+    trpc: {
+      handlers: {
+        'admin.getLogs': () => ({
+          ...logs,
+          entries: [...logs.entries, { ...logs.entries[1], timestamp: '2026-11-04T10:23:40.678Z' }],
+          total: 5,
+        }),
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText('×2'));
+    const raw = canvasElement.querySelector('pre');
+    await expect(raw).toHaveTextContent('2026-11-04T10:23:44.678Z');
+    await expect(raw).toHaveTextContent('2026-11-04T10:23:40.678Z');
+  },
+};
+
 export const RelativeRange: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
