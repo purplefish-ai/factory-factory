@@ -209,6 +209,7 @@ enum AgentDeliveryState {
 // Models
 model Project {
   id                String      @id @default(cuid())
+  targetedAgentProposals AgentProposal[] @relation("AgentProposalTarget")
   name              String
   slug              String      @unique
   repoPath          String
@@ -779,10 +780,14 @@ model AgentProposal {
   sourceNames Json @default("{}")
   agentDefinitionId String? @unique
   agentDefinition AgentDefinition? @relation(fields: [agentDefinitionId], references: [id], onDelete: Cascade)
+  // Set only for proposals the Chief of Staff drafts for another project. Null means the workspace's own project.
+  targetProjectId String?
+  targetProject Project? @relation("AgentProposalTarget", fields: [targetProjectId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([workspaceId])
+  @@index([targetProjectId])
 }
 
 /// Reusable installation identity. Secrets are encrypted at rest, never part of trigger JSON.

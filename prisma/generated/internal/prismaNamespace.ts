@@ -4441,6 +4441,7 @@ export const AgentProposalScalarFieldEnum = {
   specification: 'specification',
   sourceNames: 'sourceNames',
   agentDefinitionId: 'agentDefinitionId',
+  targetProjectId: 'targetProjectId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

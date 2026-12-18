@@ -166,6 +166,12 @@ export function AgentProposalEditor(props: EditorProps) {
     >
       <div className="mb-4 space-y-1">
         <h3 className="text-base font-semibold">{heading(Boolean(accepted), editing)}</h3>
+        {latest.targetProject && (
+          <p className="text-sm">
+            For project <strong className="break-words">{latest.targetProject.name}</strong> (
+            <span className="break-words">{latest.targetProject.slug}</span>)
+          </p>
+        )}
         <p className="text-xs text-muted-foreground">
           {accepted
             ? 'Configuration saved. This automation was created paused; enable it on the Automations page. Changing its instructions or execution settings pauses every event, and changing an event pauses that event, until you enable it again.'
@@ -175,7 +181,7 @@ export function AgentProposalEditor(props: EditorProps) {
       {accepted && !editing ? (
         <AcceptedProposalSummary
           proposal={accepted}
-          projectSlug={props.projectSlug}
+          projectSlug={latest.targetProject?.slug ?? props.projectSlug}
           onEdit={() => {
             setDraft(draftFrom(latest));
             setEditing(true);

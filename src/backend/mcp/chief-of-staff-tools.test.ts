@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { agentSpecificationSchema } from '@/shared/agent-proposal';
 
-const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock('./trpc-transport', () => ({ callTrpcQuery: query }));
+const { query, mutate } = vi.hoisted(() => ({ query: vi.fn(), mutate: vi.fn() }));
+vi.mock('./trpc-transport', () => ({ callTrpcQuery: query, callTrpcMutation: mutate }));
 
 import { callChiefOfStaffTool, listChiefOfStaffTools } from './chief-of-staff-tools';
 
@@ -29,12 +30,13 @@ const page = {
 
 beforeEach(() => {
   query.mockReset();
+  mutate.mockReset();
 });
 
 describe('Chief of Staff MCP tools', () => {
   it('are listed only with a grant', () => {
     expect(listChiefOfStaffTools(undefined)).toEqual([]);
-    expect(listChiefOfStaffTools(token).map((tool) => tool.name)).toEqual(['cos_list_workspaces']);
+    expect(listChiefOfStaffTools(token).map((tool) => tool.name)).toContain('cos_list_workspaces');
   });
 
   it('ignores tools they do not own', async () => {
@@ -76,5 +78,95 @@ describe('Chief of Staff MCP tools', () => {
     const result = await callChiefOfStaffTool('cos_list_workspaces', {}, 'http://x', token);
     expect(result).toMatchObject({ isError: true });
     expect(JSON.stringify(result)).not.toContain(token);
+  });
+});
+
+const proposeInput = {
+  projectId: 'p',
+  specification: {
+    name: 'Triage',
+    instructions: 'Triage the issue.',
+    triggers: [
+      {
+        type: 'GITHUB_ISSUE',
+        connectionId: 'c',
+        description: 'Labeled issues',
+        config: { version: 1, repositoryIds: ['1'], actions: ['labeled'], labels: ['agent'] },
+      },
+    ],
+  },
+};
+
+describe('Chief of Staff automation tools', () => {
+  it('forwards a proposal with the grant and returns the card reference', async () => {
+    const proposal = {
+      type: 'automation_proposal',
+      proposalId: 'prop',
+      id: 'prop',
+      workspaceId: 'cos-ws',
+      revision: 1,
+      specification: agentSpecificationSchema.parse(proposeInput.specification),
+      sourceNames: {},
+      agentDefinitionId: null,
+      targetProject: { id: 'p', name: 'Project', slug: 'project' },
+    };
+    mutate.mockResolvedValue({ result: proposal });
+    const result = await callChiefOfStaffTool(
+      'cos_propose_automation',
+      proposeInput,
+      'http://x',
+      token
+    );
+    expect(mutate).toHaveBeenCalledWith(
+      'http://x',
+      'chiefOfStaff.proposeAutomation',
+      expect.objectContaining({ projectId: 'p' }),
+      { bearerToken: token }
+    );
+    expect(result).toMatchObject({
+      structuredContent: { proposalId: 'prop', targetProject: { id: 'p' } },
+    });
+  });
+
+  it('are listed with the grant and warn that sources are untrusted and the user decides', () => {
+    const tools = listChiefOfStaffTools(token);
+    expect(tools.map((tool) => tool.name)).toEqual([
+      'cos_list_workspaces',
+      'cos_list_automation_sources',
+      'cos_propose_automation',
+    ]);
+    for (const tool of tools.slice(1)) {
+      expect(tool.description).toMatch(/untrusted/);
+      expect(tool.description).toMatch(/only the user creates/);
+      expect(tool.description).toMatch(/confirm with the user which project/);
+      expect(tool.description).toMatch(/use propose_automation/);
+    }
+  });
+
+  it('require a project and refuse without a grant', async () => {
+    await expect(
+      callChiefOfStaffTool('cos_list_automation_sources', {}, 'http://x', token)
+    ).resolves.toMatchObject({ isError: true });
+    await expect(
+      callChiefOfStaffTool('cos_propose_automation', proposeInput, 'http://x', undefined)
+    ).resolves.toMatchObject({ isError: true });
+    expect(query).not.toHaveBeenCalled();
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('queries sources with the grant', async () => {
+    query.mockResolvedValue({ result: { slack: {}, github: {} } });
+    await callChiefOfStaffTool(
+      'cos_list_automation_sources',
+      { projectId: 'p' },
+      'http://x',
+      token
+    );
+    expect(query).toHaveBeenCalledWith(
+      'http://x',
+      'chiefOfStaff.listAutomationSources',
+      { projectId: 'p' },
+      { bearerToken: token }
+    );
   });
 });

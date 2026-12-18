@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { agentProposalSchema, agentSpecificationSchema } from './agent-proposal';
 import { KanbanColumn, PRState, WorkspaceStatus } from './core/enums';
 
 export const chiefOfStaffListMaxLimit = 100;
@@ -45,4 +46,26 @@ export type FleetWorkspace = z.infer<typeof fleetWorkspaceSchema>;
 export const listFleetWorkspacesResultSchema = z.object({
   items: z.array(fleetWorkspaceSchema),
   nextCursor: z.string().nullable(),
+});
+
+export const cosListAutomationSourcesInputSchema = z.strictObject({
+  projectId: z.string().min(1).describe('The project the automation would belong to.'),
+  connectionId: z.string().min(1).optional().describe('A Slack connection, to list its channels.'),
+  cursor: z.string().max(1000).optional().describe('The nextCursor of the previous page.'),
+});
+export const cosListAutomationSourcesResultSchema = z.record(z.string(), z.unknown());
+
+export const cosProposeAutomationInputSchema = z
+  .strictObject({
+    projectId: z.string().min(1).describe('The project the automation would belong to.'),
+    specification: agentSpecificationSchema,
+    proposalId: z.string().min(1).optional(),
+    revision: z.number().int().positive().optional(),
+  })
+  .refine((input) => Boolean(input.proposalId) === (input.revision !== undefined), {
+    message: 'Provide both proposalId and revision when updating a proposal.',
+  });
+export const cosProposeAutomationResultSchema = agentProposalSchema.extend({
+  type: z.literal('automation_proposal'),
+  proposalId: z.string().min(1),
 });
