@@ -163,3 +163,20 @@ export const ChiefOfStaffWorkspacePhone: Story = {
     ).not.toBeInTheDocument();
   },
 };
+
+/** While the route project loads, the project list already says it is the Chief of Staff. */
+export const ChiefOfStaffWorkspaceProjectPending: Story = {
+  args: { chiefOfStaff: true, projectPending: true },
+  globals: { viewport: { value: 'desktop', isRotated: false } },
+  parameters: { docs: { story: { inline: false, iframeHeight: 420 } } },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('button', { name: 'More actions' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Create PR' })).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole('button', { name: /^Pull requests and updates/ })
+    ).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole('button', { name: 'Setup dev server' })
+    ).not.toBeInTheDocument();
+  },
+};

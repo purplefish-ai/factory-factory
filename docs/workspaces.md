@@ -154,11 +154,11 @@ workspace begins with a fresh context. The Chief of Staff sees workspaces across
 your projects and proposes archiving finished ones, which you confirm; later it
 will report on activity.
 
-Controls that need a code repository are hidden here: the issue column and
-sidebar group (the Todo column only starts workspaces), Create PR and the PR
-chip, the dev server setup button, the GitHub branch link, and the startup
-script and issue-tracking settings, which show a "Built-in project" note.
-Onboarding still asks for your first project when only the Chief of Staff
+Controls that need a code repository are hidden here: its Todo column lists no
+issues and only starts workspaces, and the sidebar has no Todo group; Create PR
+and the PR chip, the dev server setup button, the GitHub branch link, and the
+startup script and issue-tracking settings, which show a "Built-in project"
+note. Onboarding still asks for your first project when only the Chief of Staff
 exists.
 
 ## Phone navigation

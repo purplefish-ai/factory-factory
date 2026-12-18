@@ -93,9 +93,12 @@ const navigation: AppNavigationData = {
 };
 function FixtureNavigation({
   projectsError,
+  listedKind,
   children,
 }: {
   projectsError: boolean;
+  /** When set, the project list names the fixture project with this kind. */
+  listedKind?: string;
   children: ReactNode;
 }) {
   const [retryCount, setRetryCount] = useState(0);
@@ -104,6 +107,13 @@ function FixtureNavigation({
     <AppNavigationDataProvider
       value={{
         ...navigation,
+        ...(listedKind
+          ? {
+              projects: [
+                { ...project, kind: listedKind },
+              ] as unknown as AppNavigationData['projects'],
+            }
+          : {}),
         projectsError:
           projectsError && retryCount === 0
             ? TRPCClientError.from(new Error('Project refresh unavailable'))
@@ -166,12 +176,15 @@ export function WorkspaceHeaderFixture({
   projectsError = false,
   pendingActions = false,
   chiefOfStaff = false,
+  projectPending = false,
 }: {
   variant?: string;
   projectsError?: boolean;
   pendingActions?: boolean;
   /** The workspace belongs to the built-in Chief of Staff project. */
   chiefOfStaff?: boolean;
+  /** The route project's own query never answers; the project list still names its kind. */
+  projectPending?: boolean;
 } = {}) {
   const [params] = useSearchParams();
   const pendingActionsRef = useRef(pendingActions);
@@ -201,6 +214,9 @@ export function WorkspaceHeaderFixture({
               const data = (() => {
                 switch (op.path) {
                   case 'project.getBySlug':
+                    if (projectPending) {
+                      return new Promise(() => undefined);
+                    }
                     return chiefOfStaff ? { ...project, kind: 'CHIEF_OF_STAFF' } : project;
                   case 'project.getById':
                     return chiefOfStaff
@@ -261,7 +277,10 @@ export function WorkspaceHeaderFixture({
   return (
     <trpc.Provider client={client} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
-        <FixtureNavigation projectsError={projectsError || params.get('projectsError') === '1'}>
+        <FixtureNavigation
+          projectsError={projectsError || params.get('projectsError') === '1'}
+          listedKind={chiefOfStaff && projectPending ? 'CHIEF_OF_STAFF' : undefined}
+        >
           <SidebarProvider className="h-dvh min-h-0 w-full flex-col">
             <TooltipProvider>
               <AppHeaderProvider>

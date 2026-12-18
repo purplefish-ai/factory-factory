@@ -58,7 +58,7 @@ export function IssuesColumn({
 
   return (
     <div data-todo-column className={KANBAN_COLUMN_CLASS_NAME}>
-      <KanbanColumnHeader label={column.label} count={issues.length} />
+      <KanbanColumnHeader label={column.label} count={isChiefOfStaff ? undefined : issues.length} />
 
       {/* Column Content */}
       <div className="flex flex-col gap-3 flex-1 md:overflow-y-auto p-3 min-h-0 rounded-b-lg bg-muted/50">

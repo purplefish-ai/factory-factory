@@ -36,3 +36,25 @@ it('skips selection resets within one project and scopes a manual override to it
     localStorage.clear();
   }
 });
+
+it('falls back to the first code project, not the pinned Chief of Staff', () => {
+  localStorage.clear();
+  const root = createRoot(document.createElement('div'));
+  const projects = [
+    { slug: 'chief-of-staff', kind: 'CHIEF_OF_STAFF' },
+    { slug: 'alpha', kind: 'CODE' },
+  ];
+  const render = vi.fn();
+  function Probe() {
+    render(useProjectSelection('/settings', projects).selectedProjectSlug);
+    return null;
+  }
+  try {
+    flushSync(() => root.render(<Probe />));
+    expect(render).toHaveBeenLastCalledWith('alpha');
+    expect(localStorage.getItem('factoryfactory_selected_project_slug')).toBe('alpha');
+  } finally {
+    flushSync(() => root.unmount());
+    localStorage.clear();
+  }
+});

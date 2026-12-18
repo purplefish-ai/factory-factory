@@ -24,6 +24,13 @@ export function writeSelectedProjectSlug(
   }
 }
 
+/** The project to open when none is saved: the user's own first, else whatever is listed. */
+export function pickDefaultProjectSlug(
+  projects: ReadonlyArray<{ slug: string; kind?: string | null }> | undefined
+): string | undefined {
+  return (projects?.find((project) => !isChiefOfStaffKind(project.kind)) ?? projects?.[0])?.slug;
+}
+
 export function resolveSelectedProjectSlug(
   projects: Array<{ slug: string; kind?: string }> | undefined
 ): string | undefined {
@@ -36,6 +43,5 @@ export function resolveSelectedProjectSlug(
     return storedSlug;
   }
 
-  // Prefer the user's own project over the pinned Chief of Staff when nothing is saved.
-  return (projects.find((project) => !isChiefOfStaffKind(project.kind)) ?? projects[0])?.slug;
+  return pickDefaultProjectSlug(projects);
 }
