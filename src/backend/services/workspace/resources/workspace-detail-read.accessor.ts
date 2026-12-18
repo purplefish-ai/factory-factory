@@ -128,6 +128,42 @@ class WorkspaceDetailReadAccessor {
     });
   }
 
+  /**
+   * One page of workspaces touched since `since`, with the session identities needed to find
+   * their provider history. Selects columns explicitly: no init log, metadata or attachments.
+   */
+  findActivityBackfillPage(input: { since: Date; afterId: string | null; take: number }) {
+    return prisma.workspace.findMany({
+      where: {
+        updatedAt: { gte: input.since },
+        ...(input.afterId ? { id: { gt: input.afterId } } : {}),
+      },
+      orderBy: { id: 'asc' },
+      take: input.take,
+      select: {
+        id: true,
+        projectId: true,
+        name: true,
+        creationSource: true,
+        createdAt: true,
+        updatedAt: true,
+        worktreePath: true,
+        project: { select: { name: true } },
+        agentSessions: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            provider: true,
+            providerSessionId: true,
+            claudeAccountId: true,
+            codexAccountId: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+  }
+
   /** The fields the init-status poll reports and derives retry availability from. */
   findInitStatus(id: string): Promise<WorkspaceInitStatusRow | null> {
     return prisma.workspace.findUnique({

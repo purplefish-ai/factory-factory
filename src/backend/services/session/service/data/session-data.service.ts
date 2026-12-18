@@ -31,6 +31,10 @@ import {
   readClosedSessionProviderIdentity,
   readClosedSessionTranscript,
 } from '@/backend/services/session/service/archive/closed-session-reader';
+import {
+  loadSessionHistoryMessages,
+  type SessionHistoryIdentity,
+} from '@/backend/services/session/service/data/session-history-messages';
 import { createSessionLaunchMetadata } from '@/backend/services/session/service/data/session-launch-settings';
 import { resolveSessionProviderAccount } from '@/backend/services/session/service/providers/session-provider-account';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
@@ -44,6 +48,7 @@ import {
   type SessionActionSource,
   type SessionActionTarget,
 } from '@/backend/services/session/types';
+import type { HistoryMessage } from '@/shared/acp-protocol';
 import type { SessionStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
 import { prEventDeliveryId, type PRTarget } from '@/shared/pr-monitoring';
@@ -291,6 +296,14 @@ class SessionDataImplementation {
   }
 
   /** The workspace's sessions without `providerMetadata`; `findAgentSessionById` reads it. */
+  /** A session's provider history for read-only analysis; null when unavailable. */
+  loadHistoryMessages(
+    session: SessionHistoryIdentity,
+    worktreePath: string | null
+  ): Promise<HistoryMessage[] | null> {
+    return loadSessionHistoryMessages(session, worktreePath);
+  }
+
   async findAgentSessionsByWorkspaceId(
     workspaceId: string,
     filters?: {

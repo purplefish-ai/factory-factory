@@ -263,6 +263,22 @@ export function configureDomainBridges(services: BridgeServices): void {
     },
     readShellInputs: (sessionId, since) =>
       shellInputsSince(sessionDomainService.peekTranscript(sessionId), since),
+    reconcile: {
+      listWorkspaces: async (input) =>
+        (await workspaceDataService.findActivityBackfillPage(input)).map((workspace) => ({
+          id: workspace.id,
+          projectId: workspace.projectId,
+          projectName: workspace.project.name,
+          name: workspace.name,
+          creationSource: workspace.creationSource,
+          createdAt: workspace.createdAt,
+          updatedAt: workspace.updatedAt,
+          worktreePath: workspace.worktreePath,
+          sessions: workspace.agentSessions,
+        })),
+      loadHistory: (session, workspace) =>
+        sessionDataService.loadHistoryMessages(session, workspace.worktreePath),
+    },
   });
   sessionPermissionService.setInterventionObserver((sessionId, { kind, toolName, input }) => {
     const command = typeof input.command === 'string' ? input.command : undefined;

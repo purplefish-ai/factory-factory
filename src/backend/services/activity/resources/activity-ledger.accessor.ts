@@ -186,6 +186,70 @@ export const activityLedgerAccessor = {
     return { prompts: prompts.count, turns: turns.count, workspaces: workspaces.count };
   },
 
+  /** Which of these workspaces already have ledger rows, recorded or reconstructed. */
+  async workspacesWithRows(workspaceIds: string[]): Promise<Set<string>> {
+    const [prompts, snapshots] = await Promise.all([
+      prisma.activityPrompt.findMany({
+        where: { workspaceId: { in: workspaceIds } },
+        select: { workspaceId: true },
+        distinct: ['workspaceId'],
+      }),
+      prisma.workspaceActivity.findMany({
+        where: { workspaceId: { in: workspaceIds } },
+        select: { workspaceId: true },
+      }),
+    ]);
+    return new Set([...prompts, ...snapshots].map((row) => row.workspaceId));
+  },
+
+  /**
+   * Saves rebuilt rows and a snapshot row marking the workspace as scanned, so it is not read
+   * again. Never overwrites rows recorded at the source.
+   */
+  async saveReconstructed(input: {
+    prompts: PromptRow[];
+    turns: Array<{
+      promptRefs: Array<{ origin: string; sourceRef: string }>;
+      row: Omit<TurnRow, 'promptIds'>;
+    }>;
+    snapshot: WorkspaceActivityRow;
+  }): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      const ids = new Map<string, string>();
+      for (const prompt of input.prompts) {
+        ids.set(`${prompt.origin}\u0000${prompt.sourceRef}`, await this.recordPrompt(prompt, tx));
+      }
+      for (const turn of input.turns) {
+        const promptIds = turn.promptRefs.flatMap((ref) => {
+          const id = ids.get(`${ref.origin}\u0000${ref.sourceRef}`);
+          return id ? [id] : [];
+        });
+        await this.openTurn({ ...turn.row, promptIds }, tx);
+      }
+      await tx.workspaceActivity.upsert({
+        where: { workspaceId: input.snapshot.workspaceId },
+        create: input.snapshot,
+        update: {},
+      });
+    });
+  },
+
+  /** Human prompts recorded at the source for a workspace since a time, for drift checks. */
+  async countRecordedHumanPrompts(workspaceId: string, since: Date): Promise<number> {
+    return await prisma.activityPrompt.count({
+      where: { workspaceId, origin: 'HUMAN', reconstructed: false, createdAt: { gte: since } },
+    });
+  },
+
+  async firstRecordedPromptAt(workspaceId: string): Promise<Date | null> {
+    const first = await prisma.activityPrompt.findFirst({
+      where: { workspaceId, reconstructed: false },
+      orderBy: { createdAt: 'asc' },
+      select: { createdAt: true },
+    });
+    return first?.createdAt ?? null;
+  },
+
   listPrompts(where: { workspaceId?: string; since?: Date; limit?: number }) {
     return prisma.activityPrompt.findMany({
       where: {
