@@ -136,6 +136,7 @@ export const chiefOfStaffRouter = router({
     .output(cosProposeAutomationResultSchema)
     .mutation(async ({ ctx, input }) => {
       const { workspaceId, isCurrent } = authorize(ctx);
+      requireCurrent(isCurrent);
       // The proposal lives in the Chief of Staff conversation; only its target is another project.
       const proposal = await ctx.appContext.services.agentAuthoring.proposeForProject({
         ...input,

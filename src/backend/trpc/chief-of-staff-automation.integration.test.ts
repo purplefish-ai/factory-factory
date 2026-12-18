@@ -132,14 +132,25 @@ describe('grant authorization', () => {
     await expect(caller(foreignAuthorization).listAutomationSources(input)).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
-    await expect(
-      caller(undefined).proposeAutomation({ projectId: targetId, specification: {} as never })
-    ).rejects.toBeDefined();
-    active = false;
-    await expect(caller(authorization).listAutomationSources(input)).rejects.toMatchObject({
+    const spec = await specification();
+    const propose = { projectId: targetId, specification: spec };
+    await expect(caller(undefined).proposeAutomation(propose)).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
-    active = true;
+    await expect(caller(foreignAuthorization).proposeAutomation(propose)).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    active = false;
+    try {
+      await expect(caller(authorization).listAutomationSources(input)).rejects.toMatchObject({
+        code: 'UNAUTHORIZED',
+      });
+      await expect(caller(authorization).proposeAutomation(propose)).rejects.toMatchObject({
+        code: 'UNAUTHORIZED',
+      });
+    } finally {
+      active = true;
+    }
   });
 });
 
@@ -259,15 +270,13 @@ describe('ordinary propose_automation', () => {
     expect(agent.projectId).toBe(otherId);
   });
 
-  it('is refused in the Chief of Staff project, which has no automations of its own', async () => {
-    await expect(
-      agents().propose({
-        workspaceId: cosWorkspaceId,
-        specification: await specification(),
-      } as never)
-    ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
-    await expect(agents().sources({ workspaceId: cosWorkspaceId })).rejects.toMatchObject({
-      code: 'PRECONDITION_FAILED',
-    });
+  it('still works in the Chief of Staff project, for its own recurring work', async () => {
+    const spec = await specification();
+    const proposal = await agents().propose({
+      workspaceId: cosWorkspaceId,
+      specification: spec,
+    } as never);
+    expect(proposal).toMatchObject({ workspaceId: cosWorkspaceId, targetProject: null });
+    await expect(agents().sources({ workspaceId: cosWorkspaceId })).resolves.toBeDefined();
   });
 });

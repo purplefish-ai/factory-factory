@@ -15,9 +15,10 @@ export type CreateAgentFromProposalInput = z.infer<typeof createAgentFromProposa
 
 /**
  * One chat proposal: its latest revision, and `save`, which creates the
- * automation or saves changes to the one it created. A save resolves the
- * authoring workspace's project first, so it refreshes that project's reads
- * whichever project the sidebar shows, and rejects with a message for the
+ * automation or saves changes to the one it created. A save refreshes the
+ * reads of the project the automation belongs to (a Chief of Staff proposal's
+ * target, else the authoring workspace's project, resolved first) whichever
+ * project the sidebar shows, and rejects with a message for the
  * editor to show beside the draft.
  */
 export function useAgentProposal(reference: AgentProposalReference) {

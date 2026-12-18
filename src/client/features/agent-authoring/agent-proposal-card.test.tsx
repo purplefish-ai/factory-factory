@@ -2,6 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { getProjectAgentPath } from '@/client/lib/project-navigation';
 import { agentProposalSchema } from '@/shared/agent-proposal';
 import { AgentProposalEditor } from './agent-proposal-card';
 
@@ -384,7 +385,9 @@ it('shows which project a Chief of Staff proposal is for, and links to that proj
       })
     );
   });
-  expect(document.querySelector('a')?.getAttribute('href')).toContain('example-service');
+  expect(document.querySelector('a')?.getAttribute('href')).toBe(
+    getProjectAgentPath('example-service', 'agent-1', 'event')
+  );
 });
 
 it('shows no project line for an ordinary proposal', async () => {

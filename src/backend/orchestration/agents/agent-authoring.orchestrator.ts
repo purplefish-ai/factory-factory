@@ -19,7 +19,6 @@ type Services = AgentSourceServices & {
       projectId: string;
       status: string;
       project: {
-        kind: string;
         name: string;
         isArchived: boolean;
         githubOwner: string | null;
@@ -46,12 +45,6 @@ async function authoringProject(workspaceId: string, services: Services) {
     workspace.status === 'ARCHIVED'
   ) {
     throw new ApplicationError('PRECONDITION_FAILED', 'Choose an active workspace and project.');
-  }
-  if (workspace.project.kind === ProjectKind.CHIEF_OF_STAFF) {
-    throw new ApplicationError(
-      'PRECONDITION_FAILED',
-      'The Chief of Staff project has no automations. Use cos_propose_automation and name the project.'
-    );
   }
   return { ...workspace.project, id: workspace.projectId };
 }

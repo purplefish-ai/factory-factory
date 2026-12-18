@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { agentSpecificationSchema } from '@/shared/agent-proposal';
 
-const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock('./trpc-transport', () => ({ callTrpcQuery: query, callTrpcMutation: vi.fn() }));
+const { query, mutate } = vi.hoisted(() => ({ query: vi.fn(), mutate: vi.fn() }));
+vi.mock('./trpc-transport', () => ({ callTrpcQuery: query, callTrpcMutation: mutate }));
 
 import { callChiefOfStaffTool, listChiefOfStaffTools } from './chief-of-staff-tools';
 
@@ -29,6 +30,7 @@ const page = {
 
 beforeEach(() => {
   query.mockReset();
+  mutate.mockReset();
 });
 
 describe('Chief of Staff MCP tools', () => {
@@ -79,7 +81,53 @@ describe('Chief of Staff MCP tools', () => {
   });
 });
 
+const proposeInput = {
+  projectId: 'p',
+  specification: {
+    name: 'Triage',
+    instructions: 'Triage the issue.',
+    triggers: [
+      {
+        type: 'GITHUB_ISSUE',
+        connectionId: 'c',
+        description: 'Labeled issues',
+        config: { version: 1, repositoryIds: ['1'], actions: ['labeled'], labels: ['agent'] },
+      },
+    ],
+  },
+};
+
 describe('Chief of Staff automation tools', () => {
+  it('forwards a proposal with the grant and returns the card reference', async () => {
+    const proposal = {
+      type: 'automation_proposal',
+      proposalId: 'prop',
+      id: 'prop',
+      workspaceId: 'cos-ws',
+      revision: 1,
+      specification: agentSpecificationSchema.parse(proposeInput.specification),
+      sourceNames: {},
+      agentDefinitionId: null,
+      targetProject: { id: 'p', name: 'Project', slug: 'project' },
+    };
+    mutate.mockResolvedValue({ result: proposal });
+    const result = await callChiefOfStaffTool(
+      'cos_propose_automation',
+      proposeInput,
+      'http://x',
+      token
+    );
+    expect(mutate).toHaveBeenCalledWith(
+      'http://x',
+      'chiefOfStaff.proposeAutomation',
+      expect.objectContaining({ projectId: 'p' }),
+      { bearerToken: token }
+    );
+    expect(result).toMatchObject({
+      structuredContent: { proposalId: 'prop', targetProject: { id: 'p' } },
+    });
+  });
+
   it('are listed with the grant and warn that sources are untrusted and the user decides', () => {
     const tools = listChiefOfStaffTools(token);
     expect(tools.map((tool) => tool.name)).toEqual([
@@ -91,6 +139,7 @@ describe('Chief of Staff automation tools', () => {
       expect(tool.description).toMatch(/untrusted/);
       expect(tool.description).toMatch(/only the user creates/);
       expect(tool.description).toMatch(/confirm with the user which project/);
+      expect(tool.description).toMatch(/use propose_automation/);
     }
   });
 
@@ -99,9 +148,10 @@ describe('Chief of Staff automation tools', () => {
       callChiefOfStaffTool('cos_list_automation_sources', {}, 'http://x', token)
     ).resolves.toMatchObject({ isError: true });
     await expect(
-      callChiefOfStaffTool('cos_propose_automation', { projectId: 'p' }, 'http://x', undefined)
+      callChiefOfStaffTool('cos_propose_automation', proposeInput, 'http://x', undefined)
     ).resolves.toMatchObject({ isError: true });
     expect(query).not.toHaveBeenCalled();
+    expect(mutate).not.toHaveBeenCalled();
   });
 
   it('queries sources with the grant', async () => {
