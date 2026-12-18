@@ -20,6 +20,7 @@ export async function loadSessionHistoryMessages(
   if (!session.providerSessionId) {
     return null;
   }
+  const startedAt = Date.now();
   const input = { providerSessionId: session.providerSessionId, workingDir: worktreePath ?? '' };
   const loaders = {
     CLAUDE: () =>
@@ -34,5 +35,14 @@ export async function loadSessionHistoryMessages(
       }),
   } as const;
   const loaded = await loaders[session.provider]();
-  return loaded.status === 'loaded' ? loaded.history : null;
+  if (loaded.status === 'error') {
+    // A transient read failure is not "history gone": the caller must try again later.
+    throw new Error(`Provider history could not be read (${loaded.reason})`);
+  }
+  if (loaded.status !== 'loaded') {
+    return null;
+  }
+  // An entry with no timestamp of its own is given the time of this read, which would put it past
+  // any clear or retention boundary; leave such entries out.
+  return loaded.history.filter((message) => Date.parse(message.timestamp) < startedAt);
 }

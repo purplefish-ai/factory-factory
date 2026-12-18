@@ -23,8 +23,15 @@ export interface ReconstructionContext {
   creationSource: string;
   /** True for the workspace's first session, whose first human-looking prompt is its instruction. */
   firstSession: boolean;
-  /** Messages before this instant are older than retention and are skipped. */
+  /** Messages before this instant are older than retention (or the last clear) and are skipped. */
   since: Date;
+  /** Messages at or after this instant were recorded at the source and are not rebuilt. */
+  before?: Date;
+  /**
+   * True only when a plain prompt in this session is certain to be the user's own words. When
+   * false (automated workspaces), the text is not kept and the row says only that it is unattributed.
+   */
+  textCertain: boolean;
 }
 
 /** A turn whose prompt ids are resolved when its prompts are saved. */
@@ -87,9 +94,11 @@ export function reconstructFromHistory(
 
   for (const message of history) {
     const at = Date.parse(message.timestamp);
-    if (Number.isNaN(at) || at < since) {
+    if (Number.isNaN(at) || (context.before && at >= context.before.getTime())) {
       continue;
     }
+    // History older than the window still decides which prompt was the first instruction.
+    const inWindow = at >= since;
     if (message.type === 'user') {
       const refs: OpenTurn['promptRefs'] = [];
       classifyHistoryUserMessage(message.content).forEach((segment, index) => {
@@ -103,7 +112,16 @@ export function reconstructFromHistory(
         if (segment.origin === 'HUMAN') {
           initialPending = false;
         }
+        if (!inWindow) {
+          return;
+        }
         const sourceRef = `history:${context.sessionId}:${at}:${index}`;
+        // A plain prompt of unknown authorship (it may be another person's, or a tool's) is not
+        // stored as the user's.
+        const unattributed = origin === 'HUMAN' && !context.textCertain;
+        if (unattributed) {
+          origin = 'SYSTEM';
+        }
         prompts.push({
           sessionId: context.sessionId,
           workspaceId: context.workspaceId,
@@ -113,7 +131,10 @@ export function reconstructFromHistory(
           text:
             origin === 'HUMAN'
               ? segment.text.slice(0, ACTIVITY_PROMPT_TEXT_CAP)
-              : `${origin.toLowerCase().replace('_', ' ')}`.slice(0, ACTIVITY_LABEL_CAP),
+              : (unattributed
+                  ? 'unattributed prompt'
+                  : origin.toLowerCase().replace('_', ' ')
+                ).slice(0, ACTIVITY_LABEL_CAP),
           reconstructed: true,
           createdAt: new Date(at),
         });
@@ -127,7 +148,7 @@ export function reconstructFromHistory(
       }
       continue;
     }
-    if (!current) {
+    if (!(current && inWindow)) {
       continue;
     }
     current.endedAt = Math.max(current.endedAt, at);

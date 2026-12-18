@@ -2,22 +2,33 @@ import { activityLedgerAccessor } from '@/backend/services/activity/resources/ac
 import { createLogger } from '@/backend/services/logger.service';
 import type { HistoryMessage } from '@/shared/acp-protocol';
 import { ACTIVITY_RETENTION_DAYS } from '@/shared/activity-ledger';
+import { isInteractiveChatWorkflow } from '@/shared/adversarial-review';
 import { classifyHistoryUserMessage } from './history-origin';
-import { originOfInitialInstruction, reconstructFromHistory } from './history-reconstruction';
+import {
+  originOfInitialInstruction,
+  type RebuiltTurn,
+  reconstructFromHistory,
+} from './history-reconstruction';
 
 const logger = createLogger('activity-reconciler');
 
 const PAGE_SIZE = 50;
 const MAX_BACKFILLS_PER_RUN = 20;
-const MAX_DRIFT_CHECKS_PER_RUN = 5;
+/** Drift reads whole histories, so one workspace per run is all it costs. */
+const MAX_DRIFT_CHECKS_PER_RUN = 1;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Only workspaces touched this recently are compared against live data. */
-const DRIFT_RECENT_DAYS = 7;
+const DRIFT_RECENT_DAYS = 1;
+/** Rows per write transaction. Small, so other writers on the one connection never wait long. */
+const WRITE_BATCH_PROMPTS = 100;
+/** Workspaces whose prompts cannot be attributed to a person unless a session is plainly theirs. */
+const AUTOMATED_SOURCES = new Set(['PERIODIC_TASK', 'EVENT_AGENT']);
 
 export interface BackfillSession {
   id: string;
   provider: 'CLAUDE' | 'CODEX';
   providerSessionId: string | null;
+  workflow: string;
   claudeAccountId: string | null;
   codexAccountId: string | null;
   createdAt: Date;
@@ -44,7 +55,10 @@ export interface ActivityReconcilerPorts {
     afterId: string | null;
     take: number;
   }): Promise<BackfillWorkspace[]>;
-  /** Provider history through the account-aware loaders; null when it is gone or unreadable. */
+  /**
+   * Provider history through the account-aware loaders. Null when the history is gone (not found
+   * or never started); a transient failure (too many open files, an unavailable account) throws.
+   */
   loadHistory(
     session: BackfillSession,
     workspace: Pick<BackfillWorkspace, 'worktreePath'>
@@ -56,9 +70,18 @@ export interface ReconcileResult {
   backfilled: number;
   promptsWritten: number;
   historyMissing: number;
+  /** Workspaces skipped this run because a read failed transiently; they are tried again. */
+  deferred: number;
   drifted: number;
   finalized: number;
 }
+
+/** Only sessions a person chats in are rebuilt: the other workflows carry automated prompts. */
+const isRebuiltSession = (session: BackfillSession) => isInteractiveChatWorkflow(session.workflow);
+
+/** Whether a plain prompt in this workspace's session is certain to be the user's own words. */
+const isTextCertain = (workspace: BackfillWorkspace) =>
+  !AUTOMATED_SOURCES.has(workspace.creationSource);
 
 /**
  * User prompts in a session's history from `from` on. The first plain prompt of a workspace's
@@ -105,9 +128,10 @@ function untilAborted<T>(read: Promise<T>, signal: AbortSignal): Promise<T | nul
 }
 
 /**
- * Backfills workspaces that have no ledger rows from provider history, marked reconstructed,
- * and logs where the ledger disagrees with live data. Bounded per run and abortable; a
- * workspace is marked scanned even when its history is gone, so it is not retried.
+ * Backfills workspaces whose provider history has not been read, marked reconstructed, and logs
+ * where the ledger disagrees with live data. Bounded per run and abortable. A workspace is marked
+ * scanned only after every read and write for it succeeded, or its history is plainly gone; an
+ * aborted or failed read leaves it for the next run.
  */
 export async function reconcileActivity(
   ports: ActivityReconcilerPorts,
@@ -119,6 +143,7 @@ export async function reconcileActivity(
     backfilled: 0,
     promptsWritten: 0,
     historyMissing: 0,
+    deferred: 0,
     drifted: 0,
     finalized: 0,
   };
@@ -136,34 +161,47 @@ export async function reconcileActivity(
     }
     afterId = page.at(-1)?.id ?? null;
     const ids = page.map((w) => w.id);
-    const known = await activityLedgerAccessor.workspacesWithRows(ids);
+    const scanned = await activityLedgerAccessor.scannedWorkspaces(ids);
+    const live = await activityLedgerAccessor.workspacesWithLiveRows(ids);
     const unfinalized = await activityLedgerAccessor.unfinalizedSnapshots(ids);
     for (const workspace of page) {
       if (signal.aborted || result.backfilled >= MAX_BACKFILLS_PER_RUN) {
         break;
       }
       result.scanned += 1;
-      if (known.has(workspace.id)) {
-        // The archive committed but its finalize write never landed (a crash in between).
-        if (workspace.status === 'ARCHIVED' && unfinalized.has(workspace.id)) {
-          if (await activityLedgerAccessor.finalizeExisting(workspace.id, workspace.updatedAt)) {
-            result.finalized += 1;
-          }
+      // The archive committed but its finalize write never landed (a crash in between).
+      if (workspace.status === 'ARCHIVED' && unfinalized.has(workspace.id)) {
+        if (await activityLedgerAccessor.finalizeExisting(workspace.id, workspace.updatedAt)) {
+          result.finalized += 1;
         }
-        if (workspace.updatedAt >= recent && driftChecks < MAX_DRIFT_CHECKS_PER_RUN) {
-          driftChecks += 1;
-          if (await checkDrift(ports, workspace, since, signal)) {
-            result.drifted += 1;
-          }
+      }
+      if (!scanned.has(workspace.id)) {
+        const outcome = await backfill(ports, workspace, {
+          since,
+          runStartedAt: now,
+          signal,
+          result,
+        });
+        if (outcome === 'aborted') {
+          break;
         }
+        if (outcome === 'deferred') {
+          result.deferred += 1;
+          continue;
+        }
+        result.backfilled += 1;
         continue;
       }
-      const written = await backfill(ports, workspace, since, result, signal);
-      if (written === null) {
-        break;
+      if (
+        live.has(workspace.id) &&
+        workspace.updatedAt >= recent &&
+        driftChecks < MAX_DRIFT_CHECKS_PER_RUN
+      ) {
+        driftChecks += 1;
+        if (await checkDrift(ports, workspace, since, signal)) {
+          result.drifted += 1;
+        }
       }
-      result.backfilled += 1;
-      result.promptsWritten += written;
     }
     if (page.length < PAGE_SIZE) {
       break;
@@ -172,31 +210,41 @@ export async function reconcileActivity(
   return result;
 }
 
+type BackfillOutcome = 'done' | 'deferred' | 'aborted';
+
 async function backfill(
   ports: ActivityReconcilerPorts,
   workspace: BackfillWorkspace,
-  since: Date,
-  result: ReconcileResult,
-  signal: AbortSignal
-): Promise<number | null> {
-  const prompts = [];
-  const turns = [];
+  run: { since: Date; runStartedAt: Date; signal: AbortSignal; result: ReconcileResult }
+): Promise<BackfillOutcome> {
+  const { since, runStartedAt, signal, result } = run;
   const sessions = [...workspace.sessions].sort(
     (a, b) => a.createdAt.getTime() - b.createdAt.getTime()
   );
+  // Only history before a session's first live row is rebuilt; the live rows cover the rest.
+  const firstLive = await activityLedgerAccessor.firstLivePromptBySession(
+    sessions.map((s) => s.id)
+  );
+  const prompts = [];
+  const turns: RebuiltTurn[] = [];
   for (const [index, session] of sessions.entries()) {
+    if (!isRebuiltSession(session)) {
+      continue;
+    }
     let history: readonly HistoryMessage[] | null = null;
     try {
       history = await untilAborted(ports.loadHistory(session, workspace), signal);
     } catch (error) {
-      logger.debug('Provider history unreadable during backfill', {
+      // A transient failure (too many open files, a busy file): do not mark it scanned.
+      logger.debug('Provider history read failed during backfill; will retry', {
         workspaceId: workspace.id,
         error: error instanceof Error ? error.message : String(error),
       });
+      return 'deferred';
     }
     if (signal.aborted) {
       // Stopped mid-read: the history was not seen, so the workspace must stay unscanned.
-      return null;
+      return 'aborted';
     }
     if (!history) {
       result.historyMissing += 1;
@@ -209,16 +257,57 @@ async function backfill(
       creationSource: workspace.creationSource,
       firstSession: index === 0,
       since,
+      textCertain: isTextCertain(workspace),
+      ...(firstLive.has(session.id) ? { before: firstLive.get(session.id) } : {}),
     });
     prompts.push(...rebuilt.prompts);
     turns.push(...rebuilt.turns);
   }
-  await activityLedgerAccessor.saveReconstructed({
-    prompts,
-    turns,
-    snapshot: snapshotRow(workspace, workspace.status === 'ARCHIVED'),
-  });
-  return prompts.length;
+  const byRef = new Map(
+    prompts.map((prompt) => [`${prompt.origin}\u0000${prompt.sourceRef}`, prompt])
+  );
+  let written = 0;
+  for (let start = 0; start < turns.length;) {
+    const batchTurns: RebuiltTurn[] = [];
+    const batchPrompts = [];
+    while (start < turns.length && batchPrompts.length < WRITE_BATCH_PROMPTS) {
+      const turn = turns[start];
+      start += 1;
+      if (!turn) {
+        break;
+      }
+      batchTurns.push(turn);
+      for (const ref of turn.promptRefs) {
+        const prompt = byRef.get(`${ref.origin}\u0000${ref.sourceRef}`);
+        if (prompt) {
+          batchPrompts.push(prompt);
+        }
+      }
+    }
+    if (signal.aborted) {
+      return 'aborted';
+    }
+    const saved = await activityLedgerAccessor.saveReconstructedBatch({
+      prompts: batchPrompts,
+      turns: batchTurns,
+      runStartedAt,
+    });
+    if (!saved.saved) {
+      // History was cleared while this run was working: write nothing more for it.
+      return 'aborted';
+    }
+    written += batchPrompts.length;
+  }
+  if (signal.aborted) {
+    return 'aborted';
+  }
+  // The marker is last: a partial write above is retried, and the unique keys make that safe.
+  await activityLedgerAccessor.markScanned(
+    snapshotRow(workspace, workspace.status === 'ARCHIVED'),
+    new Date()
+  );
+  result.promptsWritten += written;
+  return 'done';
 }
 
 /**
@@ -244,7 +333,7 @@ function snapshotRow(workspace: BackfillWorkspace, archived: boolean) {
 /**
  * Compares the user prompts the ledger recorded with those in provider history from the first
  * recorded prompt on. History holding more means a dispatch path did not record: logged with
- * counts only, never prompt text.
+ * counts only, never prompt text. Only sessions whose prompts are certainly the user's count.
  */
 async function checkDrift(
   ports: ActivityReconcilerPorts,
@@ -252,6 +341,9 @@ async function checkDrift(
   since: Date,
   signal: AbortSignal
 ): Promise<boolean> {
+  if (!isTextCertain(workspace)) {
+    return false;
+  }
   const first = await activityLedgerAccessor.firstRecordedPromptAt(workspace.id);
   if (!first) {
     return false;
@@ -259,6 +351,9 @@ async function checkDrift(
   const from = first > since ? first : since;
   let inHistory = 0;
   for (const [index, session] of workspace.sessions.entries()) {
+    if (!isRebuiltSession(session)) {
+      continue;
+    }
     try {
       const history = await untilAborted(ports.loadHistory(session, workspace), signal);
       inHistory += history

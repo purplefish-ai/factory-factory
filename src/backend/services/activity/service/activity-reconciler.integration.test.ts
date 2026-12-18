@@ -40,6 +40,7 @@ function workspace(id: string, overrides: Partial<BackfillWorkspace> = {}): Back
         id: `${id}-s1`,
         provider: 'CLAUDE',
         providerSessionId: `${id}-provider`,
+        workflow: 'followup',
         claudeAccountId: null,
         codexAccountId: null,
         createdAt: new Date('2026-12-01T00:00:00Z'),
@@ -105,7 +106,7 @@ describe('reconcileActivity', () => {
     expect((await reconcile(ports([w], {}), new AbortController().signal, NOW)).backfilled).toBe(0);
   });
 
-  it('does not touch workspaces the ledger recorded at the source', async () => {
+  it("rebuilds only the history before a session's first live row, without duplicating it", async () => {
     await db.prisma.activityPrompt.create({
       data: {
         sessionId: 'w3-s1',
@@ -114,16 +115,157 @@ describe('reconcileActivity', () => {
         origin: 'HUMAN',
         sourceRef: 'm',
         text: 'live',
-        createdAt: recent,
+        createdAt: new Date('2026-12-17T00:00:00Z'),
       },
     });
+    const history = {
+      'w3-s1': [
+        user('2026-12-15T10:00:00Z', 'from before the ledger'),
+        user('2026-12-17T00:00:00Z', 'live'),
+        user('2026-12-17T01:00:00Z', 'after the first live row'),
+      ],
+    };
     const result = await reconcile(
-      ports([workspace('w3')], { 'w3-s1': [user('2026-12-16T10:00:00Z', 'live')] }),
+      ports([workspace('w3')], history),
       new AbortController().signal,
       NOW
     );
-    expect(result.backfilled).toBe(0);
-    expect(await db.prisma.activityPrompt.count({ where: { reconstructed: true } })).toBe(0);
+    expect(result.backfilled).toBe(1);
+    const rows = await db.prisma.activityPrompt.findMany({ orderBy: { createdAt: 'asc' } });
+    expect(rows.map((r) => [r.text, r.reconstructed])).toEqual([
+      ['from before the ledger', true],
+      ['live', false],
+    ]);
+  });
+
+  it('leaves a workspace unscanned when a read fails transiently, and retries it', async () => {
+    let fail = true;
+    const flaky: ActivityReconcilerPorts = {
+      listWorkspaces: async () => [workspace('w9')],
+      loadHistory: async () => {
+        if (fail) {
+          throw new Error('EMFILE: too many open files');
+        }
+        return [user('2026-12-16T10:00:00Z', 'finally')];
+      },
+    };
+    const first = await reconcile(flaky, new AbortController().signal, NOW);
+    expect(first).toMatchObject({ deferred: 1, backfilled: 0 });
+    expect(await db.prisma.workspaceActivity.count({ where: { workspaceId: 'w9' } })).toBe(0);
+    fail = false;
+    const second = await reconcile(flaky, new AbortController().signal, NOW);
+    expect(second).toMatchObject({ backfilled: 1, deferred: 0 });
+    expect(await db.prisma.activityPrompt.count({ where: { workspaceId: 'w9' } })).toBe(1);
+  });
+
+  it('skips automated sessions and keeps no text for prompts it cannot attribute', async () => {
+    const w = workspace('w10', {
+      creationSource: 'EVENT_AGENT',
+      sessions: [
+        { ...workspace('w10').sessions[0]!, id: 'w10-first' },
+        {
+          ...workspace('w10').sessions[0]!,
+          id: 'w10-review',
+          workflow: 'adversarial-review',
+          createdAt: new Date('2026-12-02T00:00:00Z'),
+        },
+        {
+          ...workspace('w10').sessions[0]!,
+          id: 'w10-chat',
+          createdAt: new Date('2026-12-03T00:00:00Z'),
+        },
+      ],
+    });
+    const history = {
+      'w10-first': [user('2026-12-16T10:00:00Z', 'Run the audit')],
+      'w10-review': [user('2026-12-16T11:00:00Z', 'REVIEW PROMPT TEXT')],
+      'w10-chat': [user('2026-12-16T12:00:00Z', 'SOMEONE ELSES TEXT')],
+    };
+    await reconcile(ports([w], history), new AbortController().signal, NOW);
+    const rows = await db.prisma.activityPrompt.findMany({ orderBy: { createdAt: 'asc' } });
+    expect(rows.map((r) => [r.sessionId, r.origin, r.text])).toEqual([
+      ['w10-first', 'AUTOMATION', 'automation'],
+      ['w10-chat', 'SYSTEM', 'unattributed prompt'],
+    ]);
+  });
+
+  it('does not roll back unrelated writes when a backfill batch fails', async () => {
+    const { activityLedgerAccessor } = await vi.importActual<
+      typeof import('@/backend/services/activity/resources/activity-ledger.accessor')
+    >('@/backend/services/activity/resources/activity-ledger.accessor');
+    const bad = {
+      prompts: [
+        {
+          sessionId: 's',
+          workspaceId: 'wx',
+          projectId: 'p1',
+          origin: 'HUMAN',
+          sourceRef: 'bad',
+          text: 'x',
+          createdAt: new Date('2026-12-16T00:00:00Z'),
+        },
+      ],
+      turns: [
+        {
+          promptRefs: [{ origin: 'HUMAN', sourceRef: 'bad' }],
+          row: {
+            sessionId: 's',
+            workspaceId: 'wx',
+            projectId: 'p1',
+            startedAt: new Date('invalid'),
+            endedAt: null,
+            outcome: null,
+            interventions: [],
+            commandSigs: [],
+            touchedDirs: [],
+            extractorVersion: 1,
+          },
+        },
+      ],
+      runStartedAt: NOW,
+    };
+    const [failed, unrelated] = await Promise.allSettled([
+      activityLedgerAccessor.saveReconstructedBatch(bad),
+      db.prisma.activityPrompt.create({
+        data: {
+          sessionId: 'live',
+          workspaceId: 'wl',
+          projectId: 'p1',
+          origin: 'HUMAN',
+          sourceRef: 'unrelated',
+          text: 'kept',
+          createdAt: NOW,
+        },
+      }),
+    ]);
+    expect(failed.status).toBe('rejected');
+    expect(unrelated.status).toBe('fulfilled');
+    expect(await db.prisma.activityPrompt.count({ where: { sourceRef: 'unrelated' } })).toBe(1);
+    expect(await db.prisma.activityPrompt.count({ where: { sourceRef: 'bad' } })).toBe(0);
+  });
+
+  it('writes nothing for a run that started before the history was cleared', async () => {
+    const { activityLedgerAccessor } = await vi.importActual<
+      typeof import('@/backend/services/activity/resources/activity-ledger.accessor')
+    >('@/backend/services/activity/resources/activity-ledger.accessor');
+    await activityLedgerAccessor.clearAll(new Date('2026-12-18T00:30:00Z'));
+    const saved = await activityLedgerAccessor.saveReconstructedBatch({
+      prompts: [
+        {
+          sessionId: 's',
+          workspaceId: 'wc',
+          projectId: 'p1',
+          origin: 'HUMAN',
+          sourceRef: 'old',
+          text: 'x',
+          createdAt: new Date('2026-12-16T00:00:00Z'),
+        },
+      ],
+      turns: [],
+      runStartedAt: NOW,
+    });
+    expect(saved).toEqual({ saved: false });
+    expect(await db.prisma.activityPrompt.count()).toBe(0);
   });
 
   it('finalizes an archived workspace whose snapshot never got its archive time', async () => {
@@ -177,11 +319,11 @@ describe('reconcileActivity', () => {
         user('2026-12-16T12:00:00Z', 'a prompt no writer recorded SECRET'),
       ],
     };
-    const result = await reconcile(
-      ports([workspace('w5')], history),
-      new AbortController().signal,
-      NOW
-    );
+    const run = () =>
+      reconcile(ports([workspace('w5')], history), new AbortController().signal, NOW);
+    // The first run scans the workspace; drift is checked once it has been scanned.
+    await run();
+    const result = await run();
     expect(result.drifted).toBe(1);
     const [message, data] = warn.mock.calls[0] ?? [];
     expect(message).toContain('drift');

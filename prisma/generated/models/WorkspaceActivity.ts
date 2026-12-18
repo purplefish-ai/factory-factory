@@ -33,6 +33,7 @@ export type WorkspaceActivityMinAggregateOutputType = {
   createdAt: Date | null
   archivedAt: Date | null
   endedAt: Date | null
+  reconstructedAt: Date | null
   finalizedAt: Date | null
 }
 
@@ -45,6 +46,7 @@ export type WorkspaceActivityMaxAggregateOutputType = {
   createdAt: Date | null
   archivedAt: Date | null
   endedAt: Date | null
+  reconstructedAt: Date | null
   finalizedAt: Date | null
 }
 
@@ -57,6 +59,7 @@ export type WorkspaceActivityCountAggregateOutputType = {
   createdAt: number
   archivedAt: number
   endedAt: number
+  reconstructedAt: number
   prFacts: number
   finalizedAt: number
   _all: number
@@ -72,6 +75,7 @@ export type WorkspaceActivityMinAggregateInputType = {
   createdAt?: true
   archivedAt?: true
   endedAt?: true
+  reconstructedAt?: true
   finalizedAt?: true
 }
 
@@ -84,6 +88,7 @@ export type WorkspaceActivityMaxAggregateInputType = {
   createdAt?: true
   archivedAt?: true
   endedAt?: true
+  reconstructedAt?: true
   finalizedAt?: true
 }
 
@@ -96,6 +101,7 @@ export type WorkspaceActivityCountAggregateInputType = {
   createdAt?: true
   archivedAt?: true
   endedAt?: true
+  reconstructedAt?: true
   prFacts?: true
   finalizedAt?: true
   _all?: true
@@ -182,6 +188,7 @@ export type WorkspaceActivityGroupByOutputType = {
   createdAt: Date
   archivedAt: Date | null
   endedAt: Date | null
+  reconstructedAt: Date | null
   prFacts: runtime.JsonValue
   finalizedAt: Date | null
   _count: WorkspaceActivityCountAggregateOutputType | null
@@ -216,6 +223,7 @@ export type WorkspaceActivityWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"WorkspaceActivity"> | Date | string
   archivedAt?: Prisma.DateTimeNullableFilter<"WorkspaceActivity"> | Date | string | null
   endedAt?: Prisma.DateTimeNullableFilter<"WorkspaceActivity"> | Date | string | null
+  reconstructedAt?: Prisma.DateTimeNullableFilter<"WorkspaceActivity"> | Date | string | null
   prFacts?: Prisma.JsonFilter<"WorkspaceActivity">
   finalizedAt?: Prisma.DateTimeNullableFilter<"WorkspaceActivity"> | Date | string | null
 }
@@ -229,6 +237,7 @@ export type WorkspaceActivityOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   endedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  reconstructedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   prFacts?: Prisma.SortOrder
   finalizedAt?: Prisma.SortOrderInput | Prisma.SortOrder
 }
@@ -245,6 +254,7 @@ export type WorkspaceActivityWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"WorkspaceActivity"> | Date | string
   archivedAt?: Prisma.DateTimeNullableFilter<"WorkspaceActivity"> | Date | string | null
   endedAt?: Prisma.DateTimeNullableFilter<"WorkspaceActivity"> | Date | string | null
+  reconstructedAt?: Prisma.DateTimeNullableFilter<"WorkspaceActivity"> | Date | string | null
   prFacts?: Prisma.JsonFilter<"WorkspaceActivity">
   finalizedAt?: Prisma.DateTimeNullableFilter<"WorkspaceActivity"> | Date | string | null
 }, "workspaceId">
@@ -258,6 +268,7 @@ export type WorkspaceActivityOrderByWithAggregationInput = {
   createdAt?: Prisma.SortOrder
   archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   endedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  reconstructedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   prFacts?: Prisma.SortOrder
   finalizedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.WorkspaceActivityCountOrderByAggregateInput
@@ -277,6 +288,7 @@ export type WorkspaceActivityScalarWhereWithAggregatesInput = {
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"WorkspaceActivity"> | Date | string
   archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"WorkspaceActivity"> | Date | string | null
   endedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"WorkspaceActivity"> | Date | string | null
+  reconstructedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"WorkspaceActivity"> | Date | string | null
   prFacts?: Prisma.JsonWithAggregatesFilter<"WorkspaceActivity">
   finalizedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"WorkspaceActivity"> | Date | string | null
 }
@@ -290,6 +302,7 @@ export type WorkspaceActivityCreateInput = {
   createdAt: Date | string
   archivedAt?: Date | string | null
   endedAt?: Date | string | null
+  reconstructedAt?: Date | string | null
   prFacts: Prisma.JsonNullValueInput | runtime.InputJsonValue
   finalizedAt?: Date | string | null
 }
@@ -303,6 +316,7 @@ export type WorkspaceActivityUncheckedCreateInput = {
   createdAt: Date | string
   archivedAt?: Date | string | null
   endedAt?: Date | string | null
+  reconstructedAt?: Date | string | null
   prFacts: Prisma.JsonNullValueInput | runtime.InputJsonValue
   finalizedAt?: Date | string | null
 }
@@ -316,6 +330,7 @@ export type WorkspaceActivityUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reconstructedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   prFacts?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   finalizedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -329,6 +344,7 @@ export type WorkspaceActivityUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reconstructedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   prFacts?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   finalizedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -342,6 +358,7 @@ export type WorkspaceActivityCreateManyInput = {
   createdAt: Date | string
   archivedAt?: Date | string | null
   endedAt?: Date | string | null
+  reconstructedAt?: Date | string | null
   prFacts: Prisma.JsonNullValueInput | runtime.InputJsonValue
   finalizedAt?: Date | string | null
 }
@@ -355,6 +372,7 @@ export type WorkspaceActivityUpdateManyMutationInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reconstructedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   prFacts?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   finalizedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -368,6 +386,7 @@ export type WorkspaceActivityUncheckedUpdateManyInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reconstructedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   prFacts?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   finalizedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -381,6 +400,7 @@ export type WorkspaceActivityCountOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
   archivedAt?: Prisma.SortOrder
   endedAt?: Prisma.SortOrder
+  reconstructedAt?: Prisma.SortOrder
   prFacts?: Prisma.SortOrder
   finalizedAt?: Prisma.SortOrder
 }
@@ -394,6 +414,7 @@ export type WorkspaceActivityMaxOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
   archivedAt?: Prisma.SortOrder
   endedAt?: Prisma.SortOrder
+  reconstructedAt?: Prisma.SortOrder
   finalizedAt?: Prisma.SortOrder
 }
 
@@ -406,6 +427,7 @@ export type WorkspaceActivityMinOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
   archivedAt?: Prisma.SortOrder
   endedAt?: Prisma.SortOrder
+  reconstructedAt?: Prisma.SortOrder
   finalizedAt?: Prisma.SortOrder
 }
 
@@ -420,6 +442,7 @@ export type WorkspaceActivitySelect<ExtArgs extends runtime.Types.Extensions.Int
   createdAt?: boolean
   archivedAt?: boolean
   endedAt?: boolean
+  reconstructedAt?: boolean
   prFacts?: boolean
   finalizedAt?: boolean
 }, ExtArgs["result"]["workspaceActivity"]>
@@ -433,6 +456,7 @@ export type WorkspaceActivitySelectCreateManyAndReturn<ExtArgs extends runtime.T
   createdAt?: boolean
   archivedAt?: boolean
   endedAt?: boolean
+  reconstructedAt?: boolean
   prFacts?: boolean
   finalizedAt?: boolean
 }, ExtArgs["result"]["workspaceActivity"]>
@@ -446,6 +470,7 @@ export type WorkspaceActivitySelectUpdateManyAndReturn<ExtArgs extends runtime.T
   createdAt?: boolean
   archivedAt?: boolean
   endedAt?: boolean
+  reconstructedAt?: boolean
   prFacts?: boolean
   finalizedAt?: boolean
 }, ExtArgs["result"]["workspaceActivity"]>
@@ -459,11 +484,12 @@ export type WorkspaceActivitySelectScalar = {
   createdAt?: boolean
   archivedAt?: boolean
   endedAt?: boolean
+  reconstructedAt?: boolean
   prFacts?: boolean
   finalizedAt?: boolean
 }
 
-export type WorkspaceActivityOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"workspaceId" | "projectId" | "projectName" | "name" | "creationSource" | "createdAt" | "archivedAt" | "endedAt" | "prFacts" | "finalizedAt", ExtArgs["result"]["workspaceActivity"]>
+export type WorkspaceActivityOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"workspaceId" | "projectId" | "projectName" | "name" | "creationSource" | "createdAt" | "archivedAt" | "endedAt" | "reconstructedAt" | "prFacts" | "finalizedAt", ExtArgs["result"]["workspaceActivity"]>
 
 export type $WorkspaceActivityPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "WorkspaceActivity"
@@ -477,6 +503,7 @@ export type $WorkspaceActivityPayload<ExtArgs extends runtime.Types.Extensions.I
     createdAt: Date
     archivedAt: Date | null
     endedAt: Date | null
+    reconstructedAt: Date | null
     prFacts: runtime.JsonValue
     finalizedAt: Date | null
   }, ExtArgs["result"]["workspaceActivity"]>
@@ -910,6 +937,7 @@ export interface WorkspaceActivityFieldRefs {
   readonly createdAt: Prisma.FieldRef<"WorkspaceActivity", 'DateTime'>
   readonly archivedAt: Prisma.FieldRef<"WorkspaceActivity", 'DateTime'>
   readonly endedAt: Prisma.FieldRef<"WorkspaceActivity", 'DateTime'>
+  readonly reconstructedAt: Prisma.FieldRef<"WorkspaceActivity", 'DateTime'>
   readonly prFacts: Prisma.FieldRef<"WorkspaceActivity", 'Json'>
   readonly finalizedAt: Prisma.FieldRef<"WorkspaceActivity", 'DateTime'>
 }
