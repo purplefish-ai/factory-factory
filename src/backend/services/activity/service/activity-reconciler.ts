@@ -3,7 +3,7 @@ import { createLogger } from '@/backend/services/logger.service';
 import type { HistoryMessage } from '@/shared/acp-protocol';
 import { ACTIVITY_RETENTION_DAYS } from '@/shared/activity-ledger';
 import { classifyHistoryUserMessage } from './history-origin';
-import { reconstructFromHistory } from './history-reconstruction';
+import { originOfInitialInstruction, reconstructFromHistory } from './history-reconstruction';
 
 const logger = createLogger('activity-reconciler');
 
@@ -60,15 +60,48 @@ export interface ReconcileResult {
   finalized: number;
 }
 
-function humanCount(history: readonly HistoryMessage[], from: Date): number {
+/**
+ * User prompts in a session's history from `from` on. The first plain prompt of a workspace's
+ * first session is its instruction, recorded as AUTOMATION or CHILD_CONTEXT in automated
+ * workspaces, so it is not counted there.
+ */
+function humanCount(
+  history: readonly HistoryMessage[],
+  from: Date,
+  initialIsHuman: boolean
+): number {
   let count = 0;
+  let initialPending = !initialIsHuman;
   for (const message of history) {
-    if (message.type !== 'user' || Date.parse(message.timestamp) < from.getTime()) {
+    if (message.type !== 'user') {
       continue;
     }
-    count += classifyHistoryUserMessage(message.content).filter((s) => s.origin === 'HUMAN').length;
+    for (const segment of classifyHistoryUserMessage(message.content)) {
+      if (segment.origin !== 'HUMAN') {
+        continue;
+      }
+      if (initialPending) {
+        initialPending = false;
+        continue;
+      }
+      if (Date.parse(message.timestamp) >= from.getTime()) {
+        count += 1;
+      }
+    }
   }
   return count;
+}
+
+/** Waits for a provider read, but never longer than the run: shutdown must not hang on a file. */
+function untilAborted<T>(read: Promise<T>, signal: AbortSignal): Promise<T | null> {
+  if (signal.aborted) {
+    return Promise.resolve(null);
+  }
+  return new Promise<T | null>((resolve, reject) => {
+    const onAbort = () => resolve(null);
+    signal.addEventListener('abort', onAbort, { once: true });
+    read.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
 }
 
 /**
@@ -89,7 +122,10 @@ export async function reconcileActivity(
     drifted: 0,
     finalized: 0,
   };
-  const since = new Date(now.getTime() - ACTIVITY_RETENTION_DAYS * DAY_MS);
+  const retentionStart = new Date(now.getTime() - ACTIVITY_RETENTION_DAYS * DAY_MS);
+  // Nothing from before the last "clear activity history" is rebuilt.
+  const clearedAt = await activityLedgerAccessor.clearedAt();
+  const since = clearedAt && clearedAt > retentionStart ? clearedAt : retentionStart;
   const recent = new Date(now.getTime() - DRIFT_RECENT_DAYS * DAY_MS);
   let driftChecks = 0;
   let afterId: string | null = null;
@@ -116,13 +152,13 @@ export async function reconcileActivity(
         }
         if (workspace.updatedAt >= recent && driftChecks < MAX_DRIFT_CHECKS_PER_RUN) {
           driftChecks += 1;
-          if (await checkDrift(ports, workspace, since)) {
+          if (await checkDrift(ports, workspace, since, signal)) {
             result.drifted += 1;
           }
         }
         continue;
       }
-      const written = await backfill(ports, workspace, since, result);
+      const written = await backfill(ports, workspace, since, result, signal);
       result.backfilled += 1;
       result.promptsWritten += written;
     }
@@ -137,7 +173,8 @@ async function backfill(
   ports: ActivityReconcilerPorts,
   workspace: BackfillWorkspace,
   since: Date,
-  result: ReconcileResult
+  result: ReconcileResult,
+  signal: AbortSignal
 ): Promise<number> {
   const prompts = [];
   const turns = [];
@@ -147,7 +184,7 @@ async function backfill(
   for (const [index, session] of sessions.entries()) {
     let history: readonly HistoryMessage[] | null = null;
     try {
-      history = await ports.loadHistory(session, workspace);
+      history = await untilAborted(ports.loadHistory(session, workspace), signal);
     } catch (error) {
       logger.debug('Provider history unreadable during backfill', {
         workspaceId: workspace.id,
@@ -205,7 +242,8 @@ function snapshotRow(workspace: BackfillWorkspace, archived: boolean) {
 async function checkDrift(
   ports: ActivityReconcilerPorts,
   workspace: BackfillWorkspace,
-  since: Date
+  since: Date,
+  signal: AbortSignal
 ): Promise<boolean> {
   const first = await activityLedgerAccessor.firstRecordedPromptAt(workspace.id);
   if (!first) {
@@ -213,10 +251,16 @@ async function checkDrift(
   }
   const from = first > since ? first : since;
   let inHistory = 0;
-  for (const session of workspace.sessions) {
+  for (const [index, session] of workspace.sessions.entries()) {
     try {
-      const history = await ports.loadHistory(session, workspace);
-      inHistory += history ? humanCount(history, from) : 0;
+      const history = await untilAborted(ports.loadHistory(session, workspace), signal);
+      inHistory += history
+        ? humanCount(
+            history,
+            from,
+            index > 0 || originOfInitialInstruction(workspace.creationSource) === 'HUMAN'
+          )
+        : 0;
     } catch {
       return false;
     }

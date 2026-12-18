@@ -424,7 +424,10 @@ describe('retention and clearing', () => {
     expect(removed).toEqual({ prompts: 1, turns: 1, workspaces: 1 });
     expect(await db.prisma.activityPrompt.count()).toBe(0);
     expect(await db.prisma.activityTurn.count()).toBe(0);
-    expect(await db.prisma.workspaceActivity.count()).toBe(0);
+    // Only the marker of when it was cleared remains.
+    expect((await db.prisma.workspaceActivity.findMany()).map((r) => r.workspaceId)).toEqual([
+      'activity-ledger:cleared',
+    ]);
   });
 });
 
@@ -557,7 +560,7 @@ describe('review follow-ups', () => {
     const clearing = ledger.clear();
     release();
     await Promise.all([snapshot, clearing]);
-    expect(await db.prisma.workspaceActivity.count()).toBe(0);
+    expect(await db.prisma.workspaceActivity.count({ where: { workspaceId: 'w1' } })).toBe(0);
   });
 
   it('keeps a deleted workspace snapshot by its end time, not its age', async () => {
