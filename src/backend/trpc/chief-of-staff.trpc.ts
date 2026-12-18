@@ -1,8 +1,22 @@
 import { TRPCError } from '@trpc/server';
+import { createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import {
+  type ArchiveRuleDeps,
+  type ArchiveRuleFacts,
+  evaluateArchiveCandidate,
+} from '@/backend/orchestration/chief-of-staff/archive-candidates.orchestrator';
+import {
+  type ArchiveCandidate,
+  archiveProposalSchema,
+  type ConfirmArchiveResult,
+  confirmArchiveInputSchema,
+  confirmArchiveResultSchema,
   type FleetWorkspace,
+  findArchiveCandidatesInputSchema,
+  findArchiveCandidatesResultSchema,
   listFleetWorkspacesInputSchema,
   listFleetWorkspacesResultSchema,
+  proposeArchiveInputSchema,
 } from '@/shared/chief-of-staff-tools';
 import { ProjectKind } from '@/shared/core/enums';
 import { type Context, router, trustedLocalProcedure } from './trpc';
@@ -54,7 +68,174 @@ function compareKeys(a: CursorKey, b: CursorKey): number {
   return a.lastSeen - b.lastSeen || a.workspaceId.localeCompare(b.workspaceId);
 }
 
+/** Archives at once per confirmation; each one stops sessions and removes a worktree. */
+const ARCHIVE_CONCURRENCY = 3;
+
+type Services = Context['appContext']['services'];
+
+/** Live workspaces of every project except the Chief of Staff's own, as the rule reads them. */
+async function loadArchiveFacts(services: Services, projectId?: string) {
+  const projects = (await services.projectManagementService.list({ isArchived: false })).filter(
+    (project) =>
+      project.kind !== ProjectKind.CHIEF_OF_STAFF &&
+      (projectId === undefined || project.id === projectId)
+  );
+  const facts: ArchiveRuleFacts[] = [];
+  for (const project of projects) {
+    for (const row of await services.workspaceQueryService.fleetForProject(project.id)) {
+      const { workspace, derivedState, pendingRequestType } = row;
+      facts.push({
+        workspaceId: workspace.id,
+        name: workspace.name,
+        projectId: project.id,
+        projectName: project.name,
+        status: workspace.status,
+        createdAt: workspace.createdAt,
+        lastActivityAt: row.lastActivityAt,
+        isWorking: derivedState.isWorking,
+        hasPendingRequest: pendingRequestType !== null,
+        boardColumn: derivedState.kanbanColumn,
+        pullRequestStates: workspace.prs.map((pr) => pr.state),
+        worktreePath: workspace.worktreePath,
+      });
+    }
+  }
+  return facts;
+}
+
+function factsKey(facts: ArchiveRuleFacts): CursorKey {
+  return {
+    lastSeen: Date.parse(facts.lastActivityAt ?? facts.createdAt.toISOString()),
+    workspaceId: facts.workspaceId,
+  };
+}
+
+function ruleDeps(services: Services): ArchiveRuleDeps {
+  return {
+    getUnsavedWork: (worktreePath) => services.gitOpsService.getUnsavedWork(worktreePath),
+    now: () => Date.now(),
+  };
+}
+
+/** Evaluates the rule for named workspaces, now; unknown IDs are rejected. */
+async function evaluateIds(services: Services, ids: string[], idleForDays: number) {
+  const byId = new Map(
+    (await loadArchiveFacts(services)).map((facts) => [facts.workspaceId, facts])
+  );
+  const deps = ruleDeps(services);
+  const limit = createConcurrencyLimit(ARCHIVE_CONCURRENCY);
+  return Promise.all(
+    [...new Set(ids)].map((id) =>
+      limit(async () => {
+        const facts = byId.get(id);
+        if (!facts) {
+          return { id, eligible: false as const, reason: 'Workspace not found or not archivable.' };
+        }
+        const evaluation = await evaluateArchiveCandidate(facts, idleForDays, deps);
+        return evaluation.eligible
+          ? { id, eligible: true as const, candidate: evaluation.candidate, facts }
+          : { id, eligible: false as const, reason: evaluation.reason };
+      })
+    )
+  );
+}
+
 export const chiefOfStaffRouter = router({
+  findArchiveCandidates: trustedLocalProcedure
+    .input(findArchiveCandidatesInputSchema)
+    .output(findArchiveCandidatesResultSchema)
+    .query(async ({ ctx, input }) => {
+      const { isCurrent } = authorize(ctx);
+      const services = ctx.appContext.services;
+      // A keyset cursor: it names the last workspace scanned, so a workspace
+      // that becomes active between pages cannot shift the next page.
+      const after = parseCursor(input.cursor);
+      const rows = (await loadArchiveFacts(services, input.projectId))
+        .filter((facts) => after === null || compareKeys(factsKey(facts), after) > 0)
+        .sort((a, b) => compareKeys(factsKey(a), factsKey(b)));
+      const deps = ruleDeps(services);
+      const items: ArchiveCandidate[] = [];
+      // A page may scan past many workspaces that fail the rule before it fills.
+      let scanned = 0;
+      while (scanned < rows.length && items.length < input.limit) {
+        const facts = rows[scanned] as ArchiveRuleFacts;
+        scanned += 1;
+        const evaluation = await evaluateArchiveCandidate(facts, input.idleForDays, deps);
+        if (evaluation.eligible) {
+          items.push(evaluation.candidate);
+        }
+      }
+      requireCurrent(isCurrent);
+      const last = rows[scanned - 1];
+      return {
+        items,
+        nextCursor: last && scanned < rows.length ? encodeCursor(factsKey(last)) : null,
+      };
+    }),
+
+  // Drafts only. Nothing is stored and nothing is archived: the card's click
+  // calls confirmArchive, which re-checks every workspace.
+  proposeArchive: trustedLocalProcedure
+    .input(proposeArchiveInputSchema)
+    .output(archiveProposalSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { isCurrent } = authorize(ctx);
+      const evaluated = await evaluateIds(
+        ctx.appContext.services,
+        input.workspaceIds,
+        input.idleForDays
+      );
+      requireCurrent(isCurrent);
+      return {
+        type: 'archive_proposal' as const,
+        idleForDays: input.idleForDays,
+        items: evaluated.flatMap((entry) => (entry.eligible ? [entry.candidate] : [])),
+        rejected: evaluated.flatMap((entry) =>
+          entry.eligible ? [] : [{ workspaceId: entry.id, reason: entry.reason }]
+        ),
+      };
+    }),
+
+  // Called by the confirmation card only. It takes no grant and no tool exposes
+  // it; the rule is re-evaluated here, so the IDs it receives are requests, not
+  // authority.
+  confirmArchive: trustedLocalProcedure
+    .input(confirmArchiveInputSchema)
+    .output(confirmArchiveResultSchema)
+    .mutation(async ({ ctx, input }) => {
+      const services = ctx.appContext.services;
+      const evaluated = await evaluateIds(services, input.workspaceIds, input.idleForDays);
+      const limit = createConcurrencyLimit(ARCHIVE_CONCURRENCY);
+      const results = await Promise.all(
+        evaluated.map((entry) =>
+          limit(async (): Promise<ConfirmArchiveResult['results'][number]> => {
+            if (!entry.eligible) {
+              return { workspaceId: entry.id, outcome: 'skipped', reason: entry.reason };
+            }
+            try {
+              const workspace = await services.workspaceDataService.findByIdWithProject(entry.id);
+              if (!workspace) {
+                return {
+                  workspaceId: entry.id,
+                  outcome: 'skipped',
+                  reason: 'Workspace not found.',
+                };
+              }
+              await services.archiveWorkspace(workspace, {}, services);
+              return { workspaceId: entry.id, outcome: 'archived' };
+            } catch (error) {
+              return {
+                workspaceId: entry.id,
+                outcome: 'failed',
+                error: error instanceof Error ? error.message : String(error),
+              };
+            }
+          })
+        )
+      );
+      return { results };
+    }),
+
   listWorkspaces: trustedLocalProcedure
     .input(listFleetWorkspacesInputSchema)
     .output(listFleetWorkspacesResultSchema)

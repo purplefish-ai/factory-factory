@@ -541,6 +541,32 @@ class GitOpsService {
     );
   }
 
+  /**
+   * Work that archiving would leave only in the archive snapshot, read from the
+   * worktree now and never from a cache. A value is null when git could not
+   * answer, which callers must treat as "may have work", not as "none".
+   *
+   * `hasUnpushedCommits` counts commits reachable from HEAD that no
+   * remote-tracking ref reaches. A repository with no remote therefore reports
+   * its commits as unpushed, which errs toward keeping the workspace.
+   */
+  async getUnsavedWork(
+    worktreePath: string
+  ): Promise<{ hasUncommitted: boolean | null; hasUnpushedCommits: boolean | null }> {
+    const [status, unpushed] = await Promise.all([
+      gitCommand(
+        ['--no-optional-locks', 'status', '--porcelain=v2', '--untracked-files=normal'],
+        worktreePath
+      ),
+      gitCommand(['rev-list', '--count', 'HEAD', '--not', '--remotes'], worktreePath),
+    ]);
+    const count = unpushed.code === 0 ? Number(unpushed.stdout.trim()) : Number.NaN;
+    return {
+      hasUncommitted: status.code === 0 ? status.stdout.trim().length > 0 : null,
+      hasUnpushedCommits: Number.isSafeInteger(count) ? count > 0 : null,
+    };
+  }
+
   async getCheckoutIdentity(worktreePath: string): Promise<WorktreeCheckoutIdentity> {
     // One `git status` reads branch, HEAD and changes from a single snapshot, so
     // a concurrent branch switch can't mix values from two different states.

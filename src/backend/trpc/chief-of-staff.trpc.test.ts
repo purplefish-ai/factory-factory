@@ -20,6 +20,7 @@ function row(id: string, daysIdle: number, overrides: Record<string, unknown> = 
       status: 'READY',
       parentWorkspaceId: null,
       createdAt: new Date(NOW - 100 * DAY),
+      worktreePath: `/tmp/${id}`,
       prs: [{ url: `https://github.com/o/r/pull/${id.length}`, state: 'MERGED' }],
       ...overrides,
     },
@@ -35,6 +36,12 @@ function fixture() {
   const active = vi.fn(() => true);
   const runtime = { sessionId: 's', workspaceId: 'cos-ws', incarnationId: 'i', isActive: active };
   const grant = registry.prepare(runtime);
+  const getUnsavedWork = vi.fn(async (path: string) => ({
+    hasUncommitted: path.includes('dirty'),
+    hasUnpushedCommits: false,
+  }));
+  const findByIdWithProject = vi.fn(async (id: string) => ({ id }));
+  const archiveWorkspace = vi.fn(async () => undefined);
   const fleetForProject = vi.fn(async (projectId: string) =>
     projectId === 'p1'
       ? [row('a', 30), row('b', 1)]
@@ -56,6 +63,9 @@ function fixture() {
       chiefOfStaffMcpGrants: registry,
       projectManagementService: { list },
       workspaceQueryService: { fleetForProject },
+      gitOpsService: { getUnsavedWork },
+      workspaceDataService: { findByIdWithProject },
+      archiveWorkspace,
     },
   });
   const caller = (auth?: string) =>
@@ -68,7 +78,16 @@ function fixture() {
         }),
       })
     );
-  return { active, caller, fleetForProject, authorization: `Bearer ${grant.token}`, grant };
+  return {
+    active,
+    caller,
+    fleetForProject,
+    getUnsavedWork,
+    archiveWorkspace,
+    findByIdWithProject,
+    authorization: `Bearer ${grant.token}`,
+    grant,
+  };
 }
 
 describe('Chief of Staff tools transport', () => {
@@ -153,6 +172,177 @@ describe('Chief of Staff tools transport', () => {
     f.grant.revoke();
     await expect(f.caller(f.authorization).listWorkspaces({})).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
+    });
+  });
+
+  describe('archive housekeeping', () => {
+    it('finds only workspaces that meet the whole rule, least recently active first', async () => {
+      const f = fixture();
+      const result = await f.caller(f.authorization).findArchiveCandidates({
+        idleForDays: 14,
+        limit: 50,
+      });
+      // d (no activity, created 100 days ago) and a (30 days) qualify; c (10) and b (1) are too recent.
+      expect(result.items.map((item) => item.workspaceId)).toEqual(['d', 'a']);
+      expect(result.items[0]?.checks.every((check) => check.met)).toBe(true);
+      expect(result.nextCursor).toBeNull();
+    });
+
+    it('pages with a keyset cursor, skipping workspaces with unsaved work', async () => {
+      const f = fixture();
+      f.fleetForProject.mockImplementation(async (projectId: string) =>
+        projectId === 'p1' ? [row('dirty1', 40), row('ok1', 30), row('ok2', 20)] : []
+      );
+      const caller = f.caller(f.authorization);
+      const first = await caller.findArchiveCandidates({ idleForDays: 14, limit: 1 });
+      expect(first.items.map((item) => item.workspaceId)).toEqual(['ok1']);
+      expect(first.nextCursor).toMatch(/:ok1$/);
+      const second = await caller.findArchiveCandidates({
+        idleForDays: 14,
+        limit: 1,
+        cursor: first.nextCursor ?? undefined,
+      });
+      expect(second.items.map((item) => item.workspaceId)).toEqual(['ok2']);
+      expect(second.nextCursor).toBeNull();
+    });
+
+    it('does not skip a candidate when a workspace becomes active between pages', async () => {
+      const f = fixture();
+      let rows = [row('a1', 50), row('a2', 40), row('a3', 30), row('a4', 20)];
+      f.fleetForProject.mockImplementation(async (projectId: string) =>
+        projectId === 'p1' ? rows : []
+      );
+      const caller = f.caller(f.authorization);
+      const first = await caller.findArchiveCandidates({ idleForDays: 14, limit: 2 });
+      expect(first.items.map((item) => item.workspaceId)).toEqual(['a1', 'a2']);
+      // a1, already returned, becomes active and leaves the candidates.
+      rows = [row('a1', 0), row('a2', 40), row('a3', 30), row('a4', 20)];
+      const second = await caller.findArchiveCandidates({
+        idleForDays: 14,
+        limit: 2,
+        cursor: first.nextCursor ?? undefined,
+      });
+      expect(second.items.map((item) => item.workspaceId)).toEqual(['a3', 'a4']);
+    });
+
+    it('rejects an invalid candidates cursor', async () => {
+      const f = fixture();
+      await expect(
+        f.caller(f.authorization).findArchiveCandidates({ idleForDays: 14, limit: 5, cursor: '3' })
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    });
+
+    it('proposes qualifying workspaces, rejects the rest with a reason, and archives nothing', async () => {
+      const f = fixture();
+      const proposal = await f
+        .caller(f.authorization)
+        .proposeArchive({ workspaceIds: ['a', 'b', 'missing'], idleForDays: 14 });
+      expect(proposal.type).toBe('archive_proposal');
+      expect(proposal.items.map((item) => item.workspaceId)).toEqual(['a']);
+      expect(proposal.rejected.map((item) => item.workspaceId).sort()).toEqual(['b', 'missing']);
+      expect(f.archiveWorkspace).not.toHaveBeenCalled();
+    });
+
+    it('rejects a missing, foreign or revoked grant on the model-facing procedures', async () => {
+      const f = fixture();
+      const prOnly = createWorkspacePrMcpGrants().prepare({
+        sessionId: 'x',
+        workspaceId: 'y',
+        incarnationId: 'z',
+        isActive: () => true,
+      });
+      const calls = (auth?: string) => [
+        () => f.caller(auth).findArchiveCandidates({ idleForDays: 14, limit: 50 }),
+        () => f.caller(auth).proposeArchive({ workspaceIds: ['a'], idleForDays: 14 }),
+      ];
+      for (const auth of [undefined, `Bearer ${prOnly.token}`]) {
+        for (const call of calls(auth)) {
+          await expect(call()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+        }
+      }
+      f.grant.revoke();
+      for (const call of calls(f.authorization)) {
+        await expect(call()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+      }
+      expect(f.fleetForProject).not.toHaveBeenCalled();
+      expect(f.archiveWorkspace).not.toHaveBeenCalled();
+    });
+
+    it('re-checks each workspace at click time and archives only those that still qualify', async () => {
+      const f = fixture();
+      f.fleetForProject.mockImplementation(async (projectId: string) =>
+        projectId === 'p1'
+          ? [
+              row('a', 30),
+              row('dirty2', 30),
+              // Working now, though it was idle when proposed.
+              {
+                ...row('busy', 30),
+                derivedState: { kanbanColumn: 'WORKING', isWorking: true },
+              },
+            ]
+          : projectId === 'p2'
+            ? [row('c', 30)]
+            : []
+      );
+      const result = await f.caller().confirmArchive({
+        workspaceIds: ['a', 'dirty2', 'busy', 'c', 'gone'],
+        idleForDays: 14,
+      });
+      const outcomes = Object.fromEntries(result.results.map((r) => [r.workspaceId, r.outcome]));
+      expect(outcomes).toEqual({
+        a: 'archived',
+        c: 'archived',
+        dirty2: 'skipped',
+        busy: 'skipped',
+        gone: 'skipped',
+      });
+      expect(result.results.find((r) => r.workspaceId === 'dirty2')).toMatchObject({
+        reason: expect.stringContaining('uncommitted'),
+      });
+      expect(f.archiveWorkspace).toHaveBeenCalledTimes(2);
+    });
+
+    it('skips a workspace that qualifies but no longer exists when archiving starts', async () => {
+      const f = fixture();
+      f.fleetForProject.mockImplementation(async (projectId: string) =>
+        projectId === 'p1' ? [row('a', 30)] : []
+      );
+      f.findByIdWithProject.mockResolvedValueOnce(null as never);
+      const result = await f.caller().confirmArchive({ workspaceIds: ['a'], idleForDays: 14 });
+      expect(result.results).toEqual([
+        { workspaceId: 'a', outcome: 'skipped', reason: 'Workspace not found.' },
+      ]);
+      expect(f.archiveWorkspace).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed archive per ID without stopping the others', async () => {
+      const f = fixture();
+      f.fleetForProject.mockImplementation(async (projectId: string) =>
+        projectId === 'p1' ? [row('a', 30), row('b', 30)] : []
+      );
+      f.archiveWorkspace.mockImplementationOnce(async () => {
+        throw new Error('worktree locked');
+      });
+      const result = await f.caller().confirmArchive({ workspaceIds: ['a', 'b'], idleForDays: 14 });
+      expect(result.results.map((r) => r.outcome).sort()).toEqual(['archived', 'failed']);
+      expect(result.results.find((r) => r.outcome === 'failed')).toMatchObject({
+        error: 'worktree locked',
+      });
+    });
+
+    it('caps the IDs per click', async () => {
+      const f = fixture();
+      const ids = Array.from({ length: 101 }, (_, i) => `w${i}`);
+      await expect(
+        f.caller().confirmArchive({ workspaceIds: ids, idleForDays: 14 })
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    });
+
+    it('never loads the Chief of Staff project', async () => {
+      const f = fixture();
+      await f.caller().confirmArchive({ workspaceIds: ['a'], idleForDays: 14 });
+      expect(f.fleetForProject).not.toHaveBeenCalledWith('cos');
     });
   });
 });

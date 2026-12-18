@@ -18,6 +18,11 @@ const ALLOWED_PURE_BACKEND_IMPORTS = new Map<string, ReadonlySet<string>>([
   // This projection's runtime closure is the shared config schema and Zod only;
   // it reads no service or application graph, unlike the settings use case.
   ['src/backend/orchestration/project-query-projection', new Set(['toPublicProject'])],
+  // Every dependency of the archive rule is injected; it imports only shared types.
+  [
+    'src/backend/orchestration/chief-of-staff/archive-candidates.orchestrator',
+    new Set(['evaluateArchiveCandidate']),
+  ],
   ['src/backend/services/github', new Set(['classifyGitHubCLIError'])],
   [
     'src/backend/services/workspace',
