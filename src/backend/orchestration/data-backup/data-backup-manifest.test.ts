@@ -57,6 +57,12 @@ it('declares question response and Claude profile recovery in the current manife
         status: 'EXCLUDED',
         limitation: 'activity ledger identity snapshots are local analysis data.',
       },
+      {
+        model: 'SeededTask',
+        status: 'EXCLUDED',
+        limitation:
+          'records that this installation created a built-in task; it is per installation.',
+      },
       ...fixed.meta.recovery.coverage,
       {
         model: 'ClaudeAccount',

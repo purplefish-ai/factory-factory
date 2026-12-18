@@ -1,6 +1,3 @@
-/** Builds the `cos_activity_summary` facts from rows already loaded. Pure: no database or clock. */
-import type { ActivitySummaryResult } from '@/shared/chief-of-staff-tools';
-import { activityExcerptChars, activitySummaryMaxWorkspaces } from '@/shared/chief-of-staff-tools';
 import {
   ACTIVE_GAP_MS,
   ACTIVE_TAIL_MS,
@@ -10,7 +7,11 @@ import {
   localDateKey,
   localDaysIn,
   minutesByDay,
-} from './activity-time';
+  truncateChars,
+} from '@/shared/activity-time';
+/** Builds the `cos_activity_summary` facts from rows already loaded. Pure: no database or clock. */
+import type { ActivitySummaryResult } from '@/shared/chief-of-staff-tools';
+import { activityExcerptChars, activitySummaryMaxWorkspaces } from '@/shared/chief-of-staff-tools';
 
 export interface SummaryPromptMeta {
   workspaceId: string;
@@ -71,8 +72,11 @@ function emptyFacts(): DayFacts {
 }
 
 function excerpt(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > activityExcerptChars ? `${flat.slice(0, activityExcerptChars)}…` : flat;
+  const { text: cut, cut: wasCut } = truncateChars(
+    text.replace(/\s+/g, ' ').trim(),
+    activityExcerptChars
+  );
+  return wasCut ? `${cut}…` : cut;
 }
 
 function inWindow(ms: number | null, window: ActivityWindow): ms is number {
@@ -189,10 +193,9 @@ function countPromptsAndTurns(
     }
     if (prompt.origin === 'HUMAN') {
       facts.humanPrompts += 1;
-      humanByProject.set(prompt.projectId, [
-        ...(humanByProject.get(prompt.projectId) ?? []),
-        prompt.createdAt,
-      ]);
+      const timestamps = humanByProject.get(prompt.projectId) ?? [];
+      timestamps.push(prompt.createdAt);
+      humanByProject.set(prompt.projectId, timestamps);
       const byDay = humanCountByProjectDay.get(prompt.projectId) ?? new Map<string, number>();
       byDay.set(dayOf(prompt.createdAt), (byDay.get(dayOf(prompt.createdAt)) ?? 0) + 1);
       humanCountByProjectDay.set(prompt.projectId, byDay);

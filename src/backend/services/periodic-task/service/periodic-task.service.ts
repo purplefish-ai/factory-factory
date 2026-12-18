@@ -119,6 +119,12 @@ export class PeriodicTaskService {
     return periodicTaskAccessor.create(input);
   }
 
+  /** Creates the task once per project; see the accessor. Returns whether this call created it. */
+  createOnceForProject(input: Parameters<typeof periodicTaskAccessor.createOnceForProject>[0]) {
+    validateScheduleInput(input);
+    return periodicTaskAccessor.createOnceForProject(input);
+  }
+
   update(id: string, input: Parameters<typeof periodicTaskAccessor.update>[1]) {
     validateScheduleInput(input);
     return periodicTaskAccessor.update(id, input);

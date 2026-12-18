@@ -18,11 +18,6 @@ const ALLOWED_PURE_BACKEND_IMPORTS = new Map<string, ReadonlySet<string>>([
   // This projection's runtime closure is the shared config schema and Zod only;
   // it reads no service or application graph, unlike the settings use case.
   ['src/backend/orchestration/project-query-projection', new Set(['toPublicProject'])],
-  // Pure time-window parsing for the Chief of Staff activity tools; no database or service.
-  [
-    'src/backend/services/activity',
-    new Set(['ActivityWindowError', 'parseBound', 'resolveWindow']),
-  ],
   ['src/backend/services/github', new Set(['classifyGitHubCLIError'])],
   [
     'src/backend/services/workspace',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { startOfLocalDay } from '@/shared/activity-time';
 import { buildSummary, type SummaryLiveWorkspace } from './activity-summary';
-import { startOfLocalDay } from './activity-time';
 
 const MIN = 60_000;
 const NY = 'America/New_York';

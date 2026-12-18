@@ -170,6 +170,9 @@ const activityLedgerModelCoverage = {
     'activity ledger turns are local analysis data, rebuilt from provider history.'
   ),
   WorkspaceActivity: excluded('activity ledger identity snapshots are local analysis data.'),
+  SeededTask: excluded(
+    'records that this installation created a built-in task; it is per installation.'
+  ),
 };
 export const questionResponsesModelCoverage = {
   ...slackReactionModelCoverage,

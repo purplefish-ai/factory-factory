@@ -70,7 +70,7 @@ describe('local days', () => {
 describe('estimated active time', () => {
   const t = (minutes: number) => Date.parse('2026-12-10T09:00:00Z') + minutes * MIN;
 
-  it('joins prompts less than 30 minutes apart and credits a 5 minute tail', () => {
+  it('joins prompts at most 30 minutes apart and credits a 5 minute tail', () => {
     expect(activeBlocks([t(0), t(10), t(40)])).toEqual([{ start: t(0), end: t(45) }]);
     expect(activeBlocks([t(0), t(31)])).toEqual([
       { start: t(0), end: t(5) },

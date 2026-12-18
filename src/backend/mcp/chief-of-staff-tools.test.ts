@@ -93,14 +93,17 @@ describe('Chief of Staff MCP tools', () => {
     }
   });
 
-  it('rejects windows that are not dates or timestamps before calling', async () => {
-    const result = await callChiefOfStaffTool(
-      'cos_activity_summary',
-      { since: 'last week', until: '2026-12-10' },
-      'http://x',
-      token
-    );
-    expect(result).toMatchObject({ isError: true });
-    expect(query).not.toHaveBeenCalled();
-  });
+  it.each(['last week', 'December 14', '2026-02-30', '2026-13-01'])(
+    'rejects the window bound %s before calling',
+    async (since) => {
+      const result = await callChiefOfStaffTool(
+        'cos_activity_summary',
+        { since, until: '2026-12-10' },
+        'http://x',
+        token
+      );
+      expect(result).toMatchObject({ isError: true });
+      expect(query).not.toHaveBeenCalled();
+    }
+  );
 });

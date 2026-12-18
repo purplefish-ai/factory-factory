@@ -245,6 +245,7 @@ export const activityLedgerAccessor = {
         ...(where.projectId ? { projectId: where.projectId } : {}),
       },
       select: {
+        id: true,
         workspaceId: true,
         projectId: true,
         startedAt: true,
@@ -254,6 +255,19 @@ export const activityLedgerAccessor = {
         commandSigs: true,
         interventions: true,
       },
+      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      take: where.limit,
+    });
+  },
+
+  /** Turn facts the summary counts; leaves out the JSON columns. */
+  turnOutcomesInWindow(where: { since: Date; until: Date; projectId?: string; limit: number }) {
+    return prisma.activityTurn.findMany({
+      where: {
+        startedAt: { gte: where.since, lt: where.until },
+        ...(where.projectId ? { projectId: where.projectId } : {}),
+      },
+      select: { projectId: true, startedAt: true, outcome: true },
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
       take: where.limit,
     });
@@ -301,13 +315,30 @@ export const activityLedgerAccessor = {
     return prisma.workspaceActivity.findMany({ where: { workspaceId: { in: workspaceIds } } });
   },
 
-  workspaceActivityNameMatches(where: { text: string; projectId?: string; limit: number }) {
+  /** Snapshots whose name contains the text, newest first, strictly after the keyset cursor. */
+  workspaceActivityNameMatches(where: {
+    text: string;
+    since?: Date;
+    until?: Date;
+    projectId?: string;
+    before?: { at: Date; id: string };
+    limit: number;
+  }) {
     return prisma.workspaceActivity.findMany({
       where: {
         name: { contains: where.text },
         ...(where.projectId ? { projectId: where.projectId } : {}),
+        ...(where.since || where.until ? { createdAt: { gte: where.since, lt: where.until } } : {}),
+        ...(where.before
+          ? {
+              OR: [
+                { createdAt: { lt: where.before.at } },
+                { createdAt: where.before.at, workspaceId: { lt: where.before.id } },
+              ],
+            }
+          : {}),
       },
-      orderBy: { workspaceId: 'asc' },
+      orderBy: [{ createdAt: 'desc' }, { workspaceId: 'desc' }],
       take: where.limit,
     });
   },

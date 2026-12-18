@@ -21,7 +21,9 @@ function makePrompt(text: string, minute: number, workspaceId = 'w1', id?: strin
 }
 
 function turn(overrides: Partial<PatternTurn> & { startedAt: number }): PatternTurn {
+  counter += 1;
   return {
+    id: `t${counter}`,
     workspaceId: 'w1',
     endedAt: overrides.startedAt + 5 * MIN,
     outcome: 'COMPLETED',
@@ -219,6 +221,38 @@ describe('findPatterns', () => {
         limit: 10,
       })
     ).toEqual(all);
+  });
+
+  it('breaks equal scores by occurrences, then key, whatever the input order', () => {
+    // Two sequences, each in three turns with the same cost: ordered by key.
+    const turns = ['x', 'y'].flatMap((name) =>
+      [0, 1, 2].map((index) =>
+        turn({ startedAt: T0 + index * 60 * MIN, commandSigs: [`${name}1`, `${name}2`] })
+      )
+    );
+    const forward = findPatterns({ prompts: [], turns, minOccurrences: 3, limit: 10 });
+    expect(forward).toHaveLength(2);
+    expect(forward[0]?.cost.score).toBe(forward[1]?.cost.score);
+    expect((forward[0]?.key ?? '') < (forward[1]?.key ?? '')).toBe(true);
+    expect(
+      findPatterns({ prompts: [], turns: [...turns].reverse(), minOccurrences: 3, limit: 10 })
+    ).toEqual(forward);
+  });
+
+  it('does not drop a run only because its text is inside a longer run', () => {
+    const turns = [0, 1, 2].map((index) =>
+      turn({ startedAt: T0 + index * 60 * MIN, commandSigs: ['xfoo', 'bar', 'baz'] })
+    );
+    turns.push(
+      ...[3, 4, 5].map((index) =>
+        turn({ startedAt: T0 + index * 60 * MIN, commandSigs: ['foo', 'bar'] })
+      )
+    );
+    const labels = findPatterns({ prompts: [], turns, minOccurrences: 3, limit: 10 }).map(
+      (pattern) => pattern.label
+    );
+    expect(labels).toContain('foo → bar');
+    expect(labels).toContain('xfoo → bar → baz');
   });
 
   it('weights interventions and failures above plain minutes', () => {
