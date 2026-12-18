@@ -169,7 +169,7 @@ export function AgentProposalEditor(props: EditorProps) {
         {latest.targetProject && (
           <p className="text-sm">
             For project <strong className="break-words">{latest.targetProject.name}</strong> (
-            {latest.targetProject.slug})
+            <span className="break-words">{latest.targetProject.slug}</span>)
           </p>
         )}
         <p className="text-xs text-muted-foreground">

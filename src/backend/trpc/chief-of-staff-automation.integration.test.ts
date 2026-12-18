@@ -302,6 +302,14 @@ describe('proposals that outlive their conditions', () => {
     );
     await expect(
       agents().propose({
+        workspaceId: ordinaryWorkspaceId,
+        proposalId: proposal.id,
+        revision: proposal.revision,
+        specification: proposal.specification,
+      } as never)
+    ).rejects.toThrow('This proposal changed');
+    await expect(
+      agents().propose({
         workspaceId: cosWorkspaceId,
         proposalId: proposal.id,
         revision: proposal.revision,
@@ -338,6 +346,9 @@ describe('ordinary propose_automation', () => {
       specification: spec,
     } as never);
     expect(proposal).toMatchObject({ workspaceId: cosWorkspaceId, targetProject: null });
-    await expect(agents().sources({ workspaceId: cosWorkspaceId })).resolves.toBeDefined();
+    await expect(agents().sources({ workspaceId: cosWorkspaceId })).resolves.toMatchObject({
+      github: { repository },
+      slack: { connections: [] },
+    });
   });
 });
