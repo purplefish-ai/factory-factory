@@ -245,7 +245,7 @@ model ActivityPrompt {
   sessionId   String
   workspaceId String
   projectId   String
-  origin      String   // HUMAN | MAIL | PR_EVENT | AUTOMATION | CHILD_CONTEXT | RETRY | SYSTEM
+  origin      String   // HUMAN | MAIL | WORKSPACE_NOTIFICATION | PR_EVENT | AUTOMATION | CHILD_CONTEXT | RETRY | SYSTEM
   sourceRef   String   // e.g. HumanSubmission messageId, mail revision, PR event id; dedupe key
   text        String   // HUMAN: full text up to a cap (e.g. 8 KB); others: a short label only
   createdAt   DateTime
@@ -331,7 +331,9 @@ local day.
   mail wakes and PR events Factory Factory injects, so the provider's own origin
   field can't be trusted. This confirms principle 1.
 - Injected text to recognize when reconstructing from history: mail wakes
-  (`workspace-mail-wake-` message ids and HTML comment), PR events
+  (`workspace-mail-wake-` message ids and HTML comment), parent and child
+  workspace notifications (`[Message from child workspace …]` with a
+  `factory-factory-workspace-notification` comment), PR events
   (`factory-factory-pr-event` comment, running to the next blank line), child
   context (`## Child Workspace Context`), compaction summaries
   (`isCompactSummary`), meta and transcript-only entries, `<system-reminder>`
