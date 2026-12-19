@@ -12,7 +12,7 @@ import {
   useUserSettings,
 } from '@/client/data/user-settings-queries';
 import { Switch } from '@/components/ui/switch';
-import { PROVIDER_OPTIONS, withSavedOption } from './provider-model-options';
+import { modelOptions, PROVIDER_OPTIONS } from './provider-model-options';
 
 const CONCURRENT_REVIEW_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((count) => ({
   value: String(count),
@@ -80,7 +80,7 @@ export function AdversarialReviewView({
                 label="Claude reviewer model"
                 saving={isSaving('reviewerClaudeModel')}
                 value={claudeModel}
-                options={withSavedOption(claudeModels, claudeModel)}
+                options={modelOptions(claudeModels, claudeModel)}
                 onValueChange={(value) => onUpdate({ reviewerClaudeModel: value })}
               />
               <SettingSelect
@@ -88,7 +88,7 @@ export function AdversarialReviewView({
                 label="Codex reviewer model"
                 saving={isSaving('reviewerCodexModel')}
                 value={codexModel}
-                options={withSavedOption(codexModels, codexModel)}
+                options={modelOptions(codexModels, codexModel)}
                 onValueChange={(value) => onUpdate({ reviewerCodexModel: value })}
               />
             </div>

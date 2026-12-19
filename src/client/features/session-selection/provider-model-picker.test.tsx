@@ -63,6 +63,27 @@ function findProvider(menu: HTMLElement, name: string) {
 }
 
 describe('ProviderModelPicker', () => {
+  it('shows the short model in the provider preview and submenu and sends its ID', () => {
+    const onProviderChange = vi.fn();
+    const model = 'gpt-6.3-astra';
+    const models = [{ value: model, label: 'GPT-6.3-Astra' }];
+    const { trigger } = mount({
+      model,
+      models,
+      onProviderChange,
+      providerOptions: { CODEX: { defaultModel: model, models } },
+    });
+    expect(trigger.textContent).toBe('6.3-Astra');
+    const codex = findProvider(open(trigger), 'Codex');
+    expect(codex.textContent).toBe('Codex6.3-Astra');
+    flushSync(() => {
+      codex.focus();
+      codex.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
+    });
+    choose([...document.body.querySelectorAll<HTMLElement>('[role="menu"]')].at(-1)!, '6.3-Astra');
+    expect(onProviderChange).toHaveBeenCalledWith('CODEX', model);
+  });
+
   it.each([
     { provider: 'CLAUDE' as const, model: 'sonnet', label: 'Sonnet' },
     { provider: 'CODEX' as const, model: 'six-sol', label: '6 Sol' },

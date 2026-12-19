@@ -35,6 +35,7 @@ const providerOptions = {
     models: [
       { value: 'default', label: 'Default' },
       { value: 'gpt-test', label: 'Test Codex Model' },
+      { value: 'gpt-6.3-astra', label: 'GPT-6.3-Astra' },
     ],
     efforts: [{ value: 'medium', label: 'Medium' }],
   },
@@ -66,6 +67,12 @@ afterEach(async () => {
 });
 
 describe('ChatProviderDefaultsSection', () => {
+  it('saves a short Codex label as the full model ID', async () => {
+    const container = await render();
+    await chooseOption(container, 'default-codex-model', '6.3-Astra');
+    await waitForCheck(() => expect(updates()).toEqual([{ defaultCodexModel: 'gpt-6.3-astra' }]));
+  });
+
   it('renders Claude model labels and saves the selected raw value', async () => {
     const container = await render();
     const trigger = container.querySelector('#default-claude-model');

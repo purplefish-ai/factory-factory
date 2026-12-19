@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { ChatModelOption } from '@/shared/chat-capabilities';
+import { formatEffortLabel } from '@/shared/session-option-labels';
 
 interface ModelSelectorProps {
   selectedModel: string;
@@ -22,7 +23,7 @@ interface ModelSelectorProps {
  */
 export function ModelSelector({ selectedModel, options, onChange, disabled }: ModelSelectorProps) {
   const currentModel = options.find((m) => m.value === selectedModel);
-  const displayName = currentModel?.label ?? (selectedModel || 'Select effort');
+  const displayName = formatEffortLabel(selectedModel, currentModel?.label) || 'Select effort';
 
   return (
     <DropdownMenu>
@@ -42,7 +43,7 @@ export function ModelSelector({ selectedModel, options, onChange, disabled }: Mo
         <DropdownMenuRadioGroup value={selectedModel} onValueChange={onChange}>
           {options.map((model) => (
             <DropdownMenuRadioItem key={model.value} value={model.value}>
-              {model.label}
+              {formatEffortLabel(model.value, model.label)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

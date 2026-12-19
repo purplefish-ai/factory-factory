@@ -28,14 +28,14 @@ export const eventWorkspaceHandlers: StoryTrpcHandlers = {
   'userSettings.get': () => ({
     defaultSessionProvider: 'CLAUDE',
     defaultClaudeModel: 'sonnet',
-    defaultCodexModel: 'six-sol',
+    defaultCodexModel: 'gpt-6.1-sol',
     ratchetEnabled: false,
     defaultClaudeReasoningEffort: null,
     defaultCodexReasoningEffort: null,
   }),
   'userSettings.getProviderOptions': () => ({
     CLAUDE: { models: [{ value: 'sonnet', label: 'Sonnet' }] },
-    CODEX: { models: [{ value: 'six-sol', label: 'GPT-6.1-Sol' }] },
+    CODEX: { models: [{ value: 'gpt-6.1-sol', label: 'GPT-6.1-Sol' }] },
   }),
   'session.getLaunchOptions': launchOptions,
   'claudeAccounts.list': () => [],

@@ -20,6 +20,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { formatModelLabel } from '@/shared/session-option-labels';
 
 interface ClosedSessionsDropdownProps {
   workspaceId: string;
@@ -112,7 +113,7 @@ export function ClosedSessionsDropdown({
                     <div className="flex items-center gap-1.5 mt-0.5 text-xs text-muted-foreground">
                       <span className="capitalize">{session.provider.toLowerCase()}</span>
                       <span>•</span>
-                      <span>{session.model}</span>
+                      <span>{formatModelLabel(session.model)}</span>
                     </div>
                   </div>
                 </DropdownMenuItem>

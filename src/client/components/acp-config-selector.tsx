@@ -59,8 +59,9 @@ export function AcpConfigSelector({
   );
   const current = options.find((option) => option.value === configOption.currentValue);
   const next = options.find((option) => option.value !== configOption.currentValue);
-  const displayName = current?.name ?? (configOption.currentValue || 'Choose an option');
   const presentation = getConfigPresentation(configOption);
+  const formatLabel = presentation.formatLabel ?? ((value: string, name?: string) => name ?? value);
+  const displayName = formatLabel(configOption.currentValue, current?.name) || 'Choose an option';
   const Icon = presentation.icon;
   const iconOnly = compact && presentation.compact;
   const label = `${presentation.label}: ${displayName}`;
@@ -91,17 +92,18 @@ export function AcpConfigSelector({
   );
   const renderOption = (option: AcpConfigOptionValue) => {
     const item = getConfigPresentation({ ...configOption, currentValue: option.value });
+    const name = formatLabel(option.value, option.name);
     const ItemIcon = presentation.label === 'Access' ? item.icon : undefined;
     return (
       <DropdownMenuRadioItem
         key={option.value}
         value={option.value}
-        textValue={option.name}
+        textValue={name}
         className={cn(item.warning && 'text-warning focus:text-warning')}
       >
         {ItemIcon && <ItemIcon className="size-4 shrink-0" aria-hidden="true" />}
         <span className="min-w-0">
-          <span className="block">{option.name}</span>
+          <span className="block">{name}</span>
           {option.description && (
             <span className="block text-xs font-normal text-muted-foreground">
               {option.description}
