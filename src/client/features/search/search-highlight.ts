@@ -14,18 +14,17 @@ export function highlightSearchText(
   if (!words.length) {
     return [{ start: 0, text, matched: false }];
   }
-  let normalized = '';
-  const ranges = Array.from(segmenter.segment(text), ({ index, segment }) => {
-    const start = normalized.length;
-    normalized += segment.normalize('NFC');
-    return { start, end: normalized.length, rawStart: index, rawEnd: index + segment.length };
-  });
+  // Printable ASCII has one code unit per grapheme and is already NFC.
+  const { normalized, rangeAt } = /^[ -~]*$/.test(text)
+    ? { normalized: text, rangeAt: null }
+    : indexGraphemes(text);
   const expression = words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   const parts: { start: number; text: string; matched: boolean }[] = [];
   let cursor = 0;
   for (const match of normalized.matchAll(new RegExp(expression, 'giu'))) {
-    const start = ranges.find((range) => range.end > match.index)?.rawStart;
-    const end = ranges.find((range) => range.end >= match.index + match[0].length)?.rawEnd;
+    const last = match.index + match[0].length - 1;
+    const start = rangeAt ? rangeAt(match.index)?.rawStart : match.index;
+    const end = rangeAt ? rangeAt(last)?.rawEnd : last + 1;
     if (start === undefined || end === undefined || start < cursor) {
       continue;
     }
@@ -39,4 +38,24 @@ export function highlightSearchText(
     parts.push({ start: cursor, text: text.slice(cursor), matched: false });
   }
   return parts;
+}
+
+function indexGraphemes(text: string) {
+  let normalized = '';
+  const ranges = Array.from(segmenter.segment(text), ({ index, segment }) => {
+    normalized += segment.normalize('NFC');
+    return { end: normalized.length, rawStart: index, rawEnd: index + segment.length };
+  });
+  // matchAll visits offsets in order. Keep the current grapheme for a
+  // second hit inside the same emoji or combining sequence.
+  let index = 0;
+  function rangeAt(offset: number) {
+    let range = ranges[index];
+    while (range && range.end <= offset) {
+      index += 1;
+      range = ranges[index];
+    }
+    return range;
+  }
+  return { normalized, rangeAt };
 }

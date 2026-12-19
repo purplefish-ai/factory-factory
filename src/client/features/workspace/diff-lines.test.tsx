@@ -2,6 +2,7 @@
 
 import { act, useRef } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { LineTokenMap } from '@/lib/diff/syntax-highlight';
 import type { DiffLine } from '@/lib/diff/types';
 import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { DiffLines } from './diff-lines';
@@ -20,7 +21,15 @@ let saved: ScrollState | null;
 let savedStates: ScrollState[];
 const observers = new Set<ResizeObserverCallback>();
 
-function Harness({ initial, count = 1000 }: { initial?: ScrollState | null; count?: number }) {
+function Harness({
+  initial,
+  count = 1000,
+  tokenMap = null,
+}: {
+  initial?: ScrollState | null;
+  count?: number;
+  tokenMap?: LineTokenMap | null;
+}) {
   const viewport = useRef<HTMLDivElement>(null);
   return (
     <div>
@@ -33,7 +42,7 @@ function Harness({ initial, count = 1000 }: { initial?: ScrollState | null; coun
         <DiffLines
           lines={count === 1000 ? lines : lines.slice(0, count)}
           lineNumberWidth={3}
-          tokenMap={null}
+          tokenMap={tokenMap}
           theme="light"
           language="typescript"
           scrollContainerRef={viewport}
@@ -492,4 +501,35 @@ it('uses actual user movement when resize precedes the queued scroll event', asy
     expect(state.diffAnchor).toEqual({ index: 2, offset: 22 });
   }
   expect(saved).toMatchObject({ top: 86, diffAnchor: { index: 2, offset: 22 } });
+});
+
+it('reuses highlighted rows across a scroll and renders replacement tokens', async () => {
+  const readToken = vi.fn(() => 'wrapped row 3');
+  const tokens: LineTokenMap = new Map([
+    [
+      3,
+      [
+        {
+          get content() {
+            return readToken();
+          },
+        },
+      ],
+    ],
+  ]);
+  await act(() => root.render(<Harness tokenMap={tokens} />));
+  await settle();
+  expect(readToken).toHaveBeenCalled();
+  readToken.mockClear();
+  const viewport = container.querySelector<HTMLDivElement>('[data-viewport]')!;
+  await act(() => {
+    viewport.scrollTop = 128;
+    viewport.dispatchEvent(new Event('scroll'));
+  });
+  await settle();
+  expect(container.querySelector('[data-index="3"] code')?.textContent).toBe('wrapped row 3');
+  expect(readToken).not.toHaveBeenCalled();
+  const updated = new Map([[3, [{ content: 'wrapped row 3', className: 'keyword' }]]]);
+  await act(() => root.render(<Harness tokenMap={updated} />));
+  expect(container.querySelector('[data-index="3"] .keyword')?.textContent).toBe('wrapped row 3');
 });

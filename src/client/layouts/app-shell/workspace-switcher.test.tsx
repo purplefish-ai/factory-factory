@@ -253,3 +253,28 @@ it('shows projects loading, then focuses the filter when they arrive', async () 
   await act(() => root.render(tree('beta')));
   expect(document.activeElement?.getAttribute('aria-label')).toBe('Filter workspaces and projects');
 });
+
+it('moves selection without rescoring workspaces and resets it on a new query', async () => {
+  const readName = vi.fn(() => 'Delta login fix');
+  const tracked = {
+    ...workspace('tracked', 'Delta login fix', 'p1', 4),
+    get name() {
+      return readName();
+    },
+  };
+  const serverWorkspaces = [tracked, ...workspaces];
+  await render(undefined, { serverWorkspaces });
+  await press({ key: 'p', metaKey: true });
+  await type('fac');
+  expect(readName).toHaveBeenCalled();
+  readName.mockClear();
+  await press({ key: 'ArrowDown' });
+  expect(options()[1]?.selected).toBe(true);
+  expect(readName).not.toHaveBeenCalled();
+
+  const selected = options()[1]?.name;
+  await act(() => root.render(tree(undefined, { serverWorkspaces: [...serverWorkspaces] })));
+  expect(options().find((option) => option.selected)?.name).toBe(selected);
+  await type('fact');
+  expect(options()[0]?.selected).toBe(true);
+});
