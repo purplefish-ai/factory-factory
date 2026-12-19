@@ -91,3 +91,17 @@ test('streaming a tail after 500 completed tool groups', async ({ bench }) => {
     })
   );
 });
+
+test('streaming after loading older pages in main chat', async ({ bench }) => {
+  const history = createHistory(4000);
+  const groupBoundaries = new Set(
+    history.filter((_, index) => index > 0 && index % 1000 === 0).map((row) => row.id)
+  );
+  const grouper = createIncrementalChatGrouper({ filterDuplicateResults: true, groupBoundaries });
+  let update = 0;
+  grouper.group([...history, assistant(4000, 'stream-0')]);
+  await bench('update final text after 12,000 messages', () => {
+    update += 1;
+    grouper.group([...history, assistant(4000, `stream-${update}`)]);
+  }).run();
+});

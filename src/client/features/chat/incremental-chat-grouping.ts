@@ -341,6 +341,40 @@ function createIncrementalSnapshot(
   return { messages, grouped, segments: [...reusable, ...suffixSegments] };
 }
 
+// A visible assistant text edit at the end cannot affect earlier duplicate
+// results, page boundaries or tool pairs. Check the raw prefix by identity so
+// prepends, replays and simultaneous edits still take the normal path.
+function replaceStreamingTail(
+  snapshot: GroupingSnapshot,
+  previous: ChatMessage[],
+  messages: ChatMessage[]
+): GroupingSnapshot | undefined {
+  const tail = messages.at(-1);
+  const oldTail = previous.at(-1);
+  const segment = snapshot.segments.at(-1);
+  if (
+    !tail ||
+    tail === oldTail ||
+    tail.source !== 'agent' ||
+    tail.message?.type !== 'assistant' ||
+    oldTail?.message?.type !== 'assistant' ||
+    tail.id !== oldTail.id ||
+    !segment ||
+    segment.item !== oldTail ||
+    segment.start !== snapshot.messages.length - 1 ||
+    !isRenderableGroupedMessage(tail) ||
+    isToolMessage(tail) ||
+    commonPrefixLength(previous, messages) !== messages.length - 1
+  ) {
+    return undefined;
+  }
+  return {
+    messages: snapshot.messages.with(-1, tail),
+    grouped: snapshot.grouped.with(-1, tail),
+    segments: snapshot.segments.with(-1, { item: tail, start: segment.start }),
+  };
+}
+
 export function createIncrementalChatGrouper(
   options: IncrementalChatGroupingOptions = {}
 ): IncrementalChatGrouper {
@@ -353,6 +387,20 @@ export function createIncrementalChatGrouper(
     group(messages) {
       if (snapshot && messages === previousInput && messages.length === previousInputLength) {
         return snapshot.grouped;
+      }
+
+      if (
+        snapshot &&
+        previousInput &&
+        messages.length === previousInputLength &&
+        previousInput.length === previousInputLength
+      ) {
+        const updated = replaceStreamingTail(snapshot, previousInput, messages);
+        if (updated) {
+          previousInput = messages;
+          snapshot = updated;
+          return updated.grouped;
+        }
       }
 
       const prepared = prepareMessages(messages, filterDuplicateResults, options.groupBoundaries);
