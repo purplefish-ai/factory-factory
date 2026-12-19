@@ -15,6 +15,7 @@ import {
   hexColorSchema,
 } from '@/shared/appearance';
 import { idleSessionSuspendMinutesSchema } from '@/shared/idle-session-suspension';
+import { formatEffortLabel } from '@/shared/session-option-labels';
 import { turnLimitMinutesSchema } from '@/shared/turn-limit';
 import {
   RatchetReviewTriggerMode,
@@ -56,14 +57,6 @@ const CLAUDE_FALLBACK_OPTIONS: ProviderOptions = {
     { value: 'high', label: 'High' },
   ],
 };
-
-function formatEffortLabel(value: string): string {
-  return value
-    .split(/[-_]/)
-    .filter((part) => part.length > 0)
-    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
-    .join(' ');
-}
 
 async function getClaudeProviderOptions(
   claudeModelCatalogService: ApplicationServices['claudeModelCatalogService'],

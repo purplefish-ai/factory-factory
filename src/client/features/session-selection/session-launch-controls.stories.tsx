@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
+import { expect, within } from 'storybook/test';
 import type { ChatProvider } from '@/shared/chat-capabilities';
 import { SessionLaunchControls } from './session-launch-controls';
 
@@ -34,7 +35,7 @@ function LaunchControlsPreview({
   const [provider, setProvider] = useState<ChatProvider>(startingProvider);
   const [drafts, setDrafts] = useState<Record<ChatProvider, Draft>>({
     CODEX: {
-      model: state === 'invalid' ? 'luna' : 'sol',
+      model: state === 'invalid' ? 'luna' : 'gpt-6.3-astra',
       effort: state === 'invalid' ? unavailableEffort : 'high',
       access: getInitialAccess(unavailableAccess, fullAccess),
       plan: planEnabled || state === 'unsupported',
@@ -44,7 +45,9 @@ function LaunchControlsPreview({
   const draft = drafts[provider];
   const update = (patch: Partial<Draft>) =>
     setDrafts((current) => ({ ...current, [provider]: { ...current[provider], ...patch } }));
-  const modelLabel = longLabels ? 'GPT-6.1 Terra Codex — extended context and reasoning' : '6 Sol';
+  const modelLabel = longLabels
+    ? 'GPT-6.1 Terra Codex — extended context and reasoning'
+    : 'GPT-6.3-Astra';
   const providerOptions = {
     CLAUDE: {
       defaultModel: 'sonnet',
@@ -54,9 +57,9 @@ function LaunchControlsPreview({
       ],
     },
     CODEX: {
-      defaultModel: 'sol',
+      defaultModel: 'gpt-6.3-astra',
       models: [
-        { value: 'sol', label: modelLabel },
+        { value: 'gpt-6.3-astra', label: modelLabel },
         { value: 'luna', label: '6 Luna' },
       ],
     },
@@ -72,12 +75,7 @@ function LaunchControlsPreview({
       ? []
       : values.map((value) => ({
           value,
-          label:
-            value === 'xhigh'
-              ? 'Extra high'
-              : value === 'high' && longLabels
-                ? 'Maximum advertised thinking level'
-                : value.slice(0, 1).toUpperCase() + value.slice(1),
+          label: value === 'high' && longLabels ? 'Maximum advertised thinking level' : value,
         }));
   const invalid = state === 'invalid' && draft.effort === unavailableEffort;
   return (
@@ -142,7 +140,15 @@ const meta = {
 } satisfies Meta<typeof LaunchControlsPreview>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Interactive: Story = {};
+export const Interactive: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole('button', { name: 'Provider and model: Codex · 6.3-Astra' })
+    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Thinking level: High' })).toBeVisible();
+  },
+};
 export const Planning: Story = {
   name: 'Planning toggle enabled',
   args: { planEnabled: true },

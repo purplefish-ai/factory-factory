@@ -110,7 +110,7 @@ async function choose(trigger: HTMLButtonElement, label: string) {
 it('keeps model and thinking visible while retaining secondary choices across settings dismissal', async () => {
   const { container, root } = await mount();
   try {
-    button('Provider and model: Codex · GPT-6.1-Sol');
+    button('Provider and model: Codex · 6.1-Sol');
     button('Thinking level: High');
     button('Attach files');
     expect(container.querySelector('[aria-label^="Codex account:"]')).toBeNull();

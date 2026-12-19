@@ -1,5 +1,6 @@
 import { SlackCollectionSummary } from '@/client/features/agent-authoring';
 import type { SavedAgentSpecification } from '@/shared/agent-management';
+import { formatEffortLabel, formatModelLabel } from '@/shared/session-option-labels';
 import type { EventDraftValidation, EventProjectSources } from './types';
 
 export function EventDraftPreview({
@@ -34,17 +35,20 @@ export function EventDraftPreview({
           <div>
             <dt>Requested model</dt>
             <dd>
-              {execution.intent.requestedModel} · {execution.intent.modelIntent}
+              {formatModelLabel(execution.intent.requestedModel)} · {execution.intent.modelIntent}
             </dd>
           </div>
           <div>
             <dt>Confirmed model</dt>
-            <dd>{execution.intent.model}</dd>
+            <dd>{formatModelLabel(execution.intent.model)}</dd>
           </div>
           <div>
             <dt>Resolved effort</dt>
             <dd>
-              {execution.intent.reasoningEffort ?? 'None (null)'} · {execution.intent.effortIntent}
+              {execution.intent.reasoningEffort
+                ? formatEffortLabel(execution.intent.reasoningEffort)
+                : 'None (null)'}{' '}
+              · {execution.intent.effortIntent}
             </dd>
           </div>
           <div>

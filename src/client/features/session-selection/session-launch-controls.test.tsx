@@ -26,8 +26,8 @@ function mount(overrides: Partial<SessionLaunchControlsProps> = {}) {
       value: 'high',
       options: [
         { value: 'default', label: 'Default' },
-        { value: 'high', label: 'High' },
-        { value: 'ultra', label: 'Ultra' },
+        { value: 'high', label: 'high' },
+        { value: 'ultra', label: 'ultra' },
       ],
       defaultValue: 'default',
       loading: false,
@@ -92,7 +92,7 @@ describe('SessionLaunchControls', () => {
       planMode: { enabled: true, supported: false, loading: false, onChange: onPlanChange },
     });
     const trigger = mounted.container.querySelector<HTMLButtonElement>(
-      '[aria-label="Thinking level: ultra"]'
+      '[aria-label="Thinking level: Ultra"]'
     );
     expect(trigger?.getAttribute('aria-invalid')).toBe('true');
     expect(trigger?.title).toContain('Choose a supported level or Default');

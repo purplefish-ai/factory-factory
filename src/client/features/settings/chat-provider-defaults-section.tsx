@@ -13,6 +13,7 @@ import {
 import { NATIVE_PERMISSION_DESCRIPTION, NATIVE_PERMISSION_OPTIONS } from './native-permission-copy';
 import {
   effortOptions,
+  modelOptions,
   PROVIDER_DEFAULT_EFFORT,
   PROVIDER_OPTIONS,
   toEffort,
@@ -141,7 +142,7 @@ export function ChatProviderDefaultsView({
               }
               saving={isSaving('defaultClaudeModel')}
               value={settings.defaultClaudeModel}
-              options={withSavedOption(
+              options={modelOptions(
                 providerOptions?.CLAUDE.models,
                 settings.defaultClaudeModel,
                 `Saved model — ${settings.defaultClaudeModel} (not in current catalog)`
@@ -154,7 +155,7 @@ export function ChatProviderDefaultsView({
               description="Codex options are loaded from the CLI when available."
               saving={isSaving('defaultCodexModel')}
               value={settings.defaultCodexModel}
-              options={withSavedOption(providerOptions?.CODEX.models, settings.defaultCodexModel)}
+              options={modelOptions(providerOptions?.CODEX.models, settings.defaultCodexModel)}
               onValueChange={(value) => onUpdate({ defaultCodexModel: value })}
             />
           </div>

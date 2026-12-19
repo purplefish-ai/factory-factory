@@ -7,6 +7,7 @@ import { Spinner } from '@/components/ui/spinner';
 import type { AgentMessage, AgentStreamEvent, ContentBlockDelta } from '@/lib/chat-protocol';
 import { isTextContent, isThinkingContent } from '@/lib/chat-protocol';
 import { cn } from '@/lib/utils';
+import { formatModelLabel } from '@/shared/session-option-labels';
 import { useIsTextStreaming } from './streaming-text-context';
 import { useIsThinkingInProgress } from './thinking-completion-context';
 
@@ -247,7 +248,9 @@ export const SystemMessageRenderer = memo(function SystemMessageRenderer({
         return (
           <div className={cn('text-xs text-muted-foreground', className)}>
             <span>Session initialized with {message.tools.length} tools</span>
-            {message.model && <span className="ml-2">Model: {message.model}</span>}
+            {message.model && (
+              <span className="ml-2">Model: {formatModelLabel(message.model)}</span>
+            )}
           </div>
         );
       }

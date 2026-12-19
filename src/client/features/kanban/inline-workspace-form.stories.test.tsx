@@ -57,7 +57,7 @@ it('updates provider and loading preview state when Storybook Controls change ar
     await waitFor(() =>
       expect(
         container.querySelector(
-          '[aria-label="New conversation provider and model: Codex · GPT-6.1-Sol"]'
+          '[aria-label="New conversation provider and model: Codex · 6.1-Sol"]'
         )
       ).not.toBeNull()
     );

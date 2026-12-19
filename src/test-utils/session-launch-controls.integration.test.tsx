@@ -462,7 +462,7 @@ describe('real launch controls and tRPC payloads', () => {
     await openModels('Codex');
     await choose('6 Luna');
     await waitForReact(() =>
-      expect(button('Thinking level: ultra')?.getAttribute('aria-invalid')).toBe('true')
+      expect(button('Thinking level: Ultra')?.getAttribute('aria-invalid')).toBe('true')
     );
     expect(button('Submit launch')?.disabled).toBe(true);
     expect(button('Submit launch')?.title).toContain('Choose a supported thinking');
@@ -473,9 +473,9 @@ describe('real launch controls and tRPC payloads', () => {
     await openModels('Codex');
     await choose('6 Luna');
     await waitForReact(() =>
-      expect(button('Thinking level: ultra')?.getAttribute('aria-invalid')).toBe('true')
+      expect(button('Thinking level: Ultra')?.getAttribute('aria-invalid')).toBe('true')
     );
-    await open('Thinking level: ultra');
+    await open('Thinking level: Ultra');
     await choose('Default');
     await ready();
     await act(() => button('Submit launch')?.click());

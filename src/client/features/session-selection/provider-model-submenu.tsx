@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import type { ChatModelOption } from '@/shared/chat-capabilities';
+import { formatModelLabel } from '@/shared/session-option-labels';
 
 /** Enter/click chooses the default; hover, the chevron and ArrowRight explore models. */
 export function ProviderModelSubmenu({
@@ -29,9 +30,12 @@ export function ProviderModelSubmenu({
   onSelect: (model?: string) => void;
 }) {
   const defaultLabel =
-    options.models.find((entry) => entry.value === options.defaultModel)?.label ??
-    options.defaultModel ??
-    'Provider default';
+    options.defaultModel === undefined
+      ? 'Provider default'
+      : formatModelLabel(
+          options.defaultModel,
+          options.models.find((entry) => entry.value === options.defaultModel)?.label
+        );
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger
@@ -81,7 +85,9 @@ export function ProviderModelSubmenu({
           <DropdownMenuRadioGroup value={selected ? (model ?? '') : ''} onValueChange={onSelect}>
             {options.models.map((option) => (
               <DropdownMenuRadioItem key={option.value} value={option.value}>
-                <span className="min-w-0 flex-1">{option.label}</span>
+                <span className="min-w-0 flex-1">
+                  {formatModelLabel(option.value, option.label)}
+                </span>
                 {option.value === options.defaultModel && (
                   <span className="text-xs text-muted-foreground">Default</span>
                 )}
