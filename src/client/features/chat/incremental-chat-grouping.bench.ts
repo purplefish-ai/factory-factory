@@ -91,3 +91,23 @@ test('streaming a tail after 500 completed tool groups', async ({ bench }) => {
     })
   );
 });
+
+test('streaming after loading older pages in main chat', async ({ bench }) => {
+  const history = createHistory(4000);
+  const groupBoundaries = new Set(
+    history.filter((_, index) => index > 0 && index % 1000 === 0).map((row) => row.id)
+  );
+  const options = { filterDuplicateResults: true, groupBoundaries };
+  const grouper = createIncrementalChatGrouper(options);
+  let update = 0;
+  const nextMessages = () => [...history, assistant(4000, `stream-${update++}`)];
+  grouper.group(nextMessages());
+  await bench.compare(
+    bench('full regroup with page boundaries', () => {
+      createIncrementalChatGrouper(options).group(nextMessages());
+    }),
+    bench('incremental tail regroup with page boundaries', () => {
+      grouper.group(nextMessages());
+    })
+  );
+});
