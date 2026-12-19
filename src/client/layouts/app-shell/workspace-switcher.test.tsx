@@ -278,3 +278,30 @@ it('moves selection without rescoring workspaces and resets it on a new query', 
   await type('fact');
   expect(options()[0]?.selected).toBe(true);
 });
+
+it('starts at the first result when reopened during the exit animation', async () => {
+  // Radix reads a live style object during close. jsdom returns a snapshot.
+  const computed = window.getComputedStyle.bind(window);
+  const styles = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+    const style = computed(element);
+    if (element.getAttribute('role') === 'dialog') {
+      Object.defineProperty(style, 'animationName', {
+        get: () => (element.getAttribute('data-state') === 'closed' ? 'fade-out' : 'fade-in'),
+      });
+    }
+    return style;
+  });
+  try {
+    await render('beta');
+    const shortcut = { key: 'p', metaKey: true };
+    await press(shortcut);
+    await press({ key: 'ArrowDown' });
+    expect(options()[1]?.selected).toBe(true);
+    await press(shortcut);
+    expect(dialog()?.getAttribute('data-state')).toBe('closed');
+    await press(shortcut);
+    expect(options()[0]?.selected).toBe(true);
+  } finally {
+    styles.mockRestore();
+  }
+});

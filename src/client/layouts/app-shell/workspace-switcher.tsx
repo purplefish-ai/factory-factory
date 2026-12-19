@@ -292,17 +292,23 @@ function SwitcherList({
 // Keep pointer and keyboard selection local. The ranked list arrives as children,
 // so changing the active option doesn't rebuild the sections or their highlights.
 function SwitcherCommand({
+  open,
   keys,
   query,
   onQueryChange,
   children,
 }: {
+  open: boolean;
   keys: string[];
   query: string;
   onQueryChange: (query: string) => void;
   children: ReactNode;
 }) {
   const [selected, setSelected] = useState('');
+  // The dialog can reopen during its exit animation without unmounting.
+  if (!open && selected) {
+    setSelected('');
+  }
   // Live status updates keep the highlighted row. A new query starts at the top.
   const value = keys.includes(selected) ? selected : (keys[0] ?? '');
 
@@ -420,7 +426,7 @@ export function WorkspaceSwitcher() {
             <Loading size="compact" message="Loading projects…" className="min-h-36" />
           )
         ) : (
-          <SwitcherCommand keys={keys} query={query} onQueryChange={setQuery}>
+          <SwitcherCommand open={open} keys={keys} query={query} onQueryChange={setQuery}>
             <SwitcherList
               sections={sections}
               query={query}
