@@ -81,12 +81,12 @@ it('updates provider and loading preview state when Storybook Controls change ar
     await waitFor(() =>
       expect(
         container.querySelector(
-          '[aria-label="New conversation provider and model: Codex · six-sol"]'
+          '[aria-label="New conversation provider and model: Codex · 6.1-Sol"]'
         )
       ).not.toBeNull()
     );
     const picker = container.querySelector<HTMLButtonElement>(
-      '[aria-label="New conversation provider and model: Codex · six-sol"]'
+      '[aria-label="New conversation provider and model: Codex · 6.1-Sol"]'
     );
     await act(() =>
       picker?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }))

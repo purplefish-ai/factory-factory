@@ -199,7 +199,7 @@ function renderSelectionControls(
 }
 
 describe('provider and model selection', () => {
-  it('keeps Codex labels stable when live options replace stored catalog options', () => {
+  it('keeps Codex labels stable across fallback, stored and live options', () => {
     mocks.mobile = false;
     const model = 'gpt-6.3-astra';
     const options = (modelName: string, effortName: string): AcpConfigOption[] => [
@@ -219,7 +219,15 @@ describe('provider and model selection', () => {
       },
     ];
     const mounted = renderSelectionControls({
-      acpConfigOptions: options('GPT-6.3-Astra', 'high'),
+      capabilities: {
+        ...selectionCapabilities,
+        model: {
+          enabled: true,
+          selected: model,
+          options: [{ value: model, label: 'GPT-6.3-Astra' }],
+        },
+        reasoning: { enabled: true, selected: 'high', options: [{ value: 'high', label: 'high' }] },
+      },
     });
     const expectLabels = () => {
       expect(
@@ -232,7 +240,16 @@ describe('provider and model selection', () => {
     };
     try {
       expectLabels();
-      mounted.rerender({ running: true, acpConfigOptions: options('6.3 Astra', 'High') });
+      mounted.rerender({
+        capabilities: selectionCapabilities,
+        acpConfigOptions: options('GPT-6.3-Astra', 'high'),
+      });
+      expectLabels();
+      mounted.rerender({
+        capabilities: selectionCapabilities,
+        running: true,
+        acpConfigOptions: options('6.3 Astra', 'High'),
+      });
       expectLabels();
     } finally {
       mounted.unmount();

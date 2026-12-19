@@ -1,10 +1,11 @@
 /** Catalog, live ACP and saved selections can all spell the same model differently. */
 export function formatModelLabel(value: string, label = value): string {
-  const short = (label || value).replace(/^gpt-(?=\d)/i, '');
+  const original = label || value;
+  const short = original.replace(/^gpt-(?=\d)/i, '');
   // Match the provider's version and model name against the ID before changing
   // spacing. Descriptive labels and non-GPT models keep their own typography.
   if (`gpt-${short.replaceAll(' ', '-')}`.toLowerCase() !== value.toLowerCase()) {
-    return short;
+    return original;
   }
   return short.replace(
     /^(\d+(?:\.\d+)*)[ -]([a-z])/i,

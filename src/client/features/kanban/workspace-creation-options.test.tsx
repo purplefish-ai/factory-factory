@@ -38,8 +38,8 @@ function Preview({
         onAttach={vi.fn()}
         selection={{
           provider: 'CODEX',
-          model: 'sol',
-          models: [{ value: 'sol', label: 'GPT-6.1-Sol' }],
+          model: 'gpt-6.1-sol',
+          models: [{ value: 'gpt-6.1-sol', label: 'GPT-6.1-Sol' }],
           onModelChange: vi.fn(),
           account: {
             accounts: [{ id: 'work', label: 'Work', authenticated: true, enabled: true }],
