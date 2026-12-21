@@ -201,3 +201,13 @@ jq -c --slurpfile selected selected.json '. + {selected: $selected[0]} | {json: 
 Apply checks the evidence again before attaching. Re-run preview if it reports
 `evidence_unavailable`. Explicitly detached links stay detached. New links
 appear in the workspace PR menu, with the latest details after GitHub sync.
+
+## Activity report (developer script)
+
+`pnpm activity:report -- --since 2026-12-10 --until 2026-12-17 --tz America/Los_Angeles [--json]`
+prints a read-only report of human prompts, estimated active time, turns, tools,
+command signatures and recurring patterns per project and workspace. It opens
+the database with SQLite `readonly`, reads Claude and Codex provider history
+from disk, writes nothing and sends nothing. Its output contains your prompts,
+so keep it out of commits and PRs. See the header of
+`scripts/activity-report.ts` for options.
