@@ -58,8 +58,10 @@ import {
 import { launchWorkspace } from '@/backend/orchestration/workspace-lifecycle/workspace-launch.orchestrator';
 import { WorkspaceMetadataOrchestrator } from '@/backend/orchestration/workspace-lifecycle/workspace-metadata.orchestrator';
 import {
-  deliverWorkspaceNotification,
-  recoverWorkspaceMail,
+  type deliverWorkspaceNotification,
+  createWorkspaceMailServices,
+  type recoverWorkspaceMail,
+  type wakeChildWorkspaceMail,
 } from '@/backend/orchestration/workspace-lifecycle/workspace-notification-delivery.orchestrator';
 import { createWorkspaceRename } from '@/backend/orchestration/workspace-lifecycle/workspace-rename.orchestrator';
 import {
@@ -351,6 +353,9 @@ export type ApplicationServices = BridgeServices & {
   drainChiefOfStaffSeeding: () => Promise<void>;
   deliverWorkspaceNotification: typeof deliverWorkspaceNotification;
   recoverWorkspaceMail: (workspaceId: string) => ReturnType<typeof recoverWorkspaceMail>;
+  wakeChildWorkspaceMail: (
+    input: Parameters<typeof wakeChildWorkspaceMail>[0]
+  ) => ReturnType<typeof wakeChildWorkspaceMail>;
   workspaceCreationService: WorkspaceCreationService;
   createWorkspaceCreationService: (
     dependencies: ConstructorParameters<typeof WorkspaceCreationService>[0]
@@ -719,12 +724,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     drainChiefOfStaffSeeding: async () => {
       await chiefOfStaffSeeding?.catch(() => undefined);
     },
-    recoverWorkspaceMail: (workspaceId) =>
-      recoverWorkspaceMail(workspaceId, { sessionDispatch: services.sessionDispatchService }),
-    deliverWorkspaceNotification: (input) =>
-      deliverWorkspaceNotification(input, {
-        sessionDispatch: services.sessionDispatchService,
-      }),
+    ...createWorkspaceMailServices(() => services.sessionDispatchService),
     createWorkspaceCreationService: (creationDependencies) =>
       new WorkspaceCreationService(creationDependencies),
     launchWorkspace: (source) => {

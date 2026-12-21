@@ -9,6 +9,7 @@ import { ShieldWarningIcon } from '@phosphor-icons/react/dist/csr/ShieldWarning'
 import { SparkleIcon } from '@phosphor-icons/react/dist/csr/Sparkle';
 import { ToggleLeftIcon } from '@phosphor-icons/react/dist/csr/ToggleLeft';
 import type { AcpConfigOption } from '@/client/lib/acp-config';
+import { formatEffortLabel, formatModelLabel } from '@/shared/session-option-labels';
 
 export function getConfigPresentation(option: AcpConfigOption) {
   const matches = (...names: string[]) =>
@@ -64,6 +65,7 @@ export function getConfigPresentation(option: AcpConfigOption) {
   if (matches('reasoning_effort', 'reasoning', 'effort', 'thought_level')) {
     return {
       label: 'Reasoning effort',
+      formatLabel: formatEffortLabel,
       toggle: false,
       icon: BrainIcon,
       compact: false,
@@ -83,6 +85,7 @@ export function getConfigPresentation(option: AcpConfigOption) {
   return {
     toggle,
     label: option.name,
+    formatLabel: matches('model') ? formatModelLabel : undefined,
     icon: toggle ? (option.id === 'ultracode' ? SparkleIcon : ToggleLeftIcon) : undefined,
     compact: toggle,
     active: toggle && option.currentValue === 'on',

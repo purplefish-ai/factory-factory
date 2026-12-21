@@ -305,9 +305,11 @@ model WorkspaceActivity {
   name           String
   creationSource String
   createdAt      DateTime
-  archivedAt     DateTime?
-  prFacts        Json     // [{ url, state }]; WorkspacePR keeps no merge time
+  archivedAt     DateTime?  // written only after ARCHIVED commits
+  endedAt        DateTime?  // archive or delete time; drives retention
+  prFacts        Json       // [{ url, state }]; WorkspacePR keeps no merge time
   finalizedAt    DateTime?
+  scannedAt      DateTime?  // set once the reconciler has read this workspace's history
 }
 ```
 
@@ -367,20 +369,36 @@ its dependencies as ports through the domain bridges.
    commits: the snapshot, removal checkpoint or worktree removal can still fail
    before then. Both writes are idempotent and best effort and never block the
    archive.
-4. **Reconciler.** A job on `job-runner.service` backfills workspaces with no
-   rows (from provider history, marked as reconstructed) and logs drift against
-   live data.
+4. **Reconciler.** An hourly job on `job-runner.service`, within the 180-day
+   window, with at most 20 backfills and 5 drift checks per run:
+   - backfills workspaces not yet scanned (`WorkspaceActivity.scannedAt` is
+     null) from provider history through the account-aware loaders, rebuilding
+     only history from before each session's first live row, marking them
+     reconstructed and stripping injected segments by their markers;
+     reconstructed archived workspaces use the workspace's `updatedAt` as an
+     approximate archive time;
+   - finalizes archived workspaces whose snapshot never got its archive time (a
+     crash between `markArchived` and the finalize write);
+   - logs drift against live data as counts only.
 
-**Command signatures.** Parse shell input properly: drop heredoc bodies and the
-contents of command substitutions, both `$(…)` and backticks; split on `|`,
-`||`, `&`, `&&`, `;` and newlines; skip shell keywords (`for`, `do`, `then`,
-`done`, `fi`, `if`, `while`) and `VAR=value` prefixes. Store the program name. A
-following word is kept only if it appears in that tool's fixed subcommand list
-(for example `pr` and `create` for `gh`, `test` for `pnpm`, `rebase` for `git`),
-for at most two levels; any other word is dropped, because it may be a secret
-(`echo hunter2`, `cargo login <token>`). Words that look like subcommands but
-aren't on the list are dropped too. Subcommands from those lists are the only
-words kept: never arguments, paths, flags or output.
+   Clearing history leaves a marker: a reserved `WorkspaceActivity` row (id
+   `activity-ledger:cleared`, not a real workspace) whose time is the clear. The
+   reconciler never rebuilds anything older, and every ledger read skips the
+   reserved row. Whether a workspace has been scanned (`scannedAt`) is tracked
+   separately from whether it has rows. A read the reconciler aborts, or that
+   fails transiently, leaves the workspace unscanned for the next run.
+
+**Command signatures.** Parse shell input properly: drop heredoc bodies; parse
+the contents of command substitutions, both `$(…)` and backticks, as commands of
+their own under the same rules (they really ran); split on `|`, `||`, `&`, `&&`,
+`;` and newlines; skip shell keywords (`for`, `do`, `then`, `done`, `fi`, `if`,
+`while`) and `VAR=value` prefixes. Store the program name. A following word is
+kept only if it appears in that tool's fixed subcommand list (for example `pr`
+and `create` for `gh`, `test` for `pnpm`, `rebase` for `git`), for at most two
+levels; any other word is dropped, because it may be a secret (`echo hunter2`,
+`cargo login <token>`). Words that look like subcommands but aren't on the list
+are dropped too. Subcommands from those lists are the only words kept: never
+arguments, paths, flags or output.
 
 **Time zone.** Store the user's time zone in user settings; reports group by
 local day.
@@ -425,7 +443,9 @@ workspaces whose snapshot was left unfinalized by a crash between `markArchived`
 and the finalize write.
 
 **Known gaps in the first version.** Steering injected after a turn's timeout is
-recorded as a prompt but attached to no turn. `touchedDirs` is not filled yet.
+recorded as a prompt but attached to no turn. A permission event is attributed
+to the session's open turn, so a late one can land on the next turn.
+`touchedDirs` is not filled yet.
 
 ### 4.6 Patterns and automation
 

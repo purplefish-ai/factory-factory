@@ -11,6 +11,7 @@ import {
 } from '@/client/features/chat';
 import { Button } from '@/components/ui/button';
 import type { ChatMessage } from '@/lib/chat-protocol';
+import { formatModelLabel } from '@/shared/session-option-labels';
 import type { SubagentSelection } from './types';
 
 export type SubagentTranscriptState =
@@ -149,7 +150,7 @@ export function SubagentTranscriptContent({
           variant="toolbar"
           description={
             <>
-              Model: <span className="break-all">{selection.subagent.model}</span>
+              Model: <span className="break-all">{formatModelLabel(selection.subagent.model)}</span>
             </>
           }
         />

@@ -38,8 +38,8 @@ function Preview({
         onAttach={vi.fn()}
         selection={{
           provider: 'CODEX',
-          model: 'sol',
-          models: [{ value: 'sol', label: 'GPT-6.1-Sol' }],
+          model: 'gpt-6.1-sol',
+          models: [{ value: 'gpt-6.1-sol', label: 'GPT-6.1-Sol' }],
           onModelChange: vi.fn(),
           account: {
             accounts: [{ id: 'work', label: 'Work', authenticated: true, enabled: true }],
@@ -110,7 +110,7 @@ async function choose(trigger: HTMLButtonElement, label: string) {
 it('keeps model and thinking visible while retaining secondary choices across settings dismissal', async () => {
   const { container, root } = await mount();
   try {
-    button('Provider and model: Codex · GPT-6.1-Sol');
+    button('Provider and model: Codex · 6.1-Sol');
     button('Thinking level: High');
     button('Attach files');
     expect(container.querySelector('[aria-label^="Codex account:"]')).toBeNull();

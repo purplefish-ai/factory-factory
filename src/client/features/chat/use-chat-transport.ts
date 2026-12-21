@@ -16,7 +16,7 @@ import {
 
 export interface UseChatTransportOptions {
   dispatch: React.Dispatch<ChatAction>;
-  onPromptChange?: () => void;
+  onPromptChange?: (reason?: 'stopping') => void;
   toolInputAccumulatorRef: React.MutableRefObject<ToolInputAccumulatorState>;
 }
 
@@ -68,6 +68,11 @@ export function useChatTransport(options: UseChatTransportOptions): UseChatTrans
       }
 
       if (
+        wsMessage.type === 'session_runtime_updated' &&
+        wsMessage.sessionRuntime.phase === 'stopping'
+      ) {
+        onPromptChange?.('stopping');
+      } else if (
         wsMessage.type === 'message_state_changed' ||
         wsMessage.type === 'queue_updated' ||
         (wsMessage.type === 'session_runtime_snapshot' &&

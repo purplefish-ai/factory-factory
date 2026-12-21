@@ -194,7 +194,7 @@ it('asks before reviewing every open PR, then queues the batch for this parent',
 
   const dialog = document.querySelector('[role="alertdialog"]')?.textContent ?? '';
   expect(dialog).toContain('Review 4 open PRs across 2 child workspaces?');
-  expect(dialog).toContain('Codex · gpt-5.1');
+  expect(dialog).toContain('Codex · 5.1');
   expect(dialog).toContain('3 at a time');
   expect(dialog).toContain('are posted to each PR');
   expect(triggerReviews).not.toHaveBeenCalled();

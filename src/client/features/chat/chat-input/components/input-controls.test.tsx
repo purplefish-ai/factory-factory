@@ -192,11 +192,70 @@ function renderSelectionControls(
     onQuickActionsOpenChange: vi.fn(),
     ...overrides,
   };
-  flushSync(() => root.render(leftControls(props)));
-  return { container, props, unmount: () => flushSync(() => root.unmount()) };
+  const rerender = (next: Partial<React.ComponentProps<typeof LeftControls>>) =>
+    flushSync(() => root.render(leftControls({ ...props, ...next })));
+  rerender({});
+  return { container, props, rerender, unmount: () => flushSync(() => root.unmount()) };
 }
 
 describe('provider and model selection', () => {
+  it('keeps Codex labels stable across fallback, stored and live options', () => {
+    mocks.mobile = false;
+    const model = 'gpt-6.3-astra';
+    const options = (modelName: string, effortName: string): AcpConfigOption[] => [
+      {
+        id: 'model',
+        name: 'Model',
+        type: 'select',
+        currentValue: model,
+        options: [{ value: model, name: modelName }],
+      },
+      {
+        id: 'reasoning_effort',
+        name: 'Thinking',
+        type: 'select',
+        currentValue: 'high',
+        options: [{ value: 'high', name: effortName }],
+      },
+    ];
+    const mounted = renderSelectionControls({
+      capabilities: {
+        ...selectionCapabilities,
+        model: {
+          enabled: true,
+          selected: model,
+          options: [{ value: model, label: 'GPT-6.3-Astra' }],
+        },
+        reasoning: { enabled: true, selected: 'high', options: [{ value: 'high', label: 'high' }] },
+      },
+    });
+    const expectLabels = () => {
+      expect(
+        mounted.container.querySelector('[aria-label="Provider and model: Codex · 6.3-Astra"]')
+          ?.textContent
+      ).toBe('6.3-Astra');
+      expect(
+        mounted.container.querySelector('[aria-label="Reasoning effort: High"]')?.textContent
+      ).toBe('High');
+    };
+    try {
+      expectLabels();
+      mounted.rerender({
+        capabilities: selectionCapabilities,
+        acpConfigOptions: options('GPT-6.3-Astra', 'high'),
+      });
+      expectLabels();
+      mounted.rerender({
+        capabilities: selectionCapabilities,
+        running: true,
+        acpConfigOptions: options('6.3 Astra', 'High'),
+      });
+      expectLabels();
+    } finally {
+      mounted.unmount();
+    }
+  });
+
   it.each([false, true])(
     'uses native Claude controls without legacy duplicates (mobile=%s)',
     (mobile) => {

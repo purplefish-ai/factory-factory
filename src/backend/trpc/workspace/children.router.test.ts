@@ -19,6 +19,7 @@ const mockReadMail = vi.hoisted(() => vi.fn());
 const mockAckMail = vi.hoisted(() => vi.fn());
 const mockRecoverWorkspaceMail = vi.hoisted(() => vi.fn());
 const mockRetryWake = vi.hoisted(() => vi.fn());
+const mockWakeChildWorkspaceMail = vi.hoisted(() => vi.fn());
 const mockGetQueuePosition = vi.hoisted(() => vi.fn());
 const mockGetSnapshotEntry = vi.hoisted(() => vi.fn());
 
@@ -50,6 +51,7 @@ function createCaller(requestTrust?: {
       findParent: (...args: unknown[]) => mockFindParentWorkspace(...args),
     },
     recoverWorkspaceMail: (...args: unknown[]) => mockRecoverWorkspaceMail(...args),
+    wakeChildWorkspaceMail: (...args: unknown[]) => mockWakeChildWorkspaceMail(...args),
     workspaceNotificationService: {
       unreadCountsForProject: (...args: unknown[]) => mockUnreadMailCounts(...args),
       listMail: (...args: unknown[]) => mockListMail(...args),
@@ -615,6 +617,46 @@ describe('workspaceChildrenRouter', () => {
       services
     );
     await expect(caller.getPendingNotificationCount({ workspaceId: 'parent-1' })).resolves.toBe(3);
+  });
+});
+
+describe('wakeChildren', () => {
+  it('wakes the children of an existing parent and returns the per-child report', async () => {
+    mockFindByIdWithProject.mockResolvedValue({ id: 'parent-1' });
+    const report = [{ childWorkspaceId: 'child-1', name: 'Child', outcome: 'woken' }];
+    mockWakeChildWorkspaceMail.mockResolvedValue(report);
+    const { caller } = createCaller();
+
+    await expect(caller.wakeChildren({ parentWorkspaceId: 'parent-1' })).resolves.toEqual(report);
+    expect(mockWakeChildWorkspaceMail).toHaveBeenLastCalledWith({ parentWorkspaceId: 'parent-1' });
+    await caller.wakeChildren({ parentWorkspaceId: 'parent-1', childWorkspaceIds: ['child-1'] });
+    expect(mockWakeChildWorkspaceMail).toHaveBeenLastCalledWith({
+      parentWorkspaceId: 'parent-1',
+      childWorkspaceIds: ['child-1'],
+    });
+  });
+
+  it('refuses a remote caller because it starts agents', async () => {
+    mockWakeChildWorkspaceMail.mockClear();
+    const { caller } = createCaller({ remoteAddress: '203.0.113.9', isLocal: false });
+    await expect(caller.wakeChildren({ parentWorkspaceId: 'parent-1' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    expect(mockWakeChildWorkspaceMail).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unknown parent and an empty id list without waking anything', async () => {
+    mockWakeChildWorkspaceMail.mockClear();
+    mockFindByIdWithProject.mockResolvedValue(null);
+    const { caller } = createCaller();
+
+    await expect(caller.wakeChildren({ parentWorkspaceId: 'gone' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(
+      caller.wakeChildren({ parentWorkspaceId: 'parent-1', childWorkspaceIds: [] })
+    ).rejects.toThrow();
+    expect(mockWakeChildWorkspaceMail).not.toHaveBeenCalled();
   });
 });
 

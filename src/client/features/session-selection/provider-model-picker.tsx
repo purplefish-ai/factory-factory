@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import type { ChatModelOption, ChatProvider } from '@/shared/chat-capabilities';
+import { formatModelLabel } from '@/shared/session-option-labels';
 import { ProviderModelSubmenu } from './provider-model-submenu';
 
 export interface ProviderModelOptions {
@@ -138,7 +139,9 @@ export function ProviderModelPicker({
   const providerName = provider ? PROVIDER_NAMES[provider] : null;
   const modelName = loading
     ? 'Loading model…'
-    : (models.find((option) => option.value === model)?.label ?? model ?? 'Select model');
+    : model === undefined
+      ? 'Select model'
+      : formatModelLabel(model, models.find((option) => option.value === model)?.label);
   const displayName = providerName ? `${providerName} · ${modelName}` : modelName;
   const canChange = Boolean(onProviderChange || (onModelChange && models.length > 0));
   const unavailable = disabled || loading || !canChange;
@@ -196,7 +199,7 @@ export function ProviderModelPicker({
                 value={option.value}
                 disabled={!onModelChange}
               >
-                {option.label}
+                {formatModelLabel(option.value, option.label)}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>

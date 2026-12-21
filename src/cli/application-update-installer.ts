@@ -210,7 +210,7 @@ export class ApplicationUpdateInstaller {
       );
       await this.run(
         process.execPath,
-        [fileURLToPath(new URL('./sqlite-runtime.mjs', import.meta.url)), candidate],
+        [fileURLToPath(new URL('../backend/lib/sqlite-runtime.mjs', import.meta.url)), candidate],
         signal
       );
       return {

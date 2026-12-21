@@ -30,7 +30,11 @@ export const GeneralWhileDiagnosticsPending: Story = {
   parameters: {
     trpc: {
       handlers: {
-        'userSettings.get': () => ({ preferredIde: 'cursor' }),
+        'userSettings.get': () => ({
+          preferredIde: 'cursor',
+          defaultClaudeModel: 'sonnet',
+          defaultCodexModel: 'gpt-6.3-astra',
+        }),
         'admin.getServerInfo': () => STORY_TRPC_PENDING,
         'admin.getActiveProcesses': () => STORY_TRPC_PENDING,
       },

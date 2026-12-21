@@ -253,3 +253,55 @@ it('shows projects loading, then focuses the filter when they arrive', async () 
   await act(() => root.render(tree('beta')));
   expect(document.activeElement?.getAttribute('aria-label')).toBe('Filter workspaces and projects');
 });
+
+it('moves selection without rescoring workspaces and resets it on a new query', async () => {
+  const readName = vi.fn(() => 'Delta login fix');
+  const tracked = {
+    ...workspace('tracked', 'Delta login fix', 'p1', 4),
+    get name() {
+      return readName();
+    },
+  };
+  const serverWorkspaces = [tracked, ...workspaces];
+  await render(undefined, { serverWorkspaces });
+  await press({ key: 'p', metaKey: true });
+  await type('fac');
+  expect(readName).toHaveBeenCalled();
+  readName.mockClear();
+  await press({ key: 'ArrowDown' });
+  expect(options()[1]?.selected).toBe(true);
+  expect(readName).not.toHaveBeenCalled();
+
+  const selected = options()[1]?.name;
+  await act(() => root.render(tree(undefined, { serverWorkspaces: [...serverWorkspaces] })));
+  expect(options().find((option) => option.selected)?.name).toBe(selected);
+  await type('fact');
+  expect(options()[0]?.selected).toBe(true);
+});
+
+it('starts at the first result when reopened during the exit animation', async () => {
+  // Radix reads a live style object during close. jsdom returns a snapshot.
+  const computed = window.getComputedStyle.bind(window);
+  const styles = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+    const style = computed(element);
+    if (element.getAttribute('role') === 'dialog') {
+      Object.defineProperty(style, 'animationName', {
+        get: () => (element.getAttribute('data-state') === 'closed' ? 'fade-out' : 'fade-in'),
+      });
+    }
+    return style;
+  });
+  try {
+    await render('beta');
+    const shortcut = { key: 'p', metaKey: true };
+    await press(shortcut);
+    await press({ key: 'ArrowDown' });
+    expect(options()[1]?.selected).toBe(true);
+    await press(shortcut);
+    expect(dialog()?.getAttribute('data-state')).toBe('closed');
+    await press(shortcut);
+    expect(options()[0]?.selected).toBe(true);
+  } finally {
+    styles.mockRestore();
+  }
+});

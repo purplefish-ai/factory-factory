@@ -259,7 +259,7 @@ export const ReviewChildrenConfirmation: Story = {
     await userEvent.click(await canvas.findByLabelText('Review children'));
     const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
     await expect(dialog).toHaveTextContent('Review 4 open PRs across 2 child workspaces?');
-    await expect(dialog).toHaveTextContent('Codex · gpt-5.1');
+    await expect(dialog).toHaveTextContent('Codex · 5.1');
     await expect(dialog).toHaveTextContent('3 at a time');
   },
 };

@@ -88,7 +88,7 @@ function previewResponse(path: string, input: unknown, provider: ChatProvider) {
     'userSettings.get': {
       defaultSessionProvider: provider,
       defaultClaudeModel: 'sonnet',
-      defaultCodexModel: 'six-sol',
+      defaultCodexModel: 'gpt-6.1-sol',
       ratchetEnabled: false,
       defaultClaudeReasoningEffort: null,
       defaultCodexReasoningEffort: 'high',
@@ -102,7 +102,7 @@ function previewResponse(path: string, input: unknown, provider: ChatProvider) {
       },
       CODEX: {
         models: [
-          { value: 'six-sol', label: 'GPT-6.1-Sol' },
+          { value: 'gpt-6.1-sol', label: 'GPT-6.1-Sol' },
           { value: 'six-luna', label: '6 Luna' },
         ],
       },
@@ -424,7 +424,7 @@ export const RestoredDraft: Story = {
         ],
         launchSelection: {
           provider: 'CODEX',
-          defaults: { defaultSessionProvider: 'CODEX', defaultCodexModel: 'six-sol' },
+          defaults: { defaultSessionProvider: 'CODEX', defaultCodexModel: 'gpt-6.1-sol' },
           drafts: { CODEX: { reasoningEffort: null, planModeEnabled: true } },
         },
       });

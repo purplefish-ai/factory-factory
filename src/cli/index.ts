@@ -9,6 +9,11 @@ import { Command } from 'commander';
 import open from 'open';
 import type { DataOwner } from '@/backend/lib/data-directory-lock';
 import { consumeDataOwnerHandoff, loadEnvFile } from '@/backend/lib/env';
+import {
+  NativeBindingError,
+  probeSqliteDrivers,
+  resolveSqliteDrivers,
+} from '@/backend/lib/sqlite-runtime.mjs';
 import { runMigrationsWithBackup } from '@/backend/migrate-with-backup';
 import { getCurrentProcessEnv, getLogFilePath } from '@/backend/services/logger.service';
 import { registerApplicationServerMarker } from './application-server-marker';
@@ -28,7 +33,6 @@ import { buildHttpOrigin, buildServeEnv } from './serve-env';
 import { checkServePrerequisites } from './serve-prerequisites';
 import { registerServeShutdownHandlers, removeServePortFile } from './serve-shutdown';
 import { ensureServeTools } from './setup-prerequisites.mjs';
-import { NativeBindingError, probeSqliteDrivers, resolveSqliteDrivers } from './sqlite-runtime.mjs';
 import { runSupervisedServeSession } from './supervised-serve-session';
 import { registerTailscaleCommand } from './tailscale';
 import { styleErr, styleOut } from './terminal-style';
@@ -272,9 +276,7 @@ program
         const restarted = spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit' });
         process.exit(restarted.status ?? 1);
       }
-      if (!(options.dev || existsSync(join(__dirname, 'index.ts')))) {
-        probeSqliteDrivers(resolveSqliteDrivers(PROJECT_ROOT));
-      }
+      probeSqliteDrivers(resolveSqliteDrivers(PROJECT_ROOT, !!options.dev));
       if (verbose) {
         console.log(styleOut('gray', '  Ensuring data directory exists...'));
       }

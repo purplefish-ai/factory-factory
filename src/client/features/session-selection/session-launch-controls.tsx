@@ -20,6 +20,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { ChatProvider, ChatReasoningOption } from '@/shared/chat-capabilities';
+import { formatEffortLabel } from '@/shared/session-option-labels';
 import { ProviderModelPicker, type ProviderModelPickerProps } from './provider-model-picker';
 
 export interface LaunchReasoningControl {
@@ -57,12 +58,15 @@ export interface SessionLaunchControlsProps extends ProviderModelPickerProps {
   unavailableReason?: string;
 }
 const NATIVE_DEFAULT = '__native_default__';
+function effortLabel(control: LaunchReasoningControl, value: string) {
+  return formatEffortLabel(value, control.options.find((option) => option.value === value)?.label);
+}
 function getThinkingLabel(control: LaunchReasoningControl): string {
   if (control.value === null) {
     return 'Default';
   }
   if (control.value !== undefined) {
-    return control.options.find((option) => option.value === control.value)?.label ?? control.value;
+    return effortLabel(control, control.value);
   }
   if (control.loading) {
     return 'Loading…';
@@ -153,7 +157,7 @@ function ThinkingLevelSelector({
             value={NATIVE_DEFAULT}
             title={
               control.defaultValue
-                ? `Provider default: ${control.defaultValue}`
+                ? `Provider default: ${effortLabel(control, control.defaultValue)}`
                 : 'Provider default'
             }
           >
@@ -161,7 +165,7 @@ function ThinkingLevelSelector({
           </DropdownMenuRadioItem>
           {unlisted && (
             <DropdownMenuRadioItem value={String(control.value)} disabled>
-              {control.value} {control.invalid ? '(unavailable)' : '(selected)'}
+              {label} {control.invalid ? '(unavailable)' : '(selected)'}
             </DropdownMenuRadioItem>
           )}
           {control.options
@@ -172,7 +176,7 @@ function ThinkingLevelSelector({
                 value={option.value}
                 title={option.description}
               >
-                {option.label}
+                {formatEffortLabel(option.value, option.label)}
               </DropdownMenuRadioItem>
             ))}
         </DropdownMenuRadioGroup>

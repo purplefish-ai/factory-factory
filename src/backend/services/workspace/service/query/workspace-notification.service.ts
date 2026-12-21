@@ -28,6 +28,7 @@ export const workspaceNotificationService = {
   quarantineWake: (input: WorkspaceMailWakeClaim) => mail.quarantineWake(input),
   disarmWake: (input: WorkspaceMailWakeClaim) => mail.disarmWake(input),
   retryWake: (input: { workspaceId: string }) => mail.retryWake(input),
+  rearmStaleWake: (input: { workspaceId: string }) => mail.rearmStaleWake(input),
   nextWakeRetryAt: (input: { workspaceId: string }) => mail.nextWakeRetryAt(input),
   findForDelivery: (id: string) => mail.findById(id),
   markDelivered: (ids: string[]) => mail.markDelivered(ids),

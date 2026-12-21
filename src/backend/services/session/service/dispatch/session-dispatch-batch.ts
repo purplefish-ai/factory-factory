@@ -186,7 +186,7 @@ export async function dispatchCollectedBatch(input: {
         const stopped = !input.isCurrent();
         // The durable reconciler retries an unchanged eligible head on its next
         // scan. Legacy onError would requeue even an uncertain provider call.
-        logger.warn('Durable dispatch interrupted', {
+        logger[stopped ? 'debug' : 'warn']('Durable dispatch interrupted', {
           ...(error instanceof PromptGateError && { gateReason: error.reason }),
           sessionId: input.sessionId,
           stopped,

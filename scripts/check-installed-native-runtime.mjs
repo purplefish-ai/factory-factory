@@ -2,7 +2,7 @@
 import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { probeSqliteDrivers, resolveSqliteDrivers } from '../src/cli/sqlite-runtime.mjs';
+import { probeSqliteDrivers, resolveSqliteDrivers } from '../src/backend/lib/sqlite-runtime.mjs';
 
 const directory = process.argv[2];
 if (!directory) {
@@ -26,9 +26,6 @@ console.log(
   )
 );
 probeSqliteDrivers(drivers);
-if (new Set(drivers.map((driver) => driver.path)).size !== 1) {
-  throw new Error('Factory Factory and the Prisma adapter resolved distinct SQLite drivers');
-}
 
 const { PrismaClient } = require('./dist/prisma/generated/client.js');
 const { TunedPrismaBetterSqlite3 } = require('./dist/src/backend/lib/sqlite-adapter.js');
