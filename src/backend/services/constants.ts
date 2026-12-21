@@ -25,6 +25,7 @@ export const SERVICE_TIMEOUT_MS = Object.freeze({
 
 export const SERVICE_INTERVAL_MS = Object.freeze({
   activityRetention: 6 * 60 * 60 * 1000,
+  activityReconcile: 60 * 60 * 1000,
   applicationUpdateIdle: 1000,
   agentSourcePoll: 60_000,
   agentEventEvaluation: 5000,

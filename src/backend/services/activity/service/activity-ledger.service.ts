@@ -15,11 +15,13 @@ import {
   type TurnIntervention,
 } from '@/shared/activity-ledger';
 import type { Prisma } from '@prisma-gen/client';
+import { type ActivityReconcilerPorts, reconcileActivity } from './activity-reconciler';
 import { commandSignatures, MAX_SIGNATURES_PER_TURN } from './command-signature';
 
 const logger = createLogger('activity-ledger');
 
 const RETENTION_JOB = 'activity-ledger-retention';
+const RECONCILE_JOB = 'activity-ledger-reconcile';
 const MAX_INTERVENTIONS_PER_TURN = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -37,6 +39,8 @@ export interface ActivityLedgerPorts {
   readWorkspace(workspaceId: string): Promise<ActivityWorkspaceFacts | null>;
   /** Shell command inputs the agent ran since `since`, from the in-memory transcript. */
   readShellInputs(sessionId: string, since: Date): string[];
+  /** Enables the reconciler job that backfills workspaces from provider history. */
+  reconcile?: ActivityReconcilerPorts;
 }
 
 export interface ActivityTurnHandle {
@@ -70,6 +74,7 @@ export class ActivityLedgerService {
   private ports: ActivityLedgerPorts | null = null;
   private readonly openTurns = new Map<string, ActivityTurnHandle>();
   private epoch = 0;
+  private maintenanceStarted = false;
   /** Turn ends whose transcript scan has not run yet. */
   private deferred = 0;
   private readonly lastStartMs = new Map<string, number>();
@@ -92,15 +97,33 @@ export class ActivityLedgerService {
         }
       },
     });
+    // Prune first, then reconcile: the first run waits out the interval, so startup stays quiet.
+    jobRunner.register({
+      name: RECONCILE_JOB,
+      intervalMs: SERVICE_INTERVAL_MS.activityReconcile,
+      run: async (signal) => {
+        const ports = this.ports?.reconcile;
+        if (!ports) {
+          return;
+        }
+        const result = await reconcileActivity(ports, signal);
+        if (result.backfilled > 0 || result.drifted > 0) {
+          logger.info('Reconciled activity ledger with provider history', { ...result });
+        }
+      },
+    });
   }
 
-  /** Starts the job that prunes rows older than the retention period. */
+  /** Starts the jobs that prune old rows and backfill workspaces from provider history. */
   startMaintenance(): void {
+    this.maintenanceStarted = true;
     jobRunner.start(RETENTION_JOB);
+    jobRunner.start(RECONCILE_JOB);
   }
 
   async stopMaintenance(): Promise<void> {
-    await jobRunner.stop(RETENTION_JOB);
+    this.maintenanceStarted = false;
+    await Promise.all([jobRunner.stop(RETENTION_JOB), jobRunner.stop(RECONCILE_JOB)]);
   }
 
   /** Turns of one session are identified by start time, so two never share a millisecond. */
@@ -354,7 +377,16 @@ export class ActivityLedgerService {
     this.openTurns.clear();
     this.facts.clear();
     await this.drain();
-    return await activityLedgerAccessor.clearAll();
+    // A reconcile run reads history for a long time. Stop it and wait, so it cannot rebuild what
+    // is deleted below; it starts again afterwards and honours the cleared marker.
+    await jobRunner.stop(RECONCILE_JOB);
+    try {
+      return await activityLedgerAccessor.clearAll();
+    } finally {
+      if (this.maintenanceStarted) {
+        jobRunner.start(RECONCILE_JOB);
+      }
+    }
   }
 
   /** Never throws and never waits longer than `timeoutMs`: archive must not depend on the ledger. */

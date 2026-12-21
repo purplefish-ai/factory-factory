@@ -424,7 +424,10 @@ describe('retention and clearing', () => {
     expect(removed).toEqual({ prompts: 1, turns: 1, workspaces: 1 });
     expect(await db.prisma.activityPrompt.count()).toBe(0);
     expect(await db.prisma.activityTurn.count()).toBe(0);
-    expect(await db.prisma.workspaceActivity.count()).toBe(0);
+    // Only the marker of when it was cleared remains.
+    expect((await db.prisma.workspaceActivity.findMany()).map((r) => r.workspaceId)).toEqual([
+      'activity-ledger:cleared',
+    ]);
   });
 });
 
@@ -557,7 +560,7 @@ describe('review follow-ups', () => {
     const clearing = ledger.clear();
     release();
     await Promise.all([snapshot, clearing]);
-    expect(await db.prisma.workspaceActivity.count()).toBe(0);
+    expect(await db.prisma.workspaceActivity.count({ where: { workspaceId: 'w1' } })).toBe(0);
   });
 
   it('keeps a deleted workspace snapshot by its end time, not its age', async () => {
@@ -672,5 +675,101 @@ describe('steered prompts and a turn that already ended', () => {
     });
     const turn = await db.prisma.activityTurn.findFirstOrThrow({ where: { outcome: 'COMPLETED' } });
     expect(turn.promptIds).toContain(steered.id);
+  });
+});
+
+describe('clearing and the reconcile job', () => {
+  it('waits for the reconcile job to stop before deleting, then restarts it', async () => {
+    const { jobRunner } = await vi.importActual<
+      typeof import('@/backend/services/job-runner.service')
+    >('@/backend/services/job-runner.service');
+    let finishRun!: () => void;
+    const running = new Promise<void>((resolve) => {
+      finishRun = resolve;
+    });
+    const calls: string[] = [];
+    const stop = vi.spyOn(jobRunner, 'stop').mockImplementation(async (name) => {
+      calls.push(`stop:${name}`);
+      if (name === 'activity-ledger-reconcile') {
+        await running;
+        calls.push('run-finished');
+      }
+    });
+    const start = vi.spyOn(jobRunner, 'start').mockImplementation((name) => {
+      calls.push(`start:${name}`);
+    });
+    try {
+      await db.prisma.activityPrompt.create({
+        data: {
+          sessionId: 's',
+          workspaceId: 'w',
+          projectId: 'p',
+          origin: 'HUMAN',
+          sourceRef: 'r',
+          text: 't',
+          createdAt: new Date(),
+        },
+      });
+      const ledger = makeLedger();
+      ledger.startMaintenance();
+      calls.length = 0;
+      const clearing = ledger.clear();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      // The run has not finished, so nothing may be deleted yet.
+      expect(await db.prisma.activityPrompt.count()).toBe(1);
+      expect(calls).toEqual(['stop:activity-ledger-reconcile']);
+      finishRun();
+      await clearing;
+      expect(await db.prisma.activityPrompt.count()).toBe(0);
+      expect(calls).toEqual([
+        'stop:activity-ledger-reconcile',
+        'run-finished',
+        'start:activity-ledger-reconcile',
+      ]);
+    } finally {
+      stop.mockRestore();
+      start.mockRestore();
+    }
+  });
+});
+
+describe('the cleared marker', () => {
+  it('is not a workspace: reads of it come back empty', async () => {
+    const { activityLedgerAccessor } = await vi.importActual<
+      typeof import('@/backend/services/activity/resources/activity-ledger.accessor')
+    >('@/backend/services/activity/resources/activity-ledger.accessor');
+    await makeLedger().clear();
+    expect(await activityLedgerAccessor.clearedAt()).not.toBeNull();
+    expect(
+      await activityLedgerAccessor.findWorkspaceActivity('activity-ledger:cleared')
+    ).toBeNull();
+  });
+});
+
+describe('scanned markers and retention', () => {
+  it('keeps the scanned marker of an old workspace that was read recently', async () => {
+    const now = new Date('2026-12-18T00:00:00Z');
+    const old = new Date('2025-01-01T00:00:00Z');
+    const row = (workspaceId: string, reconstructedAt: Date | null) => ({
+      workspaceId,
+      projectId: 'p1',
+      projectName: 'P',
+      name: workspaceId,
+      creationSource: 'MANUAL',
+      createdAt: old,
+      reconstructedAt,
+      prFacts: [],
+    });
+    await db.prisma.workspaceActivity.create({
+      data: row('read-recently', new Date('2026-12-17T00:00:00Z')),
+    });
+    await db.prisma.workspaceActivity.create({ data: row('never-read', null) });
+    await db.prisma.workspaceActivity.create({
+      data: row('read-long-ago', new Date('2025-02-01T00:00:00Z')),
+    });
+    await makeLedger().prune(now);
+    expect((await db.prisma.workspaceActivity.findMany()).map((r) => r.workspaceId)).toEqual([
+      'read-recently',
+    ]);
   });
 });

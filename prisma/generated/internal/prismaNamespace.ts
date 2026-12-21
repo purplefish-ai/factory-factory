@@ -5225,6 +5225,7 @@ export const WorkspaceActivityScalarFieldEnum = {
   createdAt: 'createdAt',
   archivedAt: 'archivedAt',
   endedAt: 'endedAt',
+  reconstructedAt: 'reconstructedAt',
   prFacts: 'prFacts',
   finalizedAt: 'finalizedAt'
 } as const
