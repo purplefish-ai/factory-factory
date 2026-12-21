@@ -4,6 +4,7 @@ import { buildWorkspaceSessionSummaries } from '@/backend/lib/session-summaries'
 import { assembleWorkspaceDerivedState } from '@/backend/lib/workspace-derived-state';
 import { createLogger } from '@/backend/services/logger.service';
 import { projectAccessor } from '@/backend/services/workspace/resources/project.accessor';
+import { workspaceBranchCleanupAccessor } from '@/backend/services/workspace/resources/workspace-branch-cleanup.accessor';
 import { workspacePrAccessor } from '@/backend/services/workspace/resources/workspace-pr.accessor';
 import { workspaceAccessor } from '@/backend/services/workspace/resources/workspace.accessor';
 import type {
@@ -435,6 +436,11 @@ class WorkspaceQueryService {
       this.prStatusSyncProjectsInFlight.delete(syncKey);
       throw error;
     }
+  }
+
+  /** Head commits recorded for the workspace's merged pull requests; empty when none are known. */
+  mergedPrHeadShas(workspaceId: string): Promise<string[]> {
+    return workspaceBranchCleanupAccessor.listMergedPrHeadShas(workspaceId);
   }
 
   async hasChanges(workspaceId: string): Promise<boolean> {
