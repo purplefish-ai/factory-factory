@@ -55,7 +55,7 @@ describe('SessionService steering conversion', () => {
       onLateInjected: vi.fn(async () => undefined),
       onLateNotInjected: vi.fn(async () => undefined),
     };
-    await service.steerSessionMessage('session', 'Workspace mail signal', options);
+    await service.steerSessionMessage('session', 'Workspace mail signal', [], options);
     expect(runtime.steerSession).toHaveBeenCalledExactlyOnceWith(
       'session',
       [{ type: 'text', text: 'Workspace mail signal' }],
@@ -66,7 +66,7 @@ describe('SessionService steering conversion', () => {
   it('converts string steering into a text block without starting another prompt', async () => {
     const { service, runtime, processor } = harness();
 
-    await expect(service.steerSessionMessage('session', 'Focus on tests')).resolves.toEqual({
+    await expect(service.steerSessionMessage('session', 'Focus on tests', [])).resolves.toEqual({
       outcome: 'injected',
     });
 
@@ -80,7 +80,7 @@ describe('SessionService steering conversion', () => {
   it('converts image content to the native ACP image block for supported providers', async () => {
     const { service, runtime } = harness(true);
 
-    await service.steerSessionMessage('session', [{ type: 'text', text: 'See this' }, image]);
+    await service.steerSessionMessage('session', [{ type: 'text', text: 'See this' }, image], []);
 
     expect(runtime.steerSession).toHaveBeenCalledExactlyOnceWith('session', [
       { type: 'text', text: 'See this' },
@@ -91,7 +91,7 @@ describe('SessionService steering conversion', () => {
   it('replaces unsupported image content with the provider placeholder', async () => {
     const { service, runtime } = harness(false);
 
-    await service.steerSessionMessage('session', [image]);
+    await service.steerSessionMessage('session', [image], []);
 
     expect(runtime.steerSession).toHaveBeenCalledExactlyOnceWith('session', [
       { type: 'text', text: '[Image: not supported by this provider]' },
@@ -103,13 +103,13 @@ describe('SessionService steering conversion', () => {
     const originalResponse = createDeferredCall<{ stopReason: string }>();
     runtime.sendPrompt.mockImplementationOnce(originalResponse.run);
     let originalSettled = false;
-    const original = service.sendSessionMessage('session', 'Original task').finally(() => {
+    const original = service.sendSessionMessage('session', 'Original task', []).finally(() => {
       originalSettled = true;
     });
     try {
       await originalResponse.entered;
       expect(runtime.sendPrompt).toHaveBeenCalledOnce();
-      await service.steerSessionMessage('session', 'Updated task');
+      await service.steerSessionMessage('session', 'Updated task', []);
 
       expect(originalSettled).toBe(false);
       expect(runtime.steerSession).toHaveBeenCalledExactlyOnceWith('session', [
@@ -148,8 +148,8 @@ it.each(['send', 'steer'] as const)(
     const h = harness(true, authority);
     await expect(
       mode === 'send'
-        ? h.service.sendSessionMessage('session', 'human')
-        : h.service.steerSessionMessage('session', 'human')
+        ? h.service.sendSessionMessage('session', 'human', [])
+        : h.service.steerSessionMessage('session', 'human', [])
     ).rejects.toThrow();
     expect(h.runtime.sendPrompt).not.toHaveBeenCalled();
     expect(h.runtime.steerSession).not.toHaveBeenCalled();
@@ -169,8 +169,8 @@ it.each(['send', 'steer'] as const)(
     const h = harness(true, authority);
     const pending =
       mode === 'send'
-        ? h.service.sendSessionMessage('session', 'old input')
-        : h.service.steerSessionMessage('session', 'old input');
+        ? h.service.sendSessionMessage('session', 'old input', [])
+        : h.service.steerSessionMessage('session', 'old input', []);
     const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
     h.lifecycleGate.reserveStop('session')?.release();
     finishLookup();

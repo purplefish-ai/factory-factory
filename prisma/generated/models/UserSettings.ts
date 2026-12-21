@@ -48,6 +48,7 @@ export type UserSettingsSumAggregateOutputType = {
 
 export type UserSettingsMinAggregateOutputType = {
   turnLimitMinutes: number | null
+  timeZone: string | null
   idleSessionSuspendMinutes: number | null
   id: string | null
   userId: string | null
@@ -91,6 +92,7 @@ export type UserSettingsMinAggregateOutputType = {
 
 export type UserSettingsMaxAggregateOutputType = {
   turnLimitMinutes: number | null
+  timeZone: string | null
   idleSessionSuspendMinutes: number | null
   id: string | null
   userId: string | null
@@ -134,6 +136,7 @@ export type UserSettingsMaxAggregateOutputType = {
 
 export type UserSettingsCountAggregateOutputType = {
   turnLimitMinutes: number
+  timeZone: number
   idleSessionSuspendMinutes: number
   id: number
   userId: number
@@ -201,6 +204,7 @@ export type UserSettingsSumAggregateInputType = {
 
 export type UserSettingsMinAggregateInputType = {
   turnLimitMinutes?: true
+  timeZone?: true
   idleSessionSuspendMinutes?: true
   id?: true
   userId?: true
@@ -244,6 +248,7 @@ export type UserSettingsMinAggregateInputType = {
 
 export type UserSettingsMaxAggregateInputType = {
   turnLimitMinutes?: true
+  timeZone?: true
   idleSessionSuspendMinutes?: true
   id?: true
   userId?: true
@@ -287,6 +292,7 @@ export type UserSettingsMaxAggregateInputType = {
 
 export type UserSettingsCountAggregateInputType = {
   turnLimitMinutes?: true
+  timeZone?: true
   idleSessionSuspendMinutes?: true
   id?: true
   userId?: true
@@ -419,6 +425,7 @@ export type UserSettingsGroupByArgs<ExtArgs extends runtime.Types.Extensions.Int
 
 export type UserSettingsGroupByOutputType = {
   turnLimitMinutes: number | null
+  timeZone: string | null
   idleSessionSuspendMinutes: number | null
   id: string
   userId: string
@@ -487,6 +494,7 @@ export type UserSettingsWhereInput = {
   OR?: Prisma.UserSettingsWhereInput[]
   NOT?: Prisma.UserSettingsWhereInput | Prisma.UserSettingsWhereInput[]
   turnLimitMinutes?: Prisma.IntNullableFilter<"UserSettings"> | number | null
+  timeZone?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   idleSessionSuspendMinutes?: Prisma.IntNullableFilter<"UserSettings"> | number | null
   id?: Prisma.StringFilter<"UserSettings"> | string
   userId?: Prisma.StringFilter<"UserSettings"> | string
@@ -532,6 +540,7 @@ export type UserSettingsWhereInput = {
 
 export type UserSettingsOrderByWithRelationInput = {
   turnLimitMinutes?: Prisma.SortOrderInput | Prisma.SortOrder
+  timeZone?: Prisma.SortOrderInput | Prisma.SortOrder
   idleSessionSuspendMinutes?: Prisma.SortOrderInput | Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -582,6 +591,7 @@ export type UserSettingsWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.UserSettingsWhereInput[]
   NOT?: Prisma.UserSettingsWhereInput | Prisma.UserSettingsWhereInput[]
   turnLimitMinutes?: Prisma.IntNullableFilter<"UserSettings"> | number | null
+  timeZone?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   idleSessionSuspendMinutes?: Prisma.IntNullableFilter<"UserSettings"> | number | null
   preferredIde?: Prisma.StringFilter<"UserSettings"> | string
   customIdeCommand?: Prisma.StringNullableFilter<"UserSettings"> | string | null
@@ -625,6 +635,7 @@ export type UserSettingsWhereUniqueInput = Prisma.AtLeast<{
 
 export type UserSettingsOrderByWithAggregationInput = {
   turnLimitMinutes?: Prisma.SortOrderInput | Prisma.SortOrder
+  timeZone?: Prisma.SortOrderInput | Prisma.SortOrder
   idleSessionSuspendMinutes?: Prisma.SortOrderInput | Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -678,6 +689,7 @@ export type UserSettingsScalarWhereWithAggregatesInput = {
   OR?: Prisma.UserSettingsScalarWhereWithAggregatesInput[]
   NOT?: Prisma.UserSettingsScalarWhereWithAggregatesInput | Prisma.UserSettingsScalarWhereWithAggregatesInput[]
   turnLimitMinutes?: Prisma.IntNullableWithAggregatesFilter<"UserSettings"> | number | null
+  timeZone?: Prisma.StringNullableWithAggregatesFilter<"UserSettings"> | string | null
   idleSessionSuspendMinutes?: Prisma.IntNullableWithAggregatesFilter<"UserSettings"> | number | null
   id?: Prisma.StringWithAggregatesFilter<"UserSettings"> | string
   userId?: Prisma.StringWithAggregatesFilter<"UserSettings"> | string
@@ -723,6 +735,7 @@ export type UserSettingsScalarWhereWithAggregatesInput = {
 
 export type UserSettingsCreateInput = {
   turnLimitMinutes?: number | null
+  timeZone?: string | null
   idleSessionSuspendMinutes?: number | null
   id?: string
   userId?: string
@@ -768,6 +781,7 @@ export type UserSettingsCreateInput = {
 
 export type UserSettingsUncheckedCreateInput = {
   turnLimitMinutes?: number | null
+  timeZone?: string | null
   idleSessionSuspendMinutes?: number | null
   id?: string
   userId?: string
@@ -813,6 +827,7 @@ export type UserSettingsUncheckedCreateInput = {
 
 export type UserSettingsUpdateInput = {
   turnLimitMinutes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  timeZone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   idleSessionSuspendMinutes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -858,6 +873,7 @@ export type UserSettingsUpdateInput = {
 
 export type UserSettingsUncheckedUpdateInput = {
   turnLimitMinutes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  timeZone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   idleSessionSuspendMinutes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -903,6 +919,7 @@ export type UserSettingsUncheckedUpdateInput = {
 
 export type UserSettingsCreateManyInput = {
   turnLimitMinutes?: number | null
+  timeZone?: string | null
   idleSessionSuspendMinutes?: number | null
   id?: string
   userId?: string
@@ -948,6 +965,7 @@ export type UserSettingsCreateManyInput = {
 
 export type UserSettingsUpdateManyMutationInput = {
   turnLimitMinutes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  timeZone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   idleSessionSuspendMinutes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -993,6 +1011,7 @@ export type UserSettingsUpdateManyMutationInput = {
 
 export type UserSettingsUncheckedUpdateManyInput = {
   turnLimitMinutes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  timeZone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   idleSessionSuspendMinutes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1038,6 +1057,7 @@ export type UserSettingsUncheckedUpdateManyInput = {
 
 export type UserSettingsCountOrderByAggregateInput = {
   turnLimitMinutes?: Prisma.SortOrder
+  timeZone?: Prisma.SortOrder
   idleSessionSuspendMinutes?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -1093,6 +1113,7 @@ export type UserSettingsAvgOrderByAggregateInput = {
 
 export type UserSettingsMaxOrderByAggregateInput = {
   turnLimitMinutes?: Prisma.SortOrder
+  timeZone?: Prisma.SortOrder
   idleSessionSuspendMinutes?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -1136,6 +1157,7 @@ export type UserSettingsMaxOrderByAggregateInput = {
 
 export type UserSettingsMinOrderByAggregateInput = {
   turnLimitMinutes?: Prisma.SortOrder
+  timeZone?: Prisma.SortOrder
   idleSessionSuspendMinutes?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -1207,6 +1229,7 @@ export type FloatFieldUpdateOperationsInput = {
 
 export type UserSettingsSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   turnLimitMinutes?: boolean
+  timeZone?: boolean
   idleSessionSuspendMinutes?: boolean
   id?: boolean
   userId?: boolean
@@ -1252,6 +1275,7 @@ export type UserSettingsSelect<ExtArgs extends runtime.Types.Extensions.Internal
 
 export type UserSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   turnLimitMinutes?: boolean
+  timeZone?: boolean
   idleSessionSuspendMinutes?: boolean
   id?: boolean
   userId?: boolean
@@ -1297,6 +1321,7 @@ export type UserSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
 
 export type UserSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   turnLimitMinutes?: boolean
+  timeZone?: boolean
   idleSessionSuspendMinutes?: boolean
   id?: boolean
   userId?: boolean
@@ -1342,6 +1367,7 @@ export type UserSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
 
 export type UserSettingsSelectScalar = {
   turnLimitMinutes?: boolean
+  timeZone?: boolean
   idleSessionSuspendMinutes?: boolean
   id?: boolean
   userId?: boolean
@@ -1385,13 +1411,14 @@ export type UserSettingsSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"turnLimitMinutes" | "idleSessionSuspendMinutes" | "id" | "userId" | "preferredIde" | "customIdeCommand" | "newProjectDirectory" | "playSoundOnComplete" | "notificationSoundPath" | "childWorkspacesEnabled" | "ticketDispatchPrompt" | "workspaceOrder" | "cachedSlashCommands" | "ratchetEnabled" | "ratchetReplyToPrComments" | "ratchetReviewTriggerMode" | "defaultSessionProvider" | "defaultClaudeModel" | "defaultCodexModel" | "defaultClaudeReasoningEffort" | "defaultCodexReasoningEffort" | "defaultWorkspacePermissions" | "automationPermissions" | "reviewerSessionProvider" | "reviewerClaudeModel" | "reviewerCodexModel" | "postReviewToGitHub" | "maxConcurrentChildReviews" | "voiceModeEnabled" | "deepgramApiKeyEncrypted" | "voiceTtsModel" | "voiceTtsSpeed" | "voiceUtteranceEndMs" | "voiceBargeInSustainedMs" | "appearanceColorScheme" | "appearanceBackgroundColor" | "appearanceForegroundColor" | "appearanceFontScale" | "appearanceFontSans" | "appearanceFontMono" | "createdAt" | "updatedAt", ExtArgs["result"]["userSettings"]>
+export type UserSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"turnLimitMinutes" | "timeZone" | "idleSessionSuspendMinutes" | "id" | "userId" | "preferredIde" | "customIdeCommand" | "newProjectDirectory" | "playSoundOnComplete" | "notificationSoundPath" | "childWorkspacesEnabled" | "ticketDispatchPrompt" | "workspaceOrder" | "cachedSlashCommands" | "ratchetEnabled" | "ratchetReplyToPrComments" | "ratchetReviewTriggerMode" | "defaultSessionProvider" | "defaultClaudeModel" | "defaultCodexModel" | "defaultClaudeReasoningEffort" | "defaultCodexReasoningEffort" | "defaultWorkspacePermissions" | "automationPermissions" | "reviewerSessionProvider" | "reviewerClaudeModel" | "reviewerCodexModel" | "postReviewToGitHub" | "maxConcurrentChildReviews" | "voiceModeEnabled" | "deepgramApiKeyEncrypted" | "voiceTtsModel" | "voiceTtsSpeed" | "voiceUtteranceEndMs" | "voiceBargeInSustainedMs" | "appearanceColorScheme" | "appearanceBackgroundColor" | "appearanceForegroundColor" | "appearanceFontScale" | "appearanceFontSans" | "appearanceFontMono" | "createdAt" | "updatedAt", ExtArgs["result"]["userSettings"]>
 
 export type $UserSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "UserSettings"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     turnLimitMinutes: number | null
+    timeZone: string | null
     idleSessionSuspendMinutes: number | null
     id: string
     userId: string
@@ -1857,6 +1884,7 @@ export interface Prisma__UserSettingsClient<T, Null = never, ExtArgs extends run
  */
 export interface UserSettingsFieldRefs {
   readonly turnLimitMinutes: Prisma.FieldRef<"UserSettings", 'Int'>
+  readonly timeZone: Prisma.FieldRef<"UserSettings", 'String'>
   readonly idleSessionSuspendMinutes: Prisma.FieldRef<"UserSettings", 'Int'>
   readonly id: Prisma.FieldRef<"UserSettings", 'String'>
   readonly userId: Prisma.FieldRef<"UserSettings", 'String'>

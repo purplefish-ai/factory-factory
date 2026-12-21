@@ -123,7 +123,7 @@ it('holds a run while its child works and settles with the child PR once the chi
     name: 'Child chat',
   });
   await f.session.sessionLifecycleService.startSession(chat.id, { initialPrompt: '' });
-  const childTurn = f.session.sessionService.sendSessionMessage(chat.id, 'Child work');
+  const childTurn = f.session.sessionService.sendSessionMessage(chat.id, 'Child work', []);
   void childTurn.catch(() => undefined);
   await f.providers.waitForProviders(2);
   const childProvider = f.providers.providers[1]!;

@@ -219,7 +219,11 @@ it.each([
       prompt.resolve();
       await dispatch;
       viewers.checkpoint('completed turn', false);
-      expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(sid, submission.text);
+      expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith(
+        sid,
+        submission.text,
+        expect.any(Array)
+      );
       const rows = domain.getTranscriptSnapshot(sid);
       expect(rows).toHaveLength(4);
       expect(rows[0]).toMatchObject({ id: submission.id, text: submission.text });

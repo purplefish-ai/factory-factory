@@ -13,6 +13,11 @@ export function deleteWorkspace(id: string, capture: WorkspaceDeletionCapture) {
       workspaceId: id,
       projectId: workspace.projectId,
       originRunId: origin?.runId ?? null,
+      name: workspace.name,
+      projectName:
+        (await tx.project.findUnique({ where: { id: workspace.projectId } }))?.name ?? '',
+      creationSource: workspace.creationSource,
+      createdAt: workspace.createdAt,
       prs,
     });
     return tx.workspace.delete({ where: { id } });

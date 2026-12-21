@@ -113,6 +113,21 @@ class WorkspaceDetailReadAccessor {
     });
   }
 
+  /** What the activity ledger snapshots: identity and PR links, never blob columns. */
+  findActivityIdentity(id: string) {
+    return prisma.workspace.findUnique({
+      where: { id },
+      select: {
+        projectId: true,
+        name: true,
+        creationSource: true,
+        createdAt: true,
+        project: { select: { name: true } },
+        prs: { select: { url: true, state: true } },
+      },
+    });
+  }
+
   /** The fields the init-status poll reports and derives retry availability from. */
   findInitStatus(id: string): Promise<WorkspaceInitStatusRow | null> {
     return prisma.workspace.findUnique({

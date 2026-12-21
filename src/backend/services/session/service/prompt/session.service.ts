@@ -28,11 +28,50 @@ import { SessionRuntimeMachine } from '@/backend/services/session/service/store/
 import { userSettingsService } from '@/backend/services/settings';
 import type { AgentContentItem } from '@/shared/acp-protocol';
 import type { ContentBlock } from '@/shared/acp-protocol/sdk-types';
+import type {
+  ActivityTurnOutcome,
+  PromptProvenance,
+  TurnIntervention,
+} from '@/shared/activity-ledger';
 import { SessionLifecycleEventKind, SessionLifecycleEventReason } from '@/shared/core';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { turnLimitMs, turnLimitMessage } from '@/shared/turn-limit';
 
 const logger = createLogger('session');
+
+/**
+ * What the session capsule needs from the activity ledger. The ledger lives in its own
+ * capsule and is handed in through the domain bridges; every call is best effort.
+ */
+export interface SessionActivityPort {
+  beginTurn(input: {
+    sessionId: string;
+    workspaceId: string | undefined;
+    provenance: PromptProvenance;
+  }): object | null;
+  recordSteered(input: {
+    sessionId: string;
+    workspaceId: string | undefined;
+    provenance: PromptProvenance;
+  }): void;
+  noteIntervention(sessionId: string, intervention: TurnIntervention): void;
+  endTurn(turn: object | null, outcome: ActivityTurnOutcome): void;
+  abandonTurn(turn: object | null): void;
+}
+
+function turnOutcomeForStopReason(stopReason: string): ActivityTurnOutcome {
+  return stopReason === 'cancelled' ? 'INTERRUPTED' : 'COMPLETED';
+}
+
+function turnOutcomeForError(error: unknown): ActivityTurnOutcome {
+  if (error instanceof PromptTimeoutError) {
+    return 'TIMED_OUT';
+  }
+  if (error instanceof DOMException && error.name === 'AbortError') {
+    return 'INTERRUPTED';
+  }
+  return 'FAILED';
+}
 
 function providerLimitMessage(stopReason: string): string | undefined {
   switch (stopReason) {
@@ -74,6 +113,7 @@ export class SessionService {
   private readonly acpPromptLimiters = new Map<string, ConcurrencyLimit>();
   /** Cross-domain bridge for workspace activity (injected by orchestration layer) */
   private workspaceBridge: SessionLifecycleWorkspaceBridge | null = null;
+  private activity: SessionActivityPort | null = null;
 
   constructor(options: SessionServiceDependencies) {
     this.eventAuthority = options.eventAuthority;
@@ -89,13 +129,29 @@ export class SessionService {
   /**
    * Configure the workspace activity bridge used while ACP prompts are running.
    */
-  configure(bridges: { workspace: SessionLifecycleWorkspaceBridge }): void {
+  configure(bridges: {
+    workspace: SessionLifecycleWorkspaceBridge;
+    activity?: SessionActivityPort;
+  }): void {
     this.workspaceBridge = bridges.workspace;
+    this.activity = bridges.activity ?? null;
+  }
+
+  /** Runs a ledger call without letting it slow down or fail prompt delivery. */
+  private recordActivity(record: (activity: SessionActivityPort) => void): void {
+    try {
+      if (this.activity) {
+        record(this.activity);
+      }
+    } catch (error) {
+      logger.debug('Activity ledger call failed', { error: toErrorMessage(error) });
+    }
   }
 
   async steerSessionMessage(
     sessionId: string,
     content: string | AgentContentItem[],
+    provenance: PromptProvenance,
     options?: AcpSteeringOptions
   ): Promise<{ outcome: 'injected' | 'promptRequired' }> {
     const generation = this.lifecycleGate.getGeneration(sessionId);
@@ -111,12 +167,24 @@ export class SessionService {
     const steering = options?.observePrompt
       ? { ...options, lifecycleGeneration: generation }
       : options;
-    return this.runtimeManager.steerSession(sessionId, prompt, ...(steering ? [steering] : []));
+    const result = await this.runtimeManager.steerSession(
+      sessionId,
+      prompt,
+      ...(steering ? [steering] : [])
+    );
+    if (result.outcome === 'injected') {
+      const workspaceId = this.acpEventProcessor.getWorkspaceId(sessionId);
+      this.recordActivity((activity) =>
+        activity.recordSteered({ sessionId, workspaceId, provenance })
+      );
+    }
+    return result;
   }
 
   async sendSessionMessage(
     sessionId: string,
     content: string | AgentContentItem[],
+    provenance: PromptProvenance,
     guard?: AcpPromptGuard
   ): Promise<void> {
     const generation = this.lifecycleGate.getGeneration(sessionId);
@@ -130,7 +198,7 @@ export class SessionService {
         typeof content === 'string'
           ? [{ type: 'text', text: content }]
           : this.toContentBlocks(content, acpClient.supportsImages());
-      return this.sendAcpMessage(sessionId, prompt, generation, guard)
+      return this.sendAcpMessage(sessionId, prompt, generation, provenance, guard)
         .then(() => undefined)
         .catch((error) => {
           if (error instanceof SessionPromptNotSentError) {
@@ -212,6 +280,7 @@ export class SessionService {
     sessionId: string,
     prompt: ContentBlock[],
     generation: number,
+    provenance: PromptProvenance,
     guard?: AcpPromptGuard
   ): Promise<string> {
     return this.withSerializedAcpPrompt(sessionId, async () => {
@@ -223,7 +292,7 @@ export class SessionService {
         await guard.check();
         guard.assertCurrent?.();
       }
-      return this.executeAcpMessage(sessionId, prompt, undefined, guard);
+      return this.executeAcpMessage(sessionId, prompt, provenance, undefined, guard);
     });
   }
 
@@ -239,7 +308,8 @@ export class SessionService {
   async sendInitialSessionMessage(
     sessionId: string,
     text: string,
-    permit: EventInitialPermit
+    permit: EventInitialPermit,
+    provenance: PromptProvenance
   ): Promise<void> {
     if (!this.eventAuthority || permit.attempt.sessionId !== sessionId) {
       throw new Error('Initial authority missing');
@@ -253,7 +323,7 @@ export class SessionService {
       ) {
         throw new Error('Initial session lifecycle changed');
       }
-      await this.executeAcpMessage(sessionId, [{ type: 'text', text }], permit);
+      await this.executeAcpMessage(sessionId, [{ type: 'text', text }], provenance, permit);
     });
   }
 
@@ -300,6 +370,7 @@ export class SessionService {
   private async executeAcpMessage(
     sessionId: string,
     prompt: ContentBlock[],
+    provenance: PromptProvenance,
     permit?: EventInitialPermit,
     guard?: AcpPromptGuard
   ): Promise<string> {
@@ -328,6 +399,11 @@ export class SessionService {
       workspaceActivityGeneration = this.workspaceBridge.markSessionRunning(workspaceId, sessionId);
     }
 
+    let activityTurn: object | null = null;
+    this.recordActivity((activity) => {
+      activityTurn = activity.beginTurn({ sessionId, workspaceId, provenance });
+    });
+
     try {
       const observed = permit
         ? this.initialObservation(sessionId, stopGeneration, permit)
@@ -340,9 +416,13 @@ export class SessionService {
         stopGeneration,
         stopReason: result.stopReason,
       });
+      this.recordActivity((activity) =>
+        activity.endTurn(activityTurn, turnOutcomeForStopReason(result.stopReason))
+      );
       return result.stopReason;
     } catch (error) {
       if (error instanceof WorkspaceInitFenceError || error instanceof SessionPromptNotSentError) {
+        this.recordActivity((activity) => activity.abandonTurn(activityTurn));
         this.abandonRejectedPrompt(sessionId, attemptKey, stopGeneration, promptHandle);
         throw error;
       }
@@ -360,6 +440,11 @@ export class SessionService {
         });
       }
       this.completeFailedPromptTurn({ sessionId, stopGeneration, attemptKey, error });
+      this.recordActivity((activity) =>
+        isTurnAlreadyInProgressError(error)
+          ? activity.abandonTurn(activityTurn)
+          : activity.endTurn(activityTurn, turnOutcomeForError(error))
+      );
       throw error;
     } finally {
       this.finishWorkspaceActivity(workspaceId, sessionId, workspaceActivityGeneration);

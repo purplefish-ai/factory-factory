@@ -770,6 +770,14 @@ export class SessionDomainService extends EventEmitter {
       );
   }
 
+  /**
+   * The transcript of a store that already exists, unsorted and uncopied, or an empty list. For
+   * read-only observers that must not create a store or pay for a sort.
+   */
+  peekTranscript(sessionId: string): readonly ChatMessage[] {
+    return this.registry.getExisting(sessionId)?.transcript ?? [];
+  }
+
   getTranscriptSnapshot(sessionId: string): ChatMessage[] {
     const store = this.registry.getOrCreate(sessionId);
     return [...store.transcript].sort(messageSort);

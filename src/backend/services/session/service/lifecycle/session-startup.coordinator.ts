@@ -1,3 +1,5 @@
+import type { PromptProvenance } from '@/shared/activity-ledger';
+import { startupPromptProvenance } from './session-startup-options';
 import type {
   SessionStartupModePreset,
   GetOrCreateSessionClientOptions,
@@ -123,6 +125,7 @@ export type SessionStartupCoordinatorDependencies = {
   sendSessionMessage: (
     sessionId: string,
     content: string,
+    provenance: PromptProvenance,
     guard?: SessionCallerGuard
   ) => Promise<void>;
   stopSession: (sessionId: string, options: StopSessionOptions) => Promise<void>;
@@ -190,6 +193,7 @@ export class SessionStartupCoordinator {
           await this.dependencies.sendSessionMessage(
             sessionId,
             initialPrompt,
+            startupPromptProvenance(sessionId, initialPrompt, options),
             ...(guard ? [guard] : [])
           );
         }

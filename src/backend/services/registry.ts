@@ -27,6 +27,9 @@ export const prismaModelNames = [
   'TerminalSession',
   'ClosedSession',
   'UserSettings',
+  'ActivityPrompt',
+  'ActivityTurn',
+  'WorkspaceActivity',
   'PeriodicTask',
   'PeriodicTaskExecution',
   'AgentDefinition',
@@ -120,6 +123,7 @@ export const serviceNames = [
   'host-metrics',
   'settings',
   'decision-log',
+  'activity',
   'periodic-task',
   'agent-definition',
   'search',
@@ -258,6 +262,11 @@ export const serviceRegistry = {
   'decision-log': {
     dependsOn: [],
     ownsModels: ['DecisionLog'],
+  },
+  activity: {
+    dependsOn: [],
+    bridgedDependsOn: ['session', 'workspace'],
+    ownsModels: ['ActivityPrompt', 'ActivityTurn', 'WorkspaceActivity'],
   },
   'periodic-task': {
     dependsOn: [],

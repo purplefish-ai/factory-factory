@@ -8,10 +8,11 @@ import type { SessionCallerGuard } from '@/backend/services/session/service/brid
 import { sessionDataService } from '@/backend/services/session/service/data/session-data.service';
 import { SessionNotificationDeliveryService } from '@/backend/services/session/service/delivery/session-notification-delivery.service';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
-import type { AgentContentItem, QueuedMessage } from '@/shared/acp-protocol';
+import type { QueuedMessage } from '@/shared/acp-protocol';
 import { deferred } from '@/test-utils/deferred';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { SessionDispatchService } from './session-dispatch.service';
+import type { SessionDispatchDependencies } from './session-dispatch.types';
 import { sendArmedWorkspaceMailBatch } from './session-mail-signal-dispatch';
 
 const fakeClient = unsafeCoerce<AcpProcessHandle>({});
@@ -22,21 +23,10 @@ function harness(
   eventAuthority?: { assertOrdinary(id: string): Promise<void> }
 ) {
   let generation = 0;
-  const sendSessionMessage = vi
-    .fn<(sessionId: string, content: string | AgentContentItem[]) => Promise<void>>()
-    .mockResolvedValue(undefined);
+  type Deps = SessionDispatchDependencies['promptService'];
+  const sendSessionMessage = vi.fn<Deps['sendSessionMessage']>().mockResolvedValue(undefined);
   const steerSessionMessage = vi
-    .fn<
-      (
-        id: string,
-        content: string | AgentContentItem[],
-        options?: {
-          preserveRuntimeOnTimeout?: boolean;
-          onLateInjected?: () => Promise<void>;
-          onLateNotInjected?: () => Promise<void>;
-        }
-      ) => Promise<{ outcome: 'injected' | 'promptRequired' }>
-    >()
+    .fn<Deps['steerSessionMessage']>()
     .mockResolvedValue({ outcome: 'injected' });
   const startup = {
     getSessionClient: vi.fn<() => AcpProcessHandle | undefined>().mockReturnValue(fakeClient),
@@ -161,6 +151,7 @@ it('steers only the owned body-free mail signal and settles its receipt separate
   expect(h.steerSessionMessage).toHaveBeenCalledExactlyOnceWith(
     'session',
     signal.text,
+    [{ origin: 'MAIL', sourceRef: signal.id, text: 'workspace mail' }],
     expect.objectContaining({
       preserveRuntimeOnTimeout: true,
     })
@@ -568,7 +559,9 @@ it('hands an idle native-steer fallback to ordinary dispatch without dropping it
   });
   const signal = sessionDomainService.peekNextMessage('session')!;
   await h.dispatcher.steerWorkspaceMailSignal('session', signal.id);
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', signal.text);
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', signal.text, [
+    { origin: 'MAIL', sourceRef: signal.id, text: 'workspace mail' },
+  ]);
   expect(h.notificationPort.settleWake).toHaveBeenCalledWith(h.wake);
 });
 
@@ -653,7 +646,7 @@ it('reconciles a late injected receipt without replaying the quarantined signal'
   await expect(h.dispatcher.steerWorkspaceMailSignal('session', signal.id)).rejects.toBeInstanceOf(
     AcpSteeringTimeoutError
   );
-  await h.steerSessionMessage.mock.calls[0]?.[2]?.onLateInjected?.();
+  await h.steerSessionMessage.mock.calls[0]?.[3]?.onLateInjected?.();
   expect(h.notificationPort.settleWake).toHaveBeenCalledExactlyOnceWith(h.wake);
   expect(h.notifications.isMailSignalQuarantined(signal.id)).toBe(false);
   h.runtimeManager.isSessionPromptInFlight.mockReturnValue(false);
@@ -680,7 +673,9 @@ it('keeps unrelated queued work available while ambiguous mail waits for explici
   sessionDomainService.enqueue('session', { ...signal, id: 'ordinary', text: 'Human task' });
   h.runtimeManager.isSessionPromptInFlight.mockReturnValue(false);
   await h.dispatcher.tryDispatchNextMessage('session');
-  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'Human task');
+  expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'Human task', [
+    { origin: 'HUMAN', sourceRef: expect.any(String), text: 'Human task' },
+  ]);
   expect(h.notifications.isMailSignalQuarantined(signal.id)).toBe(true);
 });
 
@@ -707,7 +702,7 @@ it('never lets a late native receipt consume the replacement wake after explicit
   });
   const replacement = sessionDomainService.peekNextMessage('session')!;
   h.notificationPort.settleWake.mockResolvedValueOnce(false);
-  await h.steerSessionMessage.mock.calls[0]?.[2]?.onLateInjected?.();
+  await h.steerSessionMessage.mock.calls[0]?.[3]?.onLateInjected?.();
   expect(h.notificationPort.settleWake).toHaveBeenCalledExactlyOnceWith(h.wake);
   expect(sessionDomainService.getQueueSnapshot('session')).toEqual([replacement]);
   expect(sessionDomainService.getTranscriptSnapshot('session')).not.toContainEqual(
@@ -730,7 +725,7 @@ it('records a confirmed late mail injection after stop without starting the runt
   );
   h.stop();
   h.dispatcher.resetDispatchState('session');
-  await h.steerSessionMessage.mock.calls[0]?.[2]?.onLateInjected?.();
+  await h.steerSessionMessage.mock.calls[0]?.[3]?.onLateInjected?.();
   expect(h.notificationPort.settleWake).toHaveBeenCalledExactlyOnceWith(h.wake);
   expect(sessionDomainService.getTranscriptSnapshot('session')).toContainEqual(
     expect.objectContaining({ id: signal.id, source: 'user' })
@@ -766,7 +761,7 @@ it.each(['deleted', 'replaced'] as const)(
     }
     const commit = vi.spyOn(sessionDomainService, 'commitSentUserMessage');
     const take = vi.spyOn(sessionDomainService, 'takeQueuedMessages');
-    await h.steerSessionMessage.mock.calls[0]?.[2]?.onLateInjected?.();
+    await h.steerSessionMessage.mock.calls[0]?.[3]?.onLateInjected?.();
     expect(h.notificationPort.settleWake).toHaveBeenCalledExactlyOnceWith(h.wake);
     expect(commit).not.toHaveBeenCalled();
     expect(take).not.toHaveBeenCalled();
@@ -797,7 +792,7 @@ it('recovers newer eligible mail after the late native receipt clears its prior 
     revision: 4,
     claimId: 'new-mail',
   });
-  await h.steerSessionMessage.mock.calls[0]?.[2]?.onLateInjected?.();
+  await h.steerSessionMessage.mock.calls[0]?.[3]?.onLateInjected?.();
   expect(h.sendSessionMessage).toHaveBeenCalledOnce();
   expect(h.sendSessionMessage.mock.calls[0]?.[1]).toContain('revision 4');
 });
@@ -896,7 +891,7 @@ it.each([
     } else {
       h.notificationPort.claimWake.mockResolvedValueOnce(recovered);
     }
-    const callback = h.steerSessionMessage.mock.calls[0]?.[2]?.onLateNotInjected;
+    const callback = h.steerSessionMessage.mock.calls[0]?.[3]?.onLateNotInjected;
     expect(callback).toBeTypeOf('function');
     if (state === 'disarm-error') {
       await expect(callback!()).rejects.toThrow('database unavailable');
@@ -946,7 +941,7 @@ it('waits for timeout quarantine before recovering a racing late non-injection r
     return dispatch;
   });
   let lateReceipt: Promise<void> | undefined;
-  h.steerSessionMessage.mockImplementationOnce((_id, _content, options) => {
+  h.steerSessionMessage.mockImplementationOnce((_id, _content, _provenance, options) => {
     lateReceipt = options?.onLateNotInjected?.();
     return Promise.reject(new AcpSteeringTimeoutError());
   });

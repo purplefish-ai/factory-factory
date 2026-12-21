@@ -113,7 +113,7 @@ it('releases a dispatch claim stranded by a never-settling turn on a non-WebSock
 
   enqueue('second');
   await dispatcher.tryDispatchNextMessage(SESSION_ID);
-  expect(sendSessionMessage).toHaveBeenLastCalledWith(SESSION_ID, 'second');
+  expect(sendSessionMessage).toHaveBeenLastCalledWith(SESSION_ID, 'second', expect.any(Array));
   expect(sessionDomainService.getQueueLength(SESSION_ID)).toBe(0);
 });
 
@@ -133,7 +133,7 @@ it('cancels a busy-provider retry timer on a non-WebSocket stop', async () => {
   sessionDomainService.clearQueuedWork(SESSION_ID);
   enqueue('after-stop');
   await dispatcher.tryDispatchNextMessage(SESSION_ID);
-  expect(sendSessionMessage).toHaveBeenLastCalledWith(SESSION_ID, 'after-stop');
+  expect(sendSessionMessage).toHaveBeenLastCalledWith(SESSION_ID, 'after-stop', expect.any(Array));
   await vi.runAllTimersAsync();
   expect(sendSessionMessage).toHaveBeenCalledTimes(2);
 });

@@ -335,8 +335,8 @@ const sessionStartupCoordinator = new SessionStartupCoordinator({
   runtimeExitCoordinator: sessionRuntimeExitCoordinator,
   lifecycleGate: sessionLifecycleGate,
   notificationDelivery: sessionNotificationDeliveryService,
-  sendSessionMessage: (sessionId, content, guard): Promise<void> =>
-    sessionService.sendSessionMessage(sessionId, content, ...(guard ? [guard] : [])),
+  sendSessionMessage: (sessionId, content, provenance, guard): Promise<void> =>
+    sessionService.sendSessionMessage(sessionId, content, provenance, ...(guard ? [guard] : [])),
   stopSession: (sessionId, options) =>
     sessionLifecycleServiceInstance.stopSession(sessionId, options),
 });
@@ -384,7 +384,14 @@ const initialDispatcher = new EventInitialDispatcher({
     }
     return sessionLifecycleServiceInstance.getOrCreateSessionClient(id, { eventInitial: permit });
   },
-  send: (id, text, permit) => sessionPromptCoordinator.sendInitialSessionMessage(id, text, permit),
+  send: (id, text, permit) =>
+    sessionPromptCoordinator.sendInitialSessionMessage(id, text, permit, [
+      {
+        origin: 'AUTOMATION',
+        sourceRef: `event-initial-${permit.attempt.runId}-${id}`,
+        text: 'automation initial prompt',
+      },
+    ]),
   commit: (id, message) => sessionDomainService.commitSentUserMessage(id, message),
 });
 /** Dormant owner API: orchestration supplies the durable port before launching event work. */

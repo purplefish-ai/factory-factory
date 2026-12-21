@@ -300,3 +300,18 @@ export type HumanSubmission = Prisma.HumanSubmissionModel
  * 
  */
 export type PromptAttempt = Prisma.PromptAttemptModel
+/**
+ * Model ActivityPrompt
+ * One row per origin segment of a prompt dispatched to an agent.
+ */
+export type ActivityPrompt = Prisma.ActivityPromptModel
+/**
+ * Model ActivityTurn
+ * One row per agent turn. Never holds assistant output or tool results.
+ */
+export type ActivityTurn = Prisma.ActivityTurnModel
+/**
+ * Model WorkspaceActivity
+ * Identity snapshot and facts that outlive the workspace row.
+ */
+export type WorkspaceActivity = Prisma.WorkspaceActivityModel

@@ -72,6 +72,8 @@ class WorkspaceDataService {
     workspaceDetailReadAccessor.findLinkedLinearIssueContext(id);
   readonly findPRRecoveryContext = (id: string) =>
     workspaceDetailReadAccessor.findPRRecoveryContext(id);
+  readonly findActivityIdentity = (id: string) =>
+    workspaceDetailReadAccessor.findActivityIdentity(id);
   readonly findInitStatus = (id: string) => workspaceDetailReadAccessor.findInitStatus(id);
   readonly exists = (id: string) => workspaceAccessor.exists(id);
   readonly findFixerContext = (id: string) => workspaceAccessor.findFixerContext(id);

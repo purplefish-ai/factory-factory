@@ -378,7 +378,11 @@ describe('sessionDispatchService.tryDispatchNextMessage', () => {
     const fail = vi.spyOn(sessionBackgroundDeliveryService, 'fail').mockResolvedValue();
     mockSessionService.getSessionClient.mockReturnValue({ providerSessionId: 'existing' });
     await sessionDispatchService.tryDispatchNextMessage('s1');
-    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith('s1', 'hello');
+    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith(
+      's1',
+      'hello',
+      expect.any(Array)
+    );
     expect(fail).toHaveBeenCalledWith(
       background,
       expect.objectContaining({
@@ -430,8 +434,8 @@ describe('sessionDispatchService.tryDispatchNextMessage', () => {
     try {
       await sessionDispatchService.tryDispatchNextMessage('s1');
       expect(mockSessionService.sendSessionMessage.mock.calls).toEqual([
-        ['s1', 'first batch'],
-        ['s1', 'second batch'],
+        ['s1', 'first batch', expect.any(Array)],
+        ['s1', 'second batch', expect.any(Array)],
       ]);
       expect(queue).toEqual([]);
     } finally {

@@ -415,7 +415,11 @@ describe('sessionDispatchService.tryDispatchNextMessage', () => {
 
     await sessionDispatchService.tryDispatchNextMessage('s1');
 
-    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith('s1', 'hello');
+    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith(
+      's1',
+      'hello',
+      expect.any(Array)
+    );
     expect(mockNotificationDeliveryService.acknowledgeSuccessfulDispatch).toHaveBeenCalledWith(
       'workspace-notification-notif-parent'
     );
@@ -444,7 +448,11 @@ describe('sessionDispatchService.tryDispatchNextMessage', () => {
       'workspace-notification-notif-parent'
     );
     expect(mockSessionService.sendSessionMessage).toHaveBeenCalledTimes(1);
-    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith('s1', 'hello');
+    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith(
+      's1',
+      'hello',
+      expect.any(Array)
+    );
     expect(mockNotificationDeliveryService.acknowledgeSuccessfulDispatch).toHaveBeenCalledWith(
       'm1'
     );
@@ -651,7 +659,11 @@ describe('sessionDispatchService.tryDispatchNextMessage', () => {
     expect(mockSessionService.setSessionThinkingBudget).not.toHaveBeenCalled();
     expect(mockSessionService.setSessionModel).toHaveBeenCalledWith('s1', undefined);
     expect(mockSessionService.setSessionReasoningEffort).not.toHaveBeenCalled();
-    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith('s1', 'hello');
+    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith(
+      's1',
+      'hello',
+      expect.any(Array)
+    );
     expect(mockSessionDomainService.markRunning).toHaveBeenCalledWith('s1');
     expect(mockSessionDomainService.emitDelta).toHaveBeenCalledWith(
       's1',
@@ -703,10 +715,14 @@ describe('sessionDispatchService.tryDispatchNextMessage', () => {
 
     await sessionDispatchService.tryDispatchNextMessage('s1');
 
-    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith('s1', [
-      { type: 'text', text: 'hello' },
-      { type: 'text', text: VOICE_MODE_BREVITY_INSTRUCTION },
-    ]);
+    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith(
+      's1',
+      [
+        { type: 'text', text: 'hello' },
+        { type: 'text', text: VOICE_MODE_BREVITY_INSTRUCTION },
+      ],
+      expect.any(Array)
+    );
   });
 
   it('appends the brevity instruction after attachment content for a voice-flagged message with attachments', async () => {
@@ -761,10 +777,14 @@ describe('sessionDispatchService.tryDispatchNextMessage', () => {
 
     await sessionDispatchService.tryDispatchNextMessage('s1');
 
-    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith('s1', [
-      { type: 'text', text: 'hello\n\n[Pasted content: notes.txt]\npasted data' },
-      { type: 'text', text: VOICE_MODE_BREVITY_INSTRUCTION },
-    ]);
+    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith(
+      's1',
+      [
+        { type: 'text', text: 'hello\n\n[Pasted content: notes.txt]\npasted data' },
+        { type: 'text', text: VOICE_MODE_BREVITY_INSTRUCTION },
+      ],
+      expect.any(Array)
+    );
   });
 
   it('persists dispatched user message before turn completion', async () => {
@@ -778,7 +798,11 @@ describe('sessionDispatchService.tryDispatchNextMessage', () => {
     const dispatchPromise = sessionDispatchService.tryDispatchNextMessage('s1');
 
     await sending.started;
-    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith('s1', 'hello');
+    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith(
+      's1',
+      'hello',
+      expect.any(Array)
+    );
 
     // The commit publishes its own targeted delta instead of a full snapshot.
     expect(mockSessionDomainService.commitSentUserMessageAtOrder).toHaveBeenCalledWith(
@@ -898,13 +922,22 @@ describe('sessionDispatchService.tryDispatchNextMessage', () => {
 
     const firstDispatch = sessionDispatchService.tryDispatchNextMessage('s1');
     await sending.started;
-    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith('s1', 'hello');
+    expect(mockSessionService.sendSessionMessage).toHaveBeenCalledWith(
+      's1',
+      'hello',
+      expect.any(Array)
+    );
 
     queue.push(secondQueuedMessage);
     sessionDispatchService.resetDispatchState('s1');
     await sessionDispatchService.tryDispatchNextMessage('s1');
 
-    expect(mockSessionService.sendSessionMessage).toHaveBeenNthCalledWith(2, 's1', 'after stop');
+    expect(mockSessionService.sendSessionMessage).toHaveBeenNthCalledWith(
+      2,
+      's1',
+      'after stop',
+      expect.any(Array)
+    );
 
     firstSend.resolve();
     await firstDispatch;

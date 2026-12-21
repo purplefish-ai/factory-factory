@@ -701,7 +701,7 @@ describe('SessionStartupCoordinator', () => {
       },
     });
 
-    const prompt = promptService.sendSessionMessage('session-1', 'hello');
+    const prompt = promptService.sendSessionMessage('session-1', 'hello', []);
     await promptResult.entered;
     expect(promptRuntimeManager.sendPrompt).toHaveBeenCalledOnce();
     expect(promptDomainService.getRuntimeSnapshot('session-1')).toMatchObject({
@@ -757,7 +757,7 @@ describe('SessionStartupCoordinator', () => {
     await service.startSession('session-1', { initialPrompt: 'Follow up' });
 
     expect(tryDispatchNextMessage).toHaveBeenCalledWith('session-1');
-    expect(sendSessionMessage).toHaveBeenCalledWith('session-1', 'Follow up');
+    expect(sendSessionMessage).toHaveBeenCalledWith('session-1', 'Follow up', expect.any(Array));
     const dispatchOrder = tryDispatchNextMessage.mock.invocationCallOrder[0];
     const sendOrder = sendSessionMessage.mock.invocationCallOrder[0];
     expect(dispatchOrder).toBeDefined();
@@ -773,7 +773,11 @@ describe('SessionStartupCoordinator', () => {
 
     const startResult = service.startSession('session-1').catch((error) => error);
     await pendingPrompt.entered;
-    expect(sendSessionMessage).toHaveBeenCalledWith('session-1', 'Continue with the task.');
+    expect(sendSessionMessage).toHaveBeenCalledWith(
+      'session-1',
+      'Continue with the task.',
+      expect.any(Array)
+    );
 
     await service.stopSession('session-1');
     pendingPrompt.resolve(undefined);

@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import type { EventInitialPermit } from '@/backend/services/session/service/event-agent/event-session-authority';
+import type { PromptProvenance } from '@/shared/activity-ledger';
 export type SessionStartupModePreset = 'non_interactive' | 'plan';
 
 export type GetOrCreateSessionClientOptions = {
@@ -22,3 +24,20 @@ export type StartSessionOptions = {
   initialPromptIsDefault?: boolean;
   startupModePreset?: SessionStartupModePreset;
 };
+
+export function startupPromptProvenance(
+  sessionId: string,
+  prompt: string,
+  options: StartSessionOptions | undefined
+): PromptProvenance {
+  const origin =
+    options?.initialPromptIsDefault || options?.initialPrompt === undefined ? 'SYSTEM' : 'HUMAN';
+  return [
+    {
+      origin,
+      // A start can legitimately send the same words twice, so each send gets its own reference.
+      sourceRef: `startup-${sessionId}-${randomUUID()}`,
+      text: origin === 'HUMAN' ? prompt : 'initial prompt',
+    },
+  ];
+}

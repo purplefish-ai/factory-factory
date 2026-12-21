@@ -519,6 +519,9 @@ const OWNED_SIDE_TABLES = {
     'src/backend/services/agent-definition/resources/agent-source-checkpoint.accessor.ts',
   workspacePRDedicatedSession:
     'src/backend/services/session/resources/pr-dedicated-session.accessor.ts',
+  activityPrompt: 'src/backend/services/activity/resources/activity-ledger.accessor.ts',
+  activityTurn: 'src/backend/services/activity/resources/activity-ledger.accessor.ts',
+  workspaceActivity: 'src/backend/services/activity/resources/activity-ledger.accessor.ts',
   sessionLifecycleEvent:
     'src/backend/services/session/resources/session-lifecycle-event.accessor.ts',
   sessionQuestionResponse:

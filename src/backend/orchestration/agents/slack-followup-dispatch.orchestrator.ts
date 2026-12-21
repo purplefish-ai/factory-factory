@@ -2,6 +2,7 @@ import { createLogger } from '@/backend/services/logger.service';
 import { SessionPromptNotSentError } from '@/backend/services/session';
 
 const logger = createLogger('slack-followup-dispatch');
+
 const MAX_ACTIVE_TURNS = 4;
 const RETRY_DELAY_MS = 5000;
 const DRAIN_TIMEOUT_MS = 5000;
