@@ -30,7 +30,46 @@ function row(id: string, daysIdle: number, overrides: Record<string, unknown> = 
   };
 }
 
+const emptyTotals = {
+  workspacesCreated: 0,
+  workspacesFinished: 0,
+  workspacesArchived: 0,
+  humanPrompts: 0,
+  otherPrompts: {},
+  turns: { total: 0, byOutcome: {} },
+  prsOnNewWorkspaces: 0,
+  prsMerged: 0,
+  estimatedActiveMinutes: 0,
+};
+
 function fixture() {
+  const activityReports = {
+    summary: vi.fn(async () => ({
+      timeZone: 'America/New_York',
+      window: { since: 'a', until: 'b' },
+      method: 'm',
+      days: [],
+      totals: emptyTotals,
+      workspaces: [],
+      workspacesOmitted: 0,
+      truncated: false,
+    })),
+    search: vi.fn(async (_input: unknown) => ({ page: [], nextCursor: null })),
+    patterns: vi.fn(async () => ({
+      method: 'm',
+      promptsAnalysed: 0,
+      turnsAnalysed: 0,
+      truncated: false,
+      patterns: [],
+    })),
+    readWorkspace: vi.fn(async (input: { workspaceId: string }) => ({
+      workspaceId: input.workspaceId,
+      facts: null,
+      otherPromptCounts: null,
+      items: [],
+      nextCursor: null,
+    })),
+  };
   const registry = createChiefOfStaffMcpGrants();
   const active = vi.fn(() => true);
   const runtime = { sessionId: 's', workspaceId: 'cos-ws', incarnationId: 'i', isActive: active };
@@ -56,6 +95,8 @@ function fixture() {
       chiefOfStaffMcpGrants: registry,
       projectManagementService: { list },
       workspaceQueryService: { fleetForProject },
+      userSettingsQueryService: { getTimeZone: async () => 'America/New_York' },
+      activityLedger: { reports: activityReports },
     },
   });
   const caller = (auth?: string) =>
@@ -68,7 +109,14 @@ function fixture() {
         }),
       })
     );
-  return { active, caller, fleetForProject, authorization: `Bearer ${grant.token}`, grant };
+  return {
+    active,
+    activityReports,
+    caller,
+    fleetForProject,
+    authorization: `Bearer ${grant.token}`,
+    grant,
+  };
 }
 
 describe('Chief of Staff tools transport', () => {
@@ -154,5 +202,131 @@ describe('Chief of Staff tools transport', () => {
     await expect(f.caller(f.authorization).listWorkspaces({})).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
+  });
+});
+
+type Caller = ReturnType<ReturnType<typeof fixture>['caller']>;
+
+describe('Chief of Staff activity routes', () => {
+  const window = { since: '2026-12-01', until: '2026-12-08' };
+  const calls = {
+    activitySummary: (c: Caller) => c.activitySummary(window),
+    searchActivity: (c: Caller) => c.searchActivity({ query: 'deploy' }),
+    findPatterns: (c: Caller) => c.findPatterns(window),
+    readWorkspaceActivity: (c: Caller) => c.readWorkspaceActivity({ workspaceId: 'w1' }),
+  } as const;
+
+  it.each(Object.keys(calls) as (keyof typeof calls)[])(
+    '%s needs a live Chief of Staff grant',
+    async (name) => {
+      const f = fixture();
+      await expect(calls[name](f.caller())).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+      const prOnly = createWorkspacePrMcpGrants().prepare({
+        sessionId: 'x',
+        workspaceId: 'y',
+        incarnationId: 'z',
+        isActive: () => true,
+      });
+      await expect(calls[name](f.caller(`Bearer ${prOnly.token}`))).rejects.toMatchObject({
+        code: 'UNAUTHORIZED',
+      });
+      f.active.mockReturnValue(false);
+      await expect(calls[name](f.caller(f.authorization))).rejects.toMatchObject({
+        code: 'UNAUTHORIZED',
+      });
+      f.grant.revoke();
+      f.active.mockReturnValue(true);
+      await expect(calls[name](f.caller(f.authorization))).rejects.toMatchObject({
+        code: 'UNAUTHORIZED',
+      });
+      for (const fn of Object.values(f.activityReports)) {
+        expect(fn).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it('resolves the window in the user time zone and gives the summary live workspaces', async () => {
+    const f = fixture();
+    await f.caller(f.authorization).activitySummary(window);
+    const [call] = f.activityReports.summary.mock.calls[0] as unknown as [
+      { window: { start: number; end: number }; timeZone: string; live: { workspaceId: string }[] },
+    ];
+    expect(call.timeZone).toBe('America/New_York');
+    expect(new Date(call.window.start).toISOString()).toBe('2026-12-01T05:00:00.000Z');
+    expect(new Date(call.window.end).toISOString()).toBe('2026-12-08T05:00:00.000Z');
+    expect(call.live.map((workspace) => workspace.workspaceId).sort()).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+    ]);
+  });
+
+  it('rejects an inverted or oversized window', async () => {
+    const f = fixture();
+    const caller = f.caller(f.authorization);
+    await expect(
+      caller.activitySummary({ since: '2026-12-08', until: '2026-12-01' })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      caller.findPatterns({ since: '2026-01-01', until: '2026-12-01' })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('rejects an invalid search window and bounds the page size', async () => {
+    const f = fixture();
+    const caller = f.caller(f.authorization);
+    await expect(
+      caller.searchActivity({ query: 'deploy', since: '2026-12-08', until: '2026-12-01' })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(caller.searchActivity({ query: 'deploy', limit: 500 })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await expect(
+      caller.readWorkspaceActivity({ workspaceId: 'w', limit: 500 })
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+  });
+
+  it('searches only the last 92 days when no start is given, and says so', async () => {
+    const f = fixture();
+    const result = await f.caller(f.authorization).searchActivity({ query: 'deploy' });
+    const [call] = f.activityReports.search.mock.calls[0] as unknown as [
+      { window: { start: number; end: number | null } },
+    ];
+    expect(Date.now() - call.window.start).toBeGreaterThan(91 * DAY);
+    expect(Date.now() - call.window.start).toBeLessThan(93 * DAY);
+    expect(result.searchedSince).toBe(new Date(call.window.start).toISOString());
+    expect(result.note).toMatch(/92 days before now/);
+
+    await f.caller(f.authorization).searchActivity({ query: 'deploy', since: '2026-01-01' });
+    const [second] = f.activityReports.search.mock.calls[1] as unknown as [
+      { window: { start: number } },
+    ];
+    expect(second.window.start).toBe(Date.parse('2026-01-01T05:00:00Z'));
+  });
+
+  it('leaves the Chief of Staff project out of every ledger read', async () => {
+    const f = fixture();
+    const caller = f.caller(f.authorization);
+    await caller.activitySummary(window);
+    await caller.searchActivity({ query: 'deploy' });
+    await caller.findPatterns(window);
+    await caller.readWorkspaceActivity({ workspaceId: 'w1' });
+    for (const fn of [
+      f.activityReports.summary,
+      f.activityReports.search,
+      f.activityReports.patterns,
+      f.activityReports.readWorkspace,
+    ]) {
+      expect(fn).toHaveBeenCalledWith(expect.objectContaining({ exclude: ['cos'] }));
+    }
+  });
+
+  it('does not offer the Chief of Staff project as work', async () => {
+    const f = fixture();
+    await f.caller(f.authorization).searchActivity({ query: 'deploy' });
+    expect(f.fleetForProject).not.toHaveBeenCalledWith('cos');
   });
 });

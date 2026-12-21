@@ -445,6 +445,7 @@ export const ModelName = {
   PromptAuthority: 'PromptAuthority',
   HumanSubmission: 'HumanSubmission',
   PromptAttempt: 'PromptAttempt',
+  SeededTask: 'SeededTask',
   ActivityPrompt: 'ActivityPrompt',
   ActivityTurn: 'ActivityTurn',
   WorkspaceActivity: 'WorkspaceActivity'
@@ -463,7 +464,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "claudeAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentBatch" | "agentBatchEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin" | "promptAuthority" | "humanSubmission" | "promptAttempt" | "activityPrompt" | "activityTurn" | "workspaceActivity"
+    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "claudeAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentBatch" | "agentBatchEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin" | "promptAuthority" | "humanSubmission" | "promptAttempt" | "seededTask" | "activityPrompt" | "activityTurn" | "workspaceActivity"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -4019,6 +4020,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    SeededTask: {
+      payload: Prisma.$SeededTaskPayload<ExtArgs>
+      fields: Prisma.SeededTaskFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SeededTaskFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeededTaskPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SeededTaskFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeededTaskPayload>
+        }
+        findFirst: {
+          args: Prisma.SeededTaskFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeededTaskPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SeededTaskFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeededTaskPayload>
+        }
+        findMany: {
+          args: Prisma.SeededTaskFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeededTaskPayload>[]
+        }
+        create: {
+          args: Prisma.SeededTaskCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeededTaskPayload>
+        }
+        createMany: {
+          args: Prisma.SeededTaskCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SeededTaskCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeededTaskPayload>[]
+        }
+        delete: {
+          args: Prisma.SeededTaskDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeededTaskPayload>
+        }
+        update: {
+          args: Prisma.SeededTaskUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeededTaskPayload>
+        }
+        deleteMany: {
+          args: Prisma.SeededTaskDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SeededTaskUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SeededTaskUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeededTaskPayload>[]
+        }
+        upsert: {
+          args: Prisma.SeededTaskUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeededTaskPayload>
+        }
+        aggregate: {
+          args: Prisma.SeededTaskAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSeededTask>
+        }
+        groupBy: {
+          args: Prisma.SeededTaskGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SeededTaskGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SeededTaskCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SeededTaskCountAggregateOutputType> | number
+        }
+      }
+    }
     ActivityPrompt: {
       payload: Prisma.$ActivityPromptPayload<ExtArgs>
       fields: Prisma.ActivityPromptFieldRefs
@@ -5182,6 +5257,14 @@ export const PromptAttemptScalarFieldEnum = {
 export type PromptAttemptScalarFieldEnum = (typeof PromptAttemptScalarFieldEnum)[keyof typeof PromptAttemptScalarFieldEnum]
 
 
+export const SeededTaskScalarFieldEnum = {
+  projectId: 'projectId',
+  seededAt: 'seededAt'
+} as const
+
+export type SeededTaskScalarFieldEnum = (typeof SeededTaskScalarFieldEnum)[keyof typeof SeededTaskScalarFieldEnum]
+
+
 export const ActivityPromptScalarFieldEnum = {
   id: 'id',
   sessionId: 'sessionId',
@@ -5729,6 +5812,7 @@ export type GlobalOmitConfig = {
   promptAuthority?: Prisma.PromptAuthorityOmit
   humanSubmission?: Prisma.HumanSubmissionOmit
   promptAttempt?: Prisma.PromptAttemptOmit
+  seededTask?: Prisma.SeededTaskOmit
   activityPrompt?: Prisma.ActivityPromptOmit
   activityTurn?: Prisma.ActivityTurnOmit
   workspaceActivity?: Prisma.WorkspaceActivityOmit

@@ -99,6 +99,7 @@ export const ModelName = {
   PromptAuthority: 'PromptAuthority',
   HumanSubmission: 'HumanSubmission',
   PromptAttempt: 'PromptAttempt',
+  SeededTask: 'SeededTask',
   ActivityPrompt: 'ActivityPrompt',
   ActivityTurn: 'ActivityTurn',
   WorkspaceActivity: 'WorkspaceActivity'
@@ -1020,6 +1021,14 @@ export const PromptAttemptScalarFieldEnum = {
 } as const
 
 export type PromptAttemptScalarFieldEnum = (typeof PromptAttemptScalarFieldEnum)[keyof typeof PromptAttemptScalarFieldEnum]
+
+
+export const SeededTaskScalarFieldEnum = {
+  projectId: 'projectId',
+  seededAt: 'seededAt'
+} as const
+
+export type SeededTaskScalarFieldEnum = (typeof SeededTaskScalarFieldEnum)[keyof typeof SeededTaskScalarFieldEnum]
 
 
 export const ActivityPromptScalarFieldEnum = {

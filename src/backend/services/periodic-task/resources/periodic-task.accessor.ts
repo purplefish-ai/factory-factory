@@ -414,6 +414,8 @@ function buildDispatchedTaskData(task: PeriodicTask, dispatchedAt: Date) {
 
 interface CreatePeriodicTaskInput {
   runOnCreate?: boolean;
+  /** Defaults to true. A task created disabled never runs until someone enables it. */
+  isEnabled?: boolean;
   projectId: string;
   name: string;
   prompt: string;
@@ -497,34 +499,62 @@ function buildScheduleUpdate(
 
 // ─── Accessor ───────────────────────────────────────────────────────────────
 
+function periodicTaskCreateData(input: CreatePeriodicTaskInput, now: Date) {
+  const scheduledDayOfMonth =
+    input.cadence === 'MONTHLY' ? getDayOfMonth(now, input.timezone) : null;
+  return {
+    projectId: input.projectId,
+    name: input.name,
+    prompt: input.prompt,
+    cadence: input.cadence,
+    scheduledTime: input.scheduledTime ?? null,
+    timezone: input.timezone ?? null,
+    scheduledDayOfMonth,
+    isEnabled: input.isEnabled ?? true,
+    nextRunAt:
+      input.runOnCreate === false
+        ? computeFirstRunAfter(
+            input.cadence,
+            now,
+            input.scheduledTime ?? null,
+            input.timezone ?? null,
+            scheduledDayOfMonth
+          )
+        : now,
+  };
+}
+
 export const periodicTaskAccessor = {
   computeNextRunAt,
 
   async create(input: CreatePeriodicTaskInput): Promise<PeriodicTask> {
-    const now = new Date();
-    const scheduledDayOfMonth =
-      input.cadence === 'MONTHLY' ? getDayOfMonth(now, input.timezone) : null;
+    return await prisma.periodicTask.create({ data: periodicTaskCreateData(input, new Date()) });
+  },
 
-    return await prisma.periodicTask.create({
-      data: {
-        projectId: input.projectId,
-        name: input.name,
-        prompt: input.prompt,
-        cadence: input.cadence,
-        scheduledTime: input.scheduledTime ?? null,
-        timezone: input.timezone ?? null,
-        scheduledDayOfMonth,
-        nextRunAt:
-          input.runOnCreate === false
-            ? computeFirstRunAfter(
-                input.cadence,
-                now,
-                input.scheduledTime ?? null,
-                input.timezone ?? null,
-                scheduledDayOfMonth
-              )
-            : now,
-      },
+  /**
+   * Creates the task unless the project's `SeededTask` marker says it was created before. The marker and the
+   * task are written in one transaction, so a crash leaves neither and a later start retries.
+   * Returns whether this call created it.
+   */
+  async createOnceForProject(input: CreatePeriodicTaskInput): Promise<boolean> {
+    return await prisma.$transaction(async (transaction) => {
+      const marker = await transaction.seededTask.findUnique({
+        where: { projectId: input.projectId },
+      });
+      if (marker) {
+        return false;
+      }
+      await transaction.seededTask.create({ data: { projectId: input.projectId } });
+      // A task of this name made before the marker existed counts as the seeded one.
+      const existing = await transaction.periodicTask.findFirst({
+        where: { projectId: input.projectId, name: input.name },
+        select: { id: true },
+      });
+      if (existing) {
+        return false;
+      }
+      await transaction.periodicTask.create({ data: periodicTaskCreateData(input, new Date()) });
+      return true;
     });
   },
 

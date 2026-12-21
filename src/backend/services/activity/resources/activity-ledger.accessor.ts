@@ -1,4 +1,5 @@
 import { prisma } from '@/backend/db';
+import { ACTIVITY_CLEARED_MARKER_ID } from '@/shared/activity-ledger';
 import type { Prisma } from '@prisma-gen/client';
 
 /**
@@ -46,6 +47,21 @@ export interface WorkspaceActivityRow {
 }
 
 type Client = Prisma.TransactionClient | typeof prisma;
+
+/** Rows of the projects to leave out, such as the Chief of Staff's own. */
+const notIn = (exclude: string[] | undefined) =>
+  exclude && exclude.length > 0 ? { projectId: { notIn: exclude } } : {};
+/** One `projectId` condition, so a named project and the exclusions both apply. */
+const projectScope = (projectId: string | undefined, exclude: string[] | undefined) => {
+  if (projectId === undefined) {
+    return notIn(exclude);
+  }
+  return exclude && exclude.length > 0
+    ? { projectId: { equals: projectId, notIn: exclude } }
+    : { projectId };
+};
+/** The reserved cleared-marker row is not a workspace. */
+const realWorkspaces = { workspaceId: { not: ACTIVITY_CLEARED_MARKER_ID } };
 
 export const activityLedgerAccessor = {
   /** Idempotent on (sessionId, origin, sourceRef): the first row wins. Says whether this call inserted it. */
@@ -210,5 +226,255 @@ export const activityLedgerAccessor = {
 
   findWorkspaceActivity(workspaceId: string) {
     return prisma.workspaceActivity.findUnique({ where: { workspaceId } });
+  },
+  /** Prompt facts without text, newest first, for counting and active-time estimates. */
+  promptMetaInWindow(where: {
+    since: Date;
+    until: Date;
+    projectId?: string;
+    exclude?: string[];
+    limit: number;
+  }) {
+    return prisma.activityPrompt.findMany({
+      where: {
+        createdAt: { gte: where.since, lt: where.until },
+        ...projectScope(where.projectId, where.exclude),
+      },
+      select: { id: true, workspaceId: true, projectId: true, origin: true, createdAt: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: where.limit,
+    });
+  },
+
+  /** The newest HUMAN prompts in the window, with text, for clustering. */
+  humanPromptsInWindow(where: {
+    since: Date;
+    until: Date;
+    projectId?: string;
+    exclude?: string[];
+    limit: number;
+  }) {
+    return prisma.activityPrompt.findMany({
+      where: {
+        origin: 'HUMAN',
+        createdAt: { gte: where.since, lt: where.until },
+        ...projectScope(where.projectId, where.exclude),
+      },
+      select: { id: true, workspaceId: true, projectId: true, createdAt: true, text: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: where.limit,
+    });
+  },
+
+  turnsInWindow(where: {
+    since: Date;
+    until: Date;
+    projectId?: string;
+    exclude?: string[];
+    limit: number;
+  }) {
+    return prisma.activityTurn.findMany({
+      where: {
+        startedAt: { gte: where.since, lt: where.until },
+        ...projectScope(where.projectId, where.exclude),
+      },
+      select: {
+        id: true,
+        workspaceId: true,
+        projectId: true,
+        startedAt: true,
+        endedAt: true,
+        outcome: true,
+        promptIds: true,
+        commandSigs: true,
+        interventions: true,
+      },
+      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      take: where.limit,
+    });
+  },
+
+  /** Turn facts the summary counts; leaves out the JSON columns. */
+  turnOutcomesInWindow(where: {
+    since: Date;
+    until: Date;
+    projectId?: string;
+    exclude?: string[];
+    limit: number;
+  }) {
+    return prisma.activityTurn.findMany({
+      where: {
+        startedAt: { gte: where.since, lt: where.until },
+        ...projectScope(where.projectId, where.exclude),
+      },
+      select: { projectId: true, startedAt: true, outcome: true },
+      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      take: where.limit,
+    });
+  },
+
+  /** The earliest HUMAN prompt of each workspace, whenever it was sent. */
+  async firstHumanPrompts(workspaceIds: string[]): Promise<Map<string, string>> {
+    const first = new Map<string, string>();
+    await Promise.all(
+      workspaceIds.map(async (workspaceId) => {
+        const row = await prisma.activityPrompt.findFirst({
+          where: { workspaceId, origin: 'HUMAN' },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { text: true },
+        });
+        if (row) {
+          first.set(workspaceId, row.text);
+        }
+      })
+    );
+    return first;
+  },
+
+  /** Snapshots of workspaces created or archived in the window. */
+  workspaceActivityInWindow(where: {
+    since: Date;
+    until: Date;
+    projectId?: string;
+    exclude?: string[];
+    limit: number;
+  }) {
+    return prisma.workspaceActivity.findMany({
+      where: {
+        OR: [
+          { createdAt: { gte: where.since, lt: where.until } },
+          { archivedAt: { gte: where.since, lt: where.until } },
+        ],
+        ...realWorkspaces,
+        ...projectScope(where.projectId, where.exclude),
+      },
+      orderBy: { workspaceId: 'asc' },
+      take: where.limit,
+    });
+  },
+
+  workspaceActivityByIds(workspaceIds: string[]) {
+    return prisma.workspaceActivity.findMany({
+      where: {
+        workspaceId: { in: workspaceIds.filter((id) => id !== ACTIVITY_CLEARED_MARKER_ID) },
+      },
+    });
+  },
+
+  /** Snapshots whose name contains the text, newest first, strictly after the keyset cursor. */
+  workspaceActivityNameMatches(where: {
+    text: string;
+    since?: Date;
+    until?: Date;
+    projectId?: string;
+    exclude?: string[];
+    before?: { at: Date; id: string };
+    limit: number;
+  }) {
+    return prisma.workspaceActivity.findMany({
+      where: {
+        name: { contains: where.text },
+        ...realWorkspaces,
+        ...projectScope(where.projectId, where.exclude),
+        ...(where.since || where.until ? { createdAt: { gte: where.since, lt: where.until } } : {}),
+        ...(where.before
+          ? {
+              OR: [
+                { createdAt: { lt: where.before.at } },
+                { createdAt: where.before.at, workspaceId: { lt: where.before.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { workspaceId: 'desc' }],
+      take: where.limit,
+    });
+  },
+
+  /** HUMAN prompts containing the text, newest first, strictly after the keyset cursor. */
+  searchHumanPrompts(where: {
+    text: string;
+    since?: Date;
+    until?: Date;
+    projectId?: string;
+    exclude?: string[];
+    before?: { at: Date; id: string };
+    limit: number;
+  }) {
+    const range = { gte: where.since, lt: where.until };
+    return prisma.activityPrompt.findMany({
+      where: {
+        origin: 'HUMAN',
+        text: { contains: where.text },
+        ...projectScope(where.projectId, where.exclude),
+        ...(where.since || where.until ? { createdAt: range } : {}),
+        ...(where.before
+          ? {
+              OR: [
+                { createdAt: { lt: where.before.at } },
+                { createdAt: where.before.at, id: { lt: where.before.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: where.limit,
+    });
+  },
+
+  /** One workspace's HUMAN prompts after the keyset cursor, oldest first. */
+  workspaceHumanPromptsAfter(
+    workspaceId: string,
+    after: { at: Date; id: string } | null,
+    limit: number,
+    exclude?: string[]
+  ) {
+    return prisma.activityPrompt.findMany({
+      where: {
+        workspaceId,
+        origin: 'HUMAN',
+        ...notIn(exclude),
+        ...(after
+          ? {
+              OR: [{ createdAt: { gt: after.at } }, { createdAt: after.at, id: { gt: after.id } }],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+  },
+
+  workspaceTurnsAfter(
+    workspaceId: string,
+    after: { at: Date; id: string } | null,
+    limit: number,
+    exclude?: string[]
+  ) {
+    return prisma.activityTurn.findMany({
+      where: {
+        workspaceId,
+        ...notIn(exclude),
+        ...(after
+          ? {
+              OR: [{ startedAt: { gt: after.at } }, { startedAt: after.at, id: { gt: after.id } }],
+            }
+          : {}),
+      },
+      orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+  },
+
+  async otherPromptCounts(
+    workspaceId: string,
+    exclude?: string[]
+  ): Promise<Record<string, number>> {
+    const groups = await prisma.activityPrompt.groupBy({
+      by: ['origin'],
+      where: { workspaceId, origin: { not: 'HUMAN' }, ...notIn(exclude) },
+      _count: { _all: true },
+    });
+    return Object.fromEntries(groups.map((group) => [group.origin, group._count._all]));
   },
 };

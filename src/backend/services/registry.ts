@@ -31,6 +31,7 @@ export const prismaModelNames = [
   'ActivityTurn',
   'WorkspaceActivity',
   'PeriodicTask',
+  'SeededTask',
   'PeriodicTaskExecution',
   'AgentDefinition',
   'AgentConnection',
@@ -271,6 +272,6 @@ export const serviceRegistry = {
   'periodic-task': {
     dependsOn: [],
     bridgedDependsOn: ['workspace', 'session'],
-    ownsModels: ['PeriodicTask', 'PeriodicTaskExecution'],
+    ownsModels: ['PeriodicTask', 'PeriodicTaskExecution', 'SeededTask'],
   },
 } as const satisfies Record<ServiceName, ServiceDefinition>;

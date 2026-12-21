@@ -51,3 +51,9 @@ export interface PrFact {
   url: string;
   state: string;
 }
+
+/**
+ * A reserved `WorkspaceActivity` row that records when history was last cleared. It is not a
+ * workspace, so every read of workspace facts skips it.
+ */
+export const ACTIVITY_CLEARED_MARKER_ID = 'activity-ledger:cleared';
