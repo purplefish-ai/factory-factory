@@ -26,3 +26,13 @@ it('tolerates blocked storage', () => {
     })
   ).toBeNull();
 });
+it('prefers the first code project over the pinned Chief of Staff when nothing is saved', () => {
+  const listed = [
+    { slug: 'chief-of-staff', kind: 'CHIEF_OF_STAFF' },
+    { slug: 'alpha', kind: 'CODE' },
+  ];
+  expect(resolveSelectedProjectSlug(listed)).toBe('alpha');
+  expect(resolveSelectedProjectSlug([listed[0]!])).toBe('chief-of-staff');
+  localStorage.setItem(SELECTED_PROJECT_KEY, 'chief-of-staff');
+  expect(resolveSelectedProjectSlug(listed)).toBe('chief-of-staff');
+});

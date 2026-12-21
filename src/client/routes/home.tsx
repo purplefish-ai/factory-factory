@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { Loading } from '@/client/components/loading';
 import { useProjectList } from '@/client/data/project-queries';
+import { hasNoCodeProjects } from '@/client/lib/project-kind';
 import { resolveSelectedProjectSlug } from '@/client/lib/project-selection';
 
 // Redirect root to project-scoped page
@@ -20,7 +21,7 @@ export default function HomePage() {
       return;
     }
 
-    if (projects && projects.length > 0) {
+    if (projects && projects.length > 0 && !hasNoCodeProjects(projects)) {
       // Restore a saved project only if it still belongs to the active list.
       const slug = resolveSelectedProjectSlug(projects);
       if (!slug) {

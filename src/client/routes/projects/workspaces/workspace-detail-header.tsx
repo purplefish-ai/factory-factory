@@ -17,6 +17,7 @@ import {
 } from '@/client/features/workspace';
 import { ProjectHeaderNavigation } from '@/client/layouts/app-shell/project-header';
 import { runInBackground } from '@/client/lib/background-task';
+import { isChiefOfStaffKind } from '@/client/lib/project-kind';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useWorkspaceProjectNavigation } from './use-workspace-project-navigation';
 import {
@@ -82,6 +83,10 @@ export function WorkspaceDetailHeaderSlot({
   const { slug, projects } = useWorkspaceProjectNavigation();
   const routeProject = useProjectBySlug(slug);
   const boardCounts = useProjectBoardCounts(workspace.projectId);
+  // The Chief of Staff repository is private and local: no PRs, issues or remote.
+  const isChiefOfStaff = isChiefOfStaffKind(
+    (routeProject.data ?? projects?.find((candidate) => candidate.slug === slug))?.kind
+  );
 
   const isArchived = workspace.status === 'ARCHIVED' || workspace.status === 'ARCHIVING';
   const hasFamily = Boolean(workspace.parentWorkspace || workspace.childWorkspaceCount);
@@ -163,9 +168,11 @@ export function WorkspaceDetailHeaderSlot({
           />
         )}
         <div className="hidden @[72rem]/header:flex shrink-0 items-center gap-2">
-          <div data-header-inline="issue" className="flex">
-            <WorkspaceIssueLink workspace={workspace} />
-          </div>
+          {isChiefOfStaff ? null : (
+            <div data-header-inline="issue" className="flex">
+              <WorkspaceIssueLink workspace={workspace} />
+            </div>
+          )}
           <RunScriptPortBadge workspaceId={workspaceId} />
         </div>
       </HeaderLeftExtraSlot>
@@ -174,11 +181,15 @@ export function WorkspaceDetailHeaderSlot({
           {!isMobile && attentionChatId && (
             <MarkAttentionDone workspace={workspace} chat={attentionChatId} />
           )}
-          <RunScriptButton workspaceId={workspaceId} />
-          <div data-header-inline="create-pr" className="hidden @[48rem]/header:flex">
-            {prAction(false)}
-          </div>
-          <WorkspacePrChip workspace={workspace} workspaceId={workspaceId} />
+          {isChiefOfStaff ? null : <RunScriptButton workspaceId={workspaceId} />}
+          {isChiefOfStaff ? null : (
+            <>
+              <div data-header-inline="create-pr" className="hidden @[48rem]/header:flex">
+                {prAction(false)}
+              </div>
+              <WorkspacePrChip workspace={workspace} workspaceId={workspaceId} />
+            </>
+          )}
           <WorkspaceHeaderOverflowMenu
             isArchived={isArchived}
             workspace={workspace}
@@ -193,8 +204,8 @@ export function WorkspaceDetailHeaderSlot({
                 {isMobile && attentionChatId && (
                   <MarkAttentionDone workspace={workspace} chat={attentionChatId} variant="menu" />
                 )}
-                {!isInline('create-pr') && prAction(true)}
-                {!isInline('issue') && (
+                {!(isChiefOfStaff || isInline('create-pr')) && prAction(true)}
+                {!(isChiefOfStaff || isInline('issue')) && (
                   <WorkspaceIssueLink workspace={workspace} renderAsMenuItem />
                 )}
               </>

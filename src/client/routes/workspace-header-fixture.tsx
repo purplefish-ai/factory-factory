@@ -93,9 +93,12 @@ const navigation: AppNavigationData = {
 };
 function FixtureNavigation({
   projectsError,
+  listedKind,
   children,
 }: {
   projectsError: boolean;
+  /** When set, the project list names the fixture project with this kind. */
+  listedKind?: string;
   children: ReactNode;
 }) {
   const [retryCount, setRetryCount] = useState(0);
@@ -104,6 +107,13 @@ function FixtureNavigation({
     <AppNavigationDataProvider
       value={{
         ...navigation,
+        ...(listedKind
+          ? {
+              projects: [
+                { ...project, kind: listedKind },
+              ] as unknown as AppNavigationData['projects'],
+            }
+          : {}),
         projectsError:
           projectsError && retryCount === 0
             ? TRPCClientError.from(new Error('Project refresh unavailable'))
@@ -165,8 +175,19 @@ export function WorkspaceHeaderFixture({
   variant: storyVariant,
   projectsError = false,
   pendingActions = false,
-}: { variant?: string; projectsError?: boolean; pendingActions?: boolean } = {}) {
+  chiefOfStaff = false,
+  projectPending = false,
+}: {
+  variant?: string;
+  projectsError?: boolean;
+  pendingActions?: boolean;
+  /** The workspace belongs to the built-in Chief of Staff project. */
+  chiefOfStaff?: boolean;
+  /** The route project's own query never answers; the project list still names its kind. */
+  projectPending?: boolean;
+} = {}) {
   const [params] = useSearchParams();
+  const chiefOfStaffRef = useRef(chiefOfStaff);
   const pendingActionsRef = useRef(pendingActions);
   useEffect(() => {
     pendingActionsRef.current = pendingActions;
@@ -194,9 +215,16 @@ export function WorkspaceHeaderFixture({
               const data = (() => {
                 switch (op.path) {
                   case 'project.getBySlug':
-                    return project;
+                    if (projectPending) {
+                      return new Promise(() => undefined);
+                    }
+                    return chiefOfStaffRef.current
+                      ? { ...project, kind: 'CHIEF_OF_STAFF' }
+                      : project;
                   case 'project.getById':
-                    return { ...project, githubOwner: 'example', githubRepo: 'repo' };
+                    return chiefOfStaffRef.current
+                      ? { ...project, githubOwner: null, githubRepo: null }
+                      : { ...project, githubOwner: 'example', githubRepo: 'repo' };
                   case 'workspace.getRunScriptStatus':
                     return {
                       hasRunScript: true,
@@ -248,11 +276,21 @@ export function WorkspaceHeaderFixture({
       ],
     })
   );
+  useEffect(() => {
+    // The route project's kind decides the header; refetch when the story switches it.
+    if (chiefOfStaffRef.current !== chiefOfStaff) {
+      chiefOfStaffRef.current = chiefOfStaff;
+      void queryClient.invalidateQueries();
+    }
+  }, [chiefOfStaff, queryClient]);
   useEffect(() => () => queryClient.clear(), [queryClient]);
   return (
     <trpc.Provider client={client} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
-        <FixtureNavigation projectsError={projectsError || params.get('projectsError') === '1'}>
+        <FixtureNavigation
+          projectsError={projectsError || params.get('projectsError') === '1'}
+          listedKind={chiefOfStaff && projectPending ? 'CHIEF_OF_STAFF' : undefined}
+        >
           <SidebarProvider className="h-dvh min-h-0 w-full flex-col">
             <TooltipProvider>
               <AppHeaderProvider>

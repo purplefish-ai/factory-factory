@@ -262,7 +262,7 @@ it('loads menu counts on demand and hides cached counts after a failed refresh',
     await act(render);
     expect(menuCounts.input).toEqual([
       { isArchived: false, includeBoardCounts: true },
-      { enabled: false },
+      { enabled: false, select: expect.any(Function) },
     ]);
     expect(menuCounts.refetch).not.toHaveBeenCalled();
     expect(container.querySelector('output')?.textContent).toBe('None');

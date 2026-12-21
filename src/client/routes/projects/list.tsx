@@ -1,4 +1,5 @@
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive';
+import { BriefcaseIcon } from '@phosphor-icons/react/dist/csr/Briefcase';
 import { FolderIcon } from '@phosphor-icons/react/dist/csr/Folder';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useState } from 'react';
@@ -16,6 +17,7 @@ import { POLL_INTERVAL_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { ProjectSettingsDialog } from '@/client/features/project/project-settings-dialog';
 import { runInBackground } from '@/client/lib/background-task';
+import { isChiefOfStaffKind } from '@/client/lib/project-kind';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,6 +30,24 @@ import {
 } from '@/components/ui/table';
 import { useIsMobile } from '@/hooks/use-mobile';
 
+/** The built-in project: no repository path to show, settings to edit or archive action. */
+function ChiefOfStaffRepoBadge() {
+  return (
+    <Badge variant="secondary" className="max-w-full truncate text-xs">
+      Built in · private repository
+    </Badge>
+  );
+}
+
+function ProjectName({ name, isChiefOfStaff }: { name: string; isChiefOfStaff: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {isChiefOfStaff ? <BriefcaseIcon aria-hidden className="size-4 shrink-0" /> : null}
+      {name}
+    </span>
+  );
+}
+
 function ProjectActions({
   projectId,
   projectName,
@@ -35,6 +55,7 @@ function ProjectActions({
   startupScriptPath,
   archivePending,
   onArchive,
+  isChiefOfStaff,
 }: {
   projectId: string;
   projectName: string;
@@ -42,7 +63,11 @@ function ProjectActions({
   startupScriptPath: string | null;
   archivePending: boolean;
   onArchive: () => void;
+  isChiefOfStaff: boolean;
 }) {
+  if (isChiefOfStaff) {
+    return null;
+  }
   return (
     <div className="flex items-center gap-1">
       <ProjectSettingsDialog
@@ -148,19 +173,27 @@ export default function ProjectsListPage() {
                       className="block min-w-0 rounded-sm focus-ring focus-visible:ring-offset-2"
                     >
                       <div className="font-medium text-foreground truncate hover:text-primary">
-                        {project.name}
+                        <ProjectName
+                          name={project.name}
+                          isChiefOfStaff={isChiefOfStaffKind(project.kind)}
+                        />
                       </div>
                       <div className="text-sm text-muted-foreground truncate">{project.slug}</div>
                     </Link>
-                    <Badge variant="secondary" className="max-w-full truncate font-mono text-xs">
-                      {project.repoPath}
-                    </Badge>
+                    {isChiefOfStaffKind(project.kind) ? (
+                      <ChiefOfStaffRepoBadge />
+                    ) : (
+                      <Badge variant="secondary" className="max-w-full truncate font-mono text-xs">
+                        {project.repoPath}
+                      </Badge>
+                    )}
                   </div>
                   <ProjectActions
                     projectId={project.id}
                     projectName={project.name}
                     startupScriptCommand={project.startupScriptCommand}
                     startupScriptPath={project.startupScriptPath}
+                    isChiefOfStaff={isChiefOfStaffKind(project.kind)}
                     archivePending={isArchivingProject(project.id)}
                     onArchive={() => {
                       setProjectToArchive(project.id);
@@ -169,7 +202,9 @@ export default function ProjectsListPage() {
                   />
                 </div>
                 <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="truncate">Branch: {project.defaultBranch}</span>
+                  {isChiefOfStaffKind(project.kind) ? null : (
+                    <span className="truncate">Branch: {project.defaultBranch}</span>
+                  )}
                   <span>
                     Workspaces:{' '}
                     {'_count' in project
@@ -196,17 +231,26 @@ export default function ProjectsListPage() {
                 <TableRow key={project.id}>
                   <TableCell>
                     <div>
-                      <div className="font-medium text-foreground">{project.name}</div>
+                      <div className="font-medium text-foreground">
+                        <ProjectName
+                          name={project.name}
+                          isChiefOfStaff={isChiefOfStaffKind(project.kind)}
+                        />
+                      </div>
                       <div className="text-sm text-muted-foreground">{project.slug}</div>
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="secondary" className="font-mono text-xs">
-                      {project.repoPath}
-                    </Badge>
+                    {isChiefOfStaffKind(project.kind) ? (
+                      <ChiefOfStaffRepoBadge />
+                    ) : (
+                      <Badge variant="secondary" className="font-mono text-xs">
+                        {project.repoPath}
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {project.defaultBranch}
+                    {isChiefOfStaffKind(project.kind) ? '–' : project.defaultBranch}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
                     {'_count' in project
@@ -219,6 +263,7 @@ export default function ProjectsListPage() {
                       projectName={project.name}
                       startupScriptCommand={project.startupScriptCommand}
                       startupScriptPath={project.startupScriptPath}
+                      isChiefOfStaff={isChiefOfStaffKind(project.kind)}
                       archivePending={isArchivingProject(project.id)}
                       onArchive={() => {
                         setProjectToArchive(project.id);

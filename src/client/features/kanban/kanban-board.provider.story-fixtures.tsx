@@ -78,14 +78,15 @@ export const kanbanBoardMeta = {
   decorators: [
     // Each story gets its own project, so module state keyed by project (the
     // new-workspace draft store, for one) starts cold whatever ran before it.
-    (Story, { id }) => (
+    (Story, { id, parameters }) => (
       <SidebarProvider>
         <div className="flex h-dvh w-full min-w-0 flex-col overflow-hidden md:h-auto md:overflow-visible">
           <AppHeaderProvider>
             <KanbanProvider
               projectId={`proj-${id}`}
-              projectSlug="demo"
+              projectSlug={parameters.projectSlug ?? 'demo'}
               issueProvider={IssueProvider.GITHUB}
+              projectKind={parameters.projectKind}
             >
               <AppHeader />
               <HeaderLeftStartSlot>

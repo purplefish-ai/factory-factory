@@ -35,6 +35,7 @@ export default function WorkspacesListPage() {
       projects={projects}
       slug={slug}
       issueProvider={project.issueProvider}
+      projectKind={project.kind}
       openNewWorkspaceForm={openNewWorkspaceForm}
       onNewWorkspaceFormOpened={handleNewWorkspaceFormOpened}
     />
