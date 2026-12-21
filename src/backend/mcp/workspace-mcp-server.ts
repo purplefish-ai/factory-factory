@@ -11,6 +11,7 @@
 
 import { createInterface } from 'node:readline';
 import { z } from 'zod';
+import { chiefOfStaffMcpGrantEnv } from '@/backend/lib/chief-of-staff-mcp-grant';
 import { widgetMcpGrantEnv } from '@/backend/lib/widget-mcp-grant';
 import { workspacePrMcpGrantEnv } from '@/backend/lib/workspace-pr-mcp-grant';
 import { configService } from '@/backend/services/config.service';
@@ -21,6 +22,7 @@ import {
   AUTOMATION_AUTHORING_TOOLS,
   callAutomationAuthoringTool,
 } from './automation-authoring-tools';
+import { callChiefOfStaffTool, listChiefOfStaffTools } from './chief-of-staff-tools';
 import {
   formatChildList,
   formatReviewBatch,
@@ -551,7 +553,8 @@ async function handleRequest(
   apiBase: string,
   slackAccess: SlackThreadToolAccess | null,
   widgetToken: string | undefined,
-  workspacePrToken: string | undefined
+  workspacePrToken: string | undefined,
+  chiefOfStaffToken: string | undefined
 ): Promise<void> {
   const hasParent = parentId.length > 0;
 
@@ -594,6 +597,7 @@ async function handleRequest(
       ...listSlackThreadTools(slackAccess),
       ...listWidgetTools(widgetToken),
       ...listWorkspacePrTools(workspacePrToken),
+      ...listChiefOfStaffTools(chiefOfStaffToken),
     ];
     send({ jsonrpc: '2.0', id: req.id, result: { tools } });
     return;
@@ -604,7 +608,8 @@ async function handleRequest(
     const result =
       (await callWorkspacePrTool(params.name, params.arguments, apiBase, workspacePrToken)) ??
       (await callSlackThreadTool(params.name, params.arguments, apiBase, slackAccess)) ??
-      (await callWidgetTool(params.name, params.arguments, apiBase, widgetToken));
+      (await callWidgetTool(params.name, params.arguments, apiBase, widgetToken)) ??
+      (await callChiefOfStaffTool(params.name, params.arguments, apiBase, chiefOfStaffToken));
     if (result) {
       send({ jsonrpc: '2.0', id: req.id, result });
     } else {
@@ -639,6 +644,7 @@ async function handleRequest(
 
   const widgetToken = environment[widgetMcpGrantEnv];
   const workspacePrToken = environment[workspacePrMcpGrantEnv];
+  const chiefOfStaffToken = environment[chiefOfStaffMcpGrantEnv];
 
   const rl = createInterface({ input: process.stdin, terminal: false });
   rl.on('line', (line) => {
@@ -660,7 +666,8 @@ async function handleRequest(
       apiBase,
       slackAccess,
       widgetToken,
-      workspacePrToken
+      workspacePrToken,
+      chiefOfStaffToken
     ).catch((err) => {
       send({
         jsonrpc: '2.0',

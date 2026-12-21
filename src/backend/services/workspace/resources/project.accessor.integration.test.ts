@@ -31,6 +31,34 @@ function createProject(slug = 'demo') {
 }
 
 describe('project persistence contracts', () => {
+  it('stores repository projects by default and finds the Chief of Staff project by kind', async () => {
+    const repository = await createProject();
+    expect(repository.kind).toBe('CODE');
+    await expect(projectAccessor.findChiefOfStaff()).resolves.toBeNull();
+
+    const chiefOfStaff = await projectAccessor.create(
+      {
+        repoPath: '/data/chief-of-staff',
+        defaultBranch: 'main',
+        githubOwner: null,
+        githubRepo: null,
+        startupScriptCommand: null,
+        startupScriptPath: null,
+        startupScriptTimeout: 300,
+        kind: 'CHIEF_OF_STAFF',
+      },
+      () => ({
+        name: 'Chief of Staff',
+        slug: 'chief-of-staff',
+        worktreeBasePath: '/worktrees/chief-of-staff',
+      })
+    );
+    await expect(projectAccessor.findChiefOfStaff()).resolves.toMatchObject({
+      id: chiefOfStaff.id,
+      kind: 'CHIEF_OF_STAFF',
+    });
+  });
+
   it('reads the same persisted project by id and slug without loading its workspaces', async () => {
     const project = await createProject();
     const other = await createProject('other');

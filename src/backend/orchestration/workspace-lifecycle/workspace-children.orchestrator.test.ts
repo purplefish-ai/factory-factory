@@ -80,7 +80,8 @@ const mockNotifyParent = vi.mocked(workspaceNotificationService.notifyParent);
 const mockNotifyChild = vi.mocked(workspaceNotificationService.notifyChild);
 
 function createProject(
-  isArchived: boolean
+  isArchived: boolean,
+  kind: 'CODE' | 'CHIEF_OF_STAFF' = 'CODE'
 ): NonNullable<Awaited<ReturnType<typeof projectManagementService.findById>>> {
   return {
     id: 'archived-project',
@@ -99,6 +100,7 @@ function createProject(
     startupScriptTimeout: 300,
     createdAt: new Date(),
     updatedAt: new Date(),
+    kind,
   };
 }
 
@@ -147,6 +149,22 @@ describe('createChildWorkspace', () => {
       message: 'Cannot create a child workspace in an archived project',
     });
     expect(mockCreateWorkspace).not.toHaveBeenCalled();
+    expect(childPorts.launchWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('rejects the Chief of Staff project as a target', async () => {
+    vi.mocked(projectManagementService.findById).mockResolvedValue(
+      createProject(false, 'CHIEF_OF_STAFF')
+    );
+    const error = await createChildWorkspace(
+      { parentWorkspaceId: 'parent-1', projectId: 'chief-of-staff', name: 'Child' },
+      childPorts
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'PRECONDITION_FAILED',
+      message: 'Cannot create a child workspace in the Chief of Staff project',
+    });
     expect(childPorts.launchWorkspace).not.toHaveBeenCalled();
   });
 

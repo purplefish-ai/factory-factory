@@ -14,18 +14,27 @@ function digest(secret: string): string {
 }
 
 export function createWorkspacePrMcpGrants() {
+  return createRuntimeMcpGrants(workspacePrMcpGrantEnv, 'Workspace PR tools are unavailable.');
+}
+
+/**
+ * Runtime-scoped MCP grants: a token handed to one agent runtime through the
+ * environment variable `environmentName`, valid while that runtime is active.
+ * Grants for one runtime share a token so the MCP server sends one header.
+ */
+export function createRuntimeMcpGrants(environmentName: string, unavailableMessage: string) {
   const grants = new Map<string, WorkspaceRuntime>();
   let disposed = false;
   return {
     prepare(runtime: WorkspaceRuntime, token = `ffpr_${randomBytes(32).toString('base64url')}`) {
       if (disposed) {
-        throw new Error('Workspace PR tools are unavailable.');
+        throw new Error(unavailableMessage);
       }
       const key = digest(token);
       grants.set(key, runtime);
       return {
         token,
-        environment: { [workspacePrMcpGrantEnv]: token },
+        environment: { [environmentName]: token },
         revoke: () => {
           if (grants.get(key) === runtime) {
             grants.delete(key);
