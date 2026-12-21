@@ -194,7 +194,7 @@
     "micromark-util-decode-string": "2.0.1",
     "opentype.js": "^2.0.0",
     "oxfmt": "0.82.0",
-    "oxlint": "1.97.0",
+    "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.0.2009",
     "prisma": "7.10.1",
     "react": "^19.3.1",
