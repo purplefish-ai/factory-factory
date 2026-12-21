@@ -130,6 +130,11 @@ export const agentProposalSchema = z.strictObject({
   specification: agentSpecificationSchema,
   sourceNames: z.record(z.string(), z.string()),
   agentDefinitionId: z.string().nullable(),
+  /** The project a Chief of Staff proposal is for; null means the authoring workspace's own project. */
+  targetProject: z
+    .strictObject({ id: z.string().min(1), name: z.string(), slug: z.string() })
+    .nullable()
+    .default(null),
 });
 
 export const createAgentFromProposalSchema = z.strictObject({

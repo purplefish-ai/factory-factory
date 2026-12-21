@@ -4,6 +4,7 @@ import { agentProposalReferenceSchema, type AgentProposalReference } from '@/sha
 const proposalTools = new Set(
   [
     'propose_automation',
+    'cos_propose_automation',
     'get_automation_proposal',
     // Saved chat history can still contain the old tool names.
     'propose_agent',

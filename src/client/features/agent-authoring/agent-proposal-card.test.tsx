@@ -2,6 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { getProjectAgentPath } from '@/client/lib/project-navigation';
 import { agentProposalSchema } from '@/shared/agent-proposal';
 import { AgentProposalEditor } from './agent-proposal-card';
 
@@ -363,4 +364,35 @@ it('says the automation is created paused and enabled from the Automations page'
   expect(document.body.textContent).toContain('Automation created');
   expect(document.body.textContent).toContain('enable it on the Automations page');
   expect(document.body.textContent).not.toMatch(/not (yet )?available/);
+});
+
+it('shows which project a Chief of Staff proposal is for, and links to that project once created', async () => {
+  const targeted = {
+    ...proposal,
+    targetProject: { id: 'project-2', name: 'Example Service', slug: 'example-service' },
+  };
+  await act(async () => {
+    root.render(createElement(AgentProposalEditor, { proposal: targeted, onCreate: vi.fn() }));
+  });
+  expect(document.body.textContent).toContain('For project Example Service (example-service)');
+
+  await act(async () => {
+    root.render(
+      createElement(AgentProposalEditor, {
+        proposal: { ...targeted, agentDefinitionId: 'agent-1' },
+        projectSlug: undefined,
+        onCreate: vi.fn(),
+      })
+    );
+  });
+  expect(document.querySelector('a')?.getAttribute('href')).toBe(
+    getProjectAgentPath('example-service', 'agent-1', 'event')
+  );
+});
+
+it('shows no project line for an ordinary proposal', async () => {
+  await act(async () => {
+    root.render(createElement(AgentProposalEditor, { proposal, onCreate: vi.fn() }));
+  });
+  expect(document.body.textContent).not.toContain('For project');
 });

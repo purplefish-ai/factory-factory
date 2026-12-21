@@ -308,6 +308,7 @@ export type ProjectWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"Project"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Project"> | Date | string
   kind?: Prisma.EnumProjectKindFilter<"Project"> | $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalListRelationFilter
   workspaces?: Prisma.WorkspaceListRelationFilter
   periodicTasks?: Prisma.PeriodicTaskListRelationFilter
   agentDefinitions?: Prisma.AgentDefinitionListRelationFilter
@@ -331,6 +332,7 @@ export type ProjectOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  targetedAgentProposals?: Prisma.AgentProposalOrderByRelationAggregateInput
   workspaces?: Prisma.WorkspaceOrderByRelationAggregateInput
   periodicTasks?: Prisma.PeriodicTaskOrderByRelationAggregateInput
   agentDefinitions?: Prisma.AgentDefinitionOrderByRelationAggregateInput
@@ -357,6 +359,7 @@ export type ProjectWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"Project"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Project"> | Date | string
   kind?: Prisma.EnumProjectKindFilter<"Project"> | $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalListRelationFilter
   workspaces?: Prisma.WorkspaceListRelationFilter
   periodicTasks?: Prisma.PeriodicTaskListRelationFilter
   agentDefinitions?: Prisma.AgentDefinitionListRelationFilter
@@ -428,6 +431,7 @@ export type ProjectCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   kind?: $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalCreateNestedManyWithoutTargetProjectInput
   workspaces?: Prisma.WorkspaceCreateNestedManyWithoutProjectInput
   periodicTasks?: Prisma.PeriodicTaskCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionCreateNestedManyWithoutProjectInput
@@ -451,6 +455,7 @@ export type ProjectUncheckedCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   kind?: $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUncheckedCreateNestedManyWithoutTargetProjectInput
   workspaces?: Prisma.WorkspaceUncheckedCreateNestedManyWithoutProjectInput
   periodicTasks?: Prisma.PeriodicTaskUncheckedCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedCreateNestedManyWithoutProjectInput
@@ -474,6 +479,7 @@ export type ProjectUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUpdateManyWithoutTargetProjectNestedInput
   workspaces?: Prisma.WorkspaceUpdateManyWithoutProjectNestedInput
   periodicTasks?: Prisma.PeriodicTaskUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUpdateManyWithoutProjectNestedInput
@@ -497,6 +503,7 @@ export type ProjectUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUncheckedUpdateManyWithoutTargetProjectNestedInput
   workspaces?: Prisma.WorkspaceUncheckedUpdateManyWithoutProjectNestedInput
   periodicTasks?: Prisma.PeriodicTaskUncheckedUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedUpdateManyWithoutProjectNestedInput
@@ -633,6 +640,11 @@ export type ProjectScalarRelationFilter = {
   isNot?: Prisma.ProjectWhereInput
 }
 
+export type ProjectNullableScalarRelationFilter = {
+  is?: Prisma.ProjectWhereInput | null
+  isNot?: Prisma.ProjectWhereInput | null
+}
+
 export type StringFieldUpdateOperationsInput = {
   set?: string
 }
@@ -693,6 +705,22 @@ export type ProjectUpdateOneRequiredWithoutAgentDefinitionsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ProjectUpdateToOneWithWhereWithoutAgentDefinitionsInput, Prisma.ProjectUpdateWithoutAgentDefinitionsInput>, Prisma.ProjectUncheckedUpdateWithoutAgentDefinitionsInput>
 }
 
+export type ProjectCreateNestedOneWithoutTargetedAgentProposalsInput = {
+  create?: Prisma.XOR<Prisma.ProjectCreateWithoutTargetedAgentProposalsInput, Prisma.ProjectUncheckedCreateWithoutTargetedAgentProposalsInput>
+  connectOrCreate?: Prisma.ProjectCreateOrConnectWithoutTargetedAgentProposalsInput
+  connect?: Prisma.ProjectWhereUniqueInput
+}
+
+export type ProjectUpdateOneWithoutTargetedAgentProposalsNestedInput = {
+  create?: Prisma.XOR<Prisma.ProjectCreateWithoutTargetedAgentProposalsInput, Prisma.ProjectUncheckedCreateWithoutTargetedAgentProposalsInput>
+  connectOrCreate?: Prisma.ProjectCreateOrConnectWithoutTargetedAgentProposalsInput
+  upsert?: Prisma.ProjectUpsertWithoutTargetedAgentProposalsInput
+  disconnect?: Prisma.ProjectWhereInput | boolean
+  delete?: Prisma.ProjectWhereInput | boolean
+  connect?: Prisma.ProjectWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ProjectUpdateToOneWithWhereWithoutTargetedAgentProposalsInput, Prisma.ProjectUpdateWithoutTargetedAgentProposalsInput>, Prisma.ProjectUncheckedUpdateWithoutTargetedAgentProposalsInput>
+}
+
 export type ProjectCreateNestedOneWithoutPeriodicTasksInput = {
   create?: Prisma.XOR<Prisma.ProjectCreateWithoutPeriodicTasksInput, Prisma.ProjectUncheckedCreateWithoutPeriodicTasksInput>
   connectOrCreate?: Prisma.ProjectCreateOrConnectWithoutPeriodicTasksInput
@@ -725,6 +753,7 @@ export type ProjectCreateWithoutWorkspacesInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   kind?: $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalCreateNestedManyWithoutTargetProjectInput
   periodicTasks?: Prisma.PeriodicTaskCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionCreateNestedManyWithoutProjectInput
 }
@@ -747,6 +776,7 @@ export type ProjectUncheckedCreateWithoutWorkspacesInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   kind?: $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUncheckedCreateNestedManyWithoutTargetProjectInput
   periodicTasks?: Prisma.PeriodicTaskUncheckedCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedCreateNestedManyWithoutProjectInput
 }
@@ -785,6 +815,7 @@ export type ProjectUpdateWithoutWorkspacesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUpdateManyWithoutTargetProjectNestedInput
   periodicTasks?: Prisma.PeriodicTaskUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUpdateManyWithoutProjectNestedInput
 }
@@ -807,6 +838,7 @@ export type ProjectUncheckedUpdateWithoutWorkspacesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUncheckedUpdateManyWithoutTargetProjectNestedInput
   periodicTasks?: Prisma.PeriodicTaskUncheckedUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedUpdateManyWithoutProjectNestedInput
 }
@@ -829,6 +861,7 @@ export type ProjectCreateWithoutAgentDefinitionsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   kind?: $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalCreateNestedManyWithoutTargetProjectInput
   workspaces?: Prisma.WorkspaceCreateNestedManyWithoutProjectInput
   periodicTasks?: Prisma.PeriodicTaskCreateNestedManyWithoutProjectInput
 }
@@ -851,6 +884,7 @@ export type ProjectUncheckedCreateWithoutAgentDefinitionsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   kind?: $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUncheckedCreateNestedManyWithoutTargetProjectInput
   workspaces?: Prisma.WorkspaceUncheckedCreateNestedManyWithoutProjectInput
   periodicTasks?: Prisma.PeriodicTaskUncheckedCreateNestedManyWithoutProjectInput
 }
@@ -889,6 +923,7 @@ export type ProjectUpdateWithoutAgentDefinitionsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUpdateManyWithoutTargetProjectNestedInput
   workspaces?: Prisma.WorkspaceUpdateManyWithoutProjectNestedInput
   periodicTasks?: Prisma.PeriodicTaskUpdateManyWithoutProjectNestedInput
 }
@@ -911,8 +946,117 @@ export type ProjectUncheckedUpdateWithoutAgentDefinitionsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUncheckedUpdateManyWithoutTargetProjectNestedInput
   workspaces?: Prisma.WorkspaceUncheckedUpdateManyWithoutProjectNestedInput
   periodicTasks?: Prisma.PeriodicTaskUncheckedUpdateManyWithoutProjectNestedInput
+}
+
+export type ProjectCreateWithoutTargetedAgentProposalsInput = {
+  id?: string
+  name: string
+  slug: string
+  repoPath: string
+  worktreeBasePath: string
+  defaultBranch?: string
+  githubOwner?: string | null
+  githubRepo?: string | null
+  isArchived?: boolean
+  issueProvider?: $Enums.IssueProvider
+  issueTrackerConfig?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  startupScriptCommand?: string | null
+  startupScriptPath?: string | null
+  startupScriptTimeout?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  kind?: $Enums.ProjectKind
+  workspaces?: Prisma.WorkspaceCreateNestedManyWithoutProjectInput
+  periodicTasks?: Prisma.PeriodicTaskCreateNestedManyWithoutProjectInput
+  agentDefinitions?: Prisma.AgentDefinitionCreateNestedManyWithoutProjectInput
+}
+
+export type ProjectUncheckedCreateWithoutTargetedAgentProposalsInput = {
+  id?: string
+  name: string
+  slug: string
+  repoPath: string
+  worktreeBasePath: string
+  defaultBranch?: string
+  githubOwner?: string | null
+  githubRepo?: string | null
+  isArchived?: boolean
+  issueProvider?: $Enums.IssueProvider
+  issueTrackerConfig?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  startupScriptCommand?: string | null
+  startupScriptPath?: string | null
+  startupScriptTimeout?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  kind?: $Enums.ProjectKind
+  workspaces?: Prisma.WorkspaceUncheckedCreateNestedManyWithoutProjectInput
+  periodicTasks?: Prisma.PeriodicTaskUncheckedCreateNestedManyWithoutProjectInput
+  agentDefinitions?: Prisma.AgentDefinitionUncheckedCreateNestedManyWithoutProjectInput
+}
+
+export type ProjectCreateOrConnectWithoutTargetedAgentProposalsInput = {
+  where: Prisma.ProjectWhereUniqueInput
+  create: Prisma.XOR<Prisma.ProjectCreateWithoutTargetedAgentProposalsInput, Prisma.ProjectUncheckedCreateWithoutTargetedAgentProposalsInput>
+}
+
+export type ProjectUpsertWithoutTargetedAgentProposalsInput = {
+  update: Prisma.XOR<Prisma.ProjectUpdateWithoutTargetedAgentProposalsInput, Prisma.ProjectUncheckedUpdateWithoutTargetedAgentProposalsInput>
+  create: Prisma.XOR<Prisma.ProjectCreateWithoutTargetedAgentProposalsInput, Prisma.ProjectUncheckedCreateWithoutTargetedAgentProposalsInput>
+  where?: Prisma.ProjectWhereInput
+}
+
+export type ProjectUpdateToOneWithWhereWithoutTargetedAgentProposalsInput = {
+  where?: Prisma.ProjectWhereInput
+  data: Prisma.XOR<Prisma.ProjectUpdateWithoutTargetedAgentProposalsInput, Prisma.ProjectUncheckedUpdateWithoutTargetedAgentProposalsInput>
+}
+
+export type ProjectUpdateWithoutTargetedAgentProposalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  repoPath?: Prisma.StringFieldUpdateOperationsInput | string
+  worktreeBasePath?: Prisma.StringFieldUpdateOperationsInput | string
+  defaultBranch?: Prisma.StringFieldUpdateOperationsInput | string
+  githubOwner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  githubRepo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  issueProvider?: Prisma.EnumIssueProviderFieldUpdateOperationsInput | $Enums.IssueProvider
+  issueTrackerConfig?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  startupScriptCommand?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  startupScriptPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
+  workspaces?: Prisma.WorkspaceUpdateManyWithoutProjectNestedInput
+  periodicTasks?: Prisma.PeriodicTaskUpdateManyWithoutProjectNestedInput
+  agentDefinitions?: Prisma.AgentDefinitionUpdateManyWithoutProjectNestedInput
+}
+
+export type ProjectUncheckedUpdateWithoutTargetedAgentProposalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  repoPath?: Prisma.StringFieldUpdateOperationsInput | string
+  worktreeBasePath?: Prisma.StringFieldUpdateOperationsInput | string
+  defaultBranch?: Prisma.StringFieldUpdateOperationsInput | string
+  githubOwner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  githubRepo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  issueProvider?: Prisma.EnumIssueProviderFieldUpdateOperationsInput | $Enums.IssueProvider
+  issueTrackerConfig?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  startupScriptCommand?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  startupScriptPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
+  workspaces?: Prisma.WorkspaceUncheckedUpdateManyWithoutProjectNestedInput
+  periodicTasks?: Prisma.PeriodicTaskUncheckedUpdateManyWithoutProjectNestedInput
+  agentDefinitions?: Prisma.AgentDefinitionUncheckedUpdateManyWithoutProjectNestedInput
 }
 
 export type ProjectCreateWithoutPeriodicTasksInput = {
@@ -933,6 +1077,7 @@ export type ProjectCreateWithoutPeriodicTasksInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   kind?: $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalCreateNestedManyWithoutTargetProjectInput
   workspaces?: Prisma.WorkspaceCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionCreateNestedManyWithoutProjectInput
 }
@@ -955,6 +1100,7 @@ export type ProjectUncheckedCreateWithoutPeriodicTasksInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   kind?: $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUncheckedCreateNestedManyWithoutTargetProjectInput
   workspaces?: Prisma.WorkspaceUncheckedCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedCreateNestedManyWithoutProjectInput
 }
@@ -993,6 +1139,7 @@ export type ProjectUpdateWithoutPeriodicTasksInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUpdateManyWithoutTargetProjectNestedInput
   workspaces?: Prisma.WorkspaceUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUpdateManyWithoutProjectNestedInput
 }
@@ -1015,6 +1162,7 @@ export type ProjectUncheckedUpdateWithoutPeriodicTasksInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
+  targetedAgentProposals?: Prisma.AgentProposalUncheckedUpdateManyWithoutTargetProjectNestedInput
   workspaces?: Prisma.WorkspaceUncheckedUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedUpdateManyWithoutProjectNestedInput
 }
@@ -1025,12 +1173,14 @@ export type ProjectUncheckedUpdateWithoutPeriodicTasksInput = {
  */
 
 export type ProjectCountOutputType = {
+  targetedAgentProposals: number
   workspaces: number
   periodicTasks: number
   agentDefinitions: number
 }
 
 export type ProjectCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  targetedAgentProposals?: boolean | ProjectCountOutputTypeCountTargetedAgentProposalsArgs
   workspaces?: boolean | ProjectCountOutputTypeCountWorkspacesArgs
   periodicTasks?: boolean | ProjectCountOutputTypeCountPeriodicTasksArgs
   agentDefinitions?: boolean | ProjectCountOutputTypeCountAgentDefinitionsArgs
@@ -1044,6 +1194,13 @@ export type ProjectCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Exte
    * Select specific fields to fetch from the ProjectCountOutputType
    */
   select?: Prisma.ProjectCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * ProjectCountOutputType without action
+ */
+export type ProjectCountOutputTypeCountTargetedAgentProposalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentProposalWhereInput
 }
 
 /**
@@ -1086,6 +1243,7 @@ export type ProjectSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   createdAt?: boolean
   updatedAt?: boolean
   kind?: boolean
+  targetedAgentProposals?: boolean | Prisma.Project$targetedAgentProposalsArgs<ExtArgs>
   workspaces?: boolean | Prisma.Project$workspacesArgs<ExtArgs>
   periodicTasks?: boolean | Prisma.Project$periodicTasksArgs<ExtArgs>
   agentDefinitions?: boolean | Prisma.Project$agentDefinitionsArgs<ExtArgs>
@@ -1154,6 +1312,7 @@ export type ProjectSelectScalar = {
 
 export type ProjectOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "slug" | "repoPath" | "worktreeBasePath" | "defaultBranch" | "githubOwner" | "githubRepo" | "isArchived" | "issueProvider" | "issueTrackerConfig" | "startupScriptCommand" | "startupScriptPath" | "startupScriptTimeout" | "createdAt" | "updatedAt" | "kind", ExtArgs["result"]["project"]>
 export type ProjectInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  targetedAgentProposals?: boolean | Prisma.Project$targetedAgentProposalsArgs<ExtArgs>
   workspaces?: boolean | Prisma.Project$workspacesArgs<ExtArgs>
   periodicTasks?: boolean | Prisma.Project$periodicTasksArgs<ExtArgs>
   agentDefinitions?: boolean | Prisma.Project$agentDefinitionsArgs<ExtArgs>
@@ -1165,6 +1324,7 @@ export type ProjectIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
 export type $ProjectPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Project"
   objects: {
+    targetedAgentProposals: Prisma.$AgentProposalPayload<ExtArgs>[]
     workspaces: Prisma.$WorkspacePayload<ExtArgs>[]
     periodicTasks: Prisma.$PeriodicTaskPayload<ExtArgs>[]
     agentDefinitions: Prisma.$AgentDefinitionPayload<ExtArgs>[]
@@ -1581,6 +1741,7 @@ readonly fields: ProjectFieldRefs;
  */
 export interface Prisma__ProjectClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  targetedAgentProposals<T extends Prisma.Project$targetedAgentProposalsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Project$targetedAgentProposalsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentProposalPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   workspaces<T extends Prisma.Project$workspacesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Project$workspacesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WorkspacePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   periodicTasks<T extends Prisma.Project$periodicTasksArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Project$periodicTasksArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PeriodicTaskPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   agentDefinitions<T extends Prisma.Project$agentDefinitionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Project$agentDefinitionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentDefinitionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -2018,6 +2179,30 @@ export type ProjectDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Inter
    * Limit how many Projects to delete.
    */
   limit?: number
+}
+
+/**
+ * Project.targetedAgentProposals
+ */
+export type Project$targetedAgentProposalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentProposal
+   */
+  select?: Prisma.AgentProposalSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentProposal
+   */
+  omit?: Prisma.AgentProposalOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentProposalInclude<ExtArgs> | null
+  where?: Prisma.AgentProposalWhereInput
+  orderBy?: Prisma.AgentProposalOrderByWithRelationInput | Prisma.AgentProposalOrderByWithRelationInput[]
+  cursor?: Prisma.AgentProposalWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentProposalScalarFieldEnum | Prisma.AgentProposalScalarFieldEnum[]
 }
 
 /**
