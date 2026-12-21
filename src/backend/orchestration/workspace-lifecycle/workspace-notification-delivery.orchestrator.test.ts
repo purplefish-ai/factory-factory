@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   deliverWorkspaceNotification,
   recoverWorkspaceMail,
+  wakeChildWorkspaceMail,
 } from './workspace-notification-delivery.orchestrator';
 
 const mocks = vi.hoisted(() => ({
@@ -15,21 +16,31 @@ const mocks = vi.hoisted(() => ({
   persistParent: vi.fn(),
   append: vi.fn(),
   warn: vi.fn(),
+  findChildren: vi.fn(),
+  rearm: vi.fn(),
+  live: vi.fn(),
 }));
 vi.mock('@/backend/services/logger.service', () => ({
   createLogger: () => ({ warn: mocks.warn, debug: vi.fn() }),
 }));
 vi.mock('@/backend/services/session', () => ({
-  sessionDataService: { findAgentSessionsByWorkspaceId: mocks.findSessions },
+  sessionDataService: {
+    findAgentSessionsByWorkspaceId: mocks.findSessions,
+  },
   sessionNotificationDeliveryService: {
     recoverPending: mocks.recover,
     isOwnedMailSignal: mocks.owned,
+    hasLiveMailWake: mocks.live,
   },
   sessionDomainService: { getQueueSnapshot: mocks.snapshot, appendClaudeEvent: mocks.append },
   sessionDispatchService: {
     tryDispatchNextMessage: mocks.dispatch,
     steerWorkspaceMailSignal: mocks.steer,
   },
+}));
+vi.mock('@/backend/services/workspace', () => ({
+  workspaceRelationshipsService: { findChildrenWithStatus: mocks.findChildren },
+  workspaceNotificationService: { rearmStaleWake: mocks.rearm },
 }));
 vi.mock('./workspace-notification-persistence.orchestrator', () => ({
   persistChildNotification: mocks.persistChild,
@@ -205,4 +216,103 @@ it('preserves persisted-mail confirmation when recipient wake lookup fails', asy
     notificationId: 'mail-1',
   });
   expect(mocks.persistChild).toHaveBeenCalledOnce();
+});
+
+describe('a parent waking its children', () => {
+  const deps = {
+    sessionDispatch: {
+      tryDispatchNextMessage: mocks.dispatch,
+      steerWorkspaceMailSignal: mocks.steer,
+    },
+  };
+  const child = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    name: `name-${id}`,
+    prState: 'OPEN',
+    agentSessions: [{ status: 'IDLE' }],
+    ...extra,
+  });
+  beforeEach(() => {
+    mocks.findChildren.mockResolvedValue([child('a'), child('b')]);
+    mocks.rearm.mockResolvedValue(true);
+    mocks.live.mockReturnValue(false);
+  });
+
+  it('re-arms and recovers mail for every child and reports each one', async () => {
+    const results = await wakeChildWorkspaceMail({ parentWorkspaceId: 'parent' }, deps);
+    expect(mocks.findChildren).toHaveBeenCalledExactlyOnceWith('parent');
+    expect(mocks.rearm.mock.calls).toEqual([[{ workspaceId: 'a' }], [{ workspaceId: 'b' }]]);
+    expect(mocks.findSessions.mock.calls).toEqual([['a'], ['b']]);
+    expect(results).toEqual([
+      { childWorkspaceId: 'a', name: 'name-a', outcome: 'woken' },
+      { childWorkspaceId: 'b', name: 'name-b', outcome: 'woken' },
+    ]);
+  });
+
+  it('still recovers a child whose latch needed no re-arming but has unread mail', async () => {
+    mocks.rearm.mockResolvedValue(false);
+    const results = await wakeChildWorkspaceMail({ parentWorkspaceId: 'parent' }, deps);
+    expect(mocks.recover).toHaveBeenCalledTimes(2);
+    expect(results.map((r) => r.outcome)).toEqual(['woken', 'woken']);
+  });
+
+  it('keeps the claim of a wake this process still holds but still recovers the child', async () => {
+    mocks.live.mockImplementation((id: string) => id === 'a');
+    const results = await wakeChildWorkspaceMail({ parentWorkspaceId: 'parent' }, deps);
+    expect(mocks.rearm.mock.calls).toEqual([[{ workspaceId: 'b' }]]);
+    expect(mocks.recover).toHaveBeenCalledTimes(2);
+    expect(results.map((r) => r.outcome)).toEqual(['woken', 'woken']);
+  });
+
+  it('reports a child with no mail to wake instead of claiming success', async () => {
+    mocks.recover.mockResolvedValue({ dispatchableCount: 0 });
+    const results = await wakeChildWorkspaceMail({ parentWorkspaceId: 'parent' }, deps);
+    expect(results.map((r) => r.outcome)).toEqual(['nothing_to_wake', 'nothing_to_wake']);
+  });
+
+  it('leaves a finished child asleep unless it is mid-turn or named', async () => {
+    mocks.findChildren.mockResolvedValue([
+      child('done', { prState: 'MERGED' }),
+      child('closed', { prState: 'CLOSED' }),
+      child('busy', { prState: 'MERGED', agentSessions: [{ status: 'RUNNING' }] }),
+    ]);
+    const all = await wakeChildWorkspaceMail({ parentWorkspaceId: 'parent' }, deps);
+    expect(all.map((r) => [r.childWorkspaceId, r.outcome])).toEqual([
+      ['done', 'skipped_finished'],
+      ['closed', 'skipped_finished'],
+      ['busy', 'woken'],
+    ]);
+    expect(mocks.rearm).toHaveBeenCalledExactlyOnceWith({ workspaceId: 'busy' });
+    mocks.rearm.mockClear();
+    const named = await wakeChildWorkspaceMail(
+      { parentWorkspaceId: 'parent', childWorkspaceIds: ['done'] },
+      deps
+    );
+    expect(named).toEqual([{ childWorkspaceId: 'done', name: 'name-done', outcome: 'woken' }]);
+  });
+
+  it('only acts on the named children and refuses ids that are not its own', async () => {
+    const results = await wakeChildWorkspaceMail(
+      { parentWorkspaceId: 'parent', childWorkspaceIds: ['b', 'stranger'] },
+      deps
+    );
+    expect(mocks.rearm).toHaveBeenCalledExactlyOnceWith({ workspaceId: 'b' });
+    expect(results).toEqual([
+      { childWorkspaceId: 'stranger', name: null, outcome: 'not_a_child' },
+      { childWorkspaceId: 'b', name: 'name-b', outcome: 'woken' },
+    ]);
+  });
+
+  it('does nothing for a workspace without children', async () => {
+    mocks.findChildren.mockResolvedValue([]);
+    expect(await wakeChildWorkspaceMail({ parentWorkspaceId: 'parent' }, deps)).toEqual([]);
+    expect(mocks.rearm).not.toHaveBeenCalled();
+  });
+
+  it('keeps waking the other children when one fails', async () => {
+    mocks.rearm.mockRejectedValueOnce(new Error('db busy'));
+    const results = await wakeChildWorkspaceMail({ parentWorkspaceId: 'parent' }, deps);
+    expect(mocks.warn).toHaveBeenCalledOnce();
+    expect(results.map((r) => r.outcome)).toEqual(['failed', 'woken']);
+  });
 });

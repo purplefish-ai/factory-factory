@@ -1,4 +1,4 @@
-import { type RefObject, useMemo } from 'react';
+import { memo, type RefObject, useMemo } from 'react';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import { getDiffLineBackground, getDiffLinePrefix, getDiffLineTextColor } from '@/lib/diff/styles';
 import type { LineTokenMap, SyntaxToken } from '@/lib/diff/syntax-highlight';
@@ -35,7 +35,14 @@ interface DiffLineProps {
   theme: 'dark' | 'light';
 }
 
-function DiffLineComponent({ line, lineNumberWidth, tokens, language, theme }: DiffLineProps) {
+// Scrolling moves the wrappers. Only new or changed rows need to render their tokens.
+const DiffLineComponent = memo(function DiffLineComponent({
+  line,
+  lineNumberWidth,
+  tokens,
+  language,
+  theme,
+}: DiffLineProps) {
   const bgColor = getDiffLineBackground(line.type);
   const prefix = getDiffLinePrefix(line.type);
   const hasTokens = tokens != null && tokens.length > 0;
@@ -83,7 +90,7 @@ function DiffLineComponent({ line, lineNumberWidth, tokens, language, theme }: D
       </pre>
     </div>
   );
-}
+});
 
 export interface DiffLinesProps {
   lines: DiffLine[];

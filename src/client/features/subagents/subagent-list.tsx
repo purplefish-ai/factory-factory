@@ -13,6 +13,7 @@ import { useRememberedDisclosure } from '@/client/hooks/use-remembered-disclosur
 import { getSubagentIconIndices } from '@/client/lib/subagent-icon-indices';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { formatModelLabel } from '@/shared/session-option-labels';
 import { isActiveSubagent } from './subagent-status';
 import type { SubagentListItem } from './types';
 
@@ -134,8 +135,8 @@ function SubagentRow({
               {subagent.model && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span title={`Model: ${subagent.model}`} className="truncate">
-                    {subagent.model}
+                  <span title={`Model: ${formatModelLabel(subagent.model)}`} className="truncate">
+                    {formatModelLabel(subagent.model)}
                   </span>
                 </>
               )}

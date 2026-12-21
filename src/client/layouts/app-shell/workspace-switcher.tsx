@@ -1,7 +1,7 @@
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise';
 import { ArrowElbowDownLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowElbowDownLeft';
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { Loading } from '@/client/components/loading';
@@ -289,6 +289,62 @@ function SwitcherList({
   ));
 }
 
+// Keep pointer and keyboard selection local. The ranked list arrives as children,
+// so changing the active option doesn't rebuild the sections or their highlights.
+function SwitcherCommand({
+  open,
+  keys,
+  query,
+  onQueryChange,
+  children,
+}: {
+  open: boolean;
+  keys: string[];
+  query: string;
+  onQueryChange: (query: string) => void;
+  children: ReactNode;
+}) {
+  const [selected, setSelected] = useState('');
+  // The dialog can reopen during its exit animation without unmounting.
+  if (!open && selected) {
+    setSelected('');
+  }
+  // Live status updates keep the highlighted row. A new query starts at the top.
+  const value = keys.includes(selected) ? selected : (keys[0] ?? '');
+
+  return (
+    <Command
+      shouldFilter={false}
+      value={value}
+      onValueChange={setSelected}
+      loop
+      // cmdk's vim bindings consume Ctrl+P and Ctrl+K, which must reach the global toggles.
+      vimBindings={false}
+      className="**:data-[slot=command-input-wrapper]:h-12"
+    >
+      <CommandInput
+        value={query}
+        onValueChange={(next) => {
+          onQueryChange(next);
+          setSelected('');
+        }}
+        // Also when the projects arrive after opening, replacing the loading state.
+        autoFocus
+        maxLength={200}
+        placeholder="Switch to a workspace or project…"
+        aria-label="Filter workspaces and projects"
+        className="h-12 text-base sm:text-sm"
+      />
+      <CommandList
+        aria-label="Workspaces and projects"
+        className="max-h-[min(28rem,60dvh)] min-h-24 scroll-py-2 p-2"
+      >
+        {children}
+      </CommandList>
+    </Command>
+  );
+}
+
 /**
  * ⌘P / Ctrl+P: jump to any workspace or project. Recently visited workspaces
  * come first, across projects, so ⌘P then Enter returns to the previous one.
@@ -301,7 +357,6 @@ export function WorkspaceSwitcher() {
   const recentIds = useRecentWorkspaces(currentWorkspaceId);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState('');
   const switcherProjects = useSwitcherProjects(open);
   // The workspace or project just chosen; its page places focus, not the closing dialog.
   const navigatedRef = useRef(false);
@@ -309,7 +364,6 @@ export function WorkspaceSwitcher() {
   const setSwitcherOpen = (value: boolean) => {
     setOpen(value);
     setQuery('');
-    setSelected('');
   };
   // Always available, so an early ⌘P shows the projects loading rather than printing.
   useShortcut('workspace.switch', () => setSwitcherOpen(!open));
@@ -323,9 +377,7 @@ export function WorkspaceSwitcher() {
           currentWorkspaceId,
         })
       : [];
-  // Live status updates keep the highlighted row; a new query starts at the top.
   const keys = sections.flatMap((section) => section.items.map((item) => item.key));
-  const value = keys.includes(selected) ? selected : (keys[0] ?? '');
 
   const choose = (item: SwitcherItem) => {
     if (item.kind === 'retry') {
@@ -374,40 +426,14 @@ export function WorkspaceSwitcher() {
             <Loading size="compact" message="Loading projects…" className="min-h-36" />
           )
         ) : (
-          <Command
-            shouldFilter={false}
-            value={value}
-            onValueChange={setSelected}
-            loop
-            // cmdk's vim bindings consume Ctrl+P and Ctrl+K, which must reach the global toggles.
-            vimBindings={false}
-            className="**:data-[slot=command-input-wrapper]:h-12"
-          >
-            <CommandInput
-              value={query}
-              onValueChange={(next) => {
-                setQuery(next);
-                setSelected('');
-              }}
-              // Also when the projects arrive after opening, replacing the loading state.
-              autoFocus
-              maxLength={200}
-              placeholder="Switch to a workspace or project…"
-              aria-label="Filter workspaces and projects"
-              className="h-12 text-base sm:text-sm"
+          <SwitcherCommand open={open} keys={keys} query={query} onQueryChange={setQuery}>
+            <SwitcherList
+              sections={sections}
+              query={query}
+              currentProjectId={selectedProjectId}
+              onSelect={choose}
             />
-            <CommandList
-              aria-label="Workspaces and projects"
-              className="max-h-[min(28rem,60dvh)] min-h-24 scroll-py-2 p-2"
-            >
-              <SwitcherList
-                sections={sections}
-                query={query}
-                currentProjectId={selectedProjectId}
-                onSelect={choose}
-              />
-            </CommandList>
-          </Command>
+          </SwitcherCommand>
         )}
         <div
           className="hidden items-center justify-end gap-3 border-t px-3 py-2 text-2xs text-muted-foreground sm:flex"

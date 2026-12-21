@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { IconButton } from '@/client/components/icon-button';
 import { useUserSettings } from '@/client/data/user-settings-queries';
+import { formatModelLabel } from '@/shared/session-option-labels';
 import { type ChildWorkspaceRow, countReviewablePrs } from './child-review-status';
 import { useTriggerChildReviews } from './use-workspace-mutations';
 
@@ -26,7 +27,7 @@ export function ReviewChildrenButton({
   const reviewer = settings
     ? {
         CLAUDE: `Claude · ${settings.reviewerClaudeModel ?? 'sonnet'}`,
-        CODEX: `Codex · ${settings.reviewerCodexModel ?? 'default'}`,
+        CODEX: `Codex · ${formatModelLabel(settings.reviewerCodexModel ?? 'default')}`,
       }[settings.reviewerSessionProvider]
     : 'the Admin-configured reviewer';
   const posting = settings

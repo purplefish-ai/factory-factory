@@ -364,10 +364,25 @@ export async function revoke(
   });
 }
 
-export async function finishPromptStop(sessionId: string, generation: string) {
-  await prisma.promptAuthority.updateMany({
-    where: { sessionId, generation, hold: 'stop' },
-    data: { hold: null, revision: { increment: 1 } },
+export function finishPromptStop(sessionId: string, generation: string, interrupted: string[]) {
+  return promptTransaction(async (tx) => {
+    const { count } = await tx.promptAuthority.updateMany({
+      where: { sessionId, generation, hold: 'stop' },
+      data: { hold: null, revision: { increment: 1 } },
+    });
+    if (!count || !interrupted.length) {
+      return;
+    }
+    // Stop closes the human request without asserting receipt or replaying it.
+    const closed = await tx.promptAttempt.updateManyAndReturn({
+      where: { sessionId, id: { in: interrupted }, outcome: 'unknown', decision: null },
+      data: { decision: 'stop', revision: { increment: 1 } },
+      select: { id: true },
+    });
+    await tx.humanSubmission.updateMany({
+      where: { sessionId, attemptId: { in: closed.map(({ id }) => id) }, disposition: 'claimed' },
+      data: { disposition: 'closed', revision: { increment: 1 } },
+    });
   });
 }
 

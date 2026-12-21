@@ -18,6 +18,7 @@ import noInternalModuleMock from './rules/no-internal-module-mock.mjs';
 import noMockTestSubject from './rules/no-mock-test-subject.mjs';
 import noNativeDialogs from './rules/no-native-dialogs.mjs';
 import noNextDirectives from './rules/no-next-directives.mjs';
+import noNodeSqlite from './rules/no-node-sqlite.mjs';
 import noProviderLiteralBranch from './rules/no-provider-literal-branch.mjs';
 import noRawAlertRole from './rules/no-raw-alert-role.mjs';
 import noRawDateFormat from './rules/no-raw-date-format.mjs';
@@ -69,6 +70,7 @@ export default {
     'no-mock-test-subject': noMockTestSubject,
     'no-native-dialogs': noNativeDialogs,
     'no-next-directives': noNextDirectives,
+    'no-node-sqlite': noNodeSqlite,
     'no-provider-literal-branch': noProviderLiteralBranch,
     'no-raw-alert-role': noRawAlertRole,
     'no-raw-date-format': noRawDateFormat,

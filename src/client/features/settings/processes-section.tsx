@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/table';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes, formatCpu, formatIdleTime } from '@/lib/formatters';
+import { formatModelLabel } from '@/shared/session-option-labels';
 import { canStopSession, getStatusBadgeVariant } from './processes-presentation';
 
 const PROCESSES_DESCRIPTION = 'Agent and Terminal processes currently running';
@@ -282,7 +283,9 @@ export function ProcessesSection({
                           <span className="text-xs font-mono text-muted-foreground">
                             {process.name || process.sessionId.slice(0, 8)}
                           </span>
-                          <span className="text-xs text-muted-foreground">{process.model}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {formatModelLabel(process.model)}
+                          </span>
                         </div>
                       </TableCell>
                       <TableCell>

@@ -446,3 +446,34 @@ it('projects hidden page boundaries into separate tool groups with duplicate fil
     toolSequences(after).map((sequence) => sequence.pairedCalls.map((call) => call.id))
   ).toEqual([['older-call'], ['current-call']]);
 });
+
+it('streams across paged history without regrouping, then handles edits and late results', () => {
+  const options = { filterDuplicateResults: true, groupBoundaries: new Set(['pending']) };
+  const grouper = createIncrementalChatGrouper(options);
+  const history = [
+    assistant('answer', 'done', 0),
+    result('duplicate', 'done', 1),
+    toolUse('older', 'old', 2),
+    toolUse('pending', 'call', 3),
+  ];
+  const first = grouper.group([...history, assistant('tail', 'a', 4)]);
+  const copy = structuredClone(first);
+  groupedInputLengths.length = 0;
+  for (const text of ['ab', 'abc']) {
+    const tail = assistant('tail', text, 4);
+    const streamed = grouper.group([...history, tail]);
+    expect(streamed).toEqual([...first.slice(0, -1), tail]);
+    expect(streamed[2]).toBe(first[2]);
+  }
+  expect(groupedInputLengths).toEqual([]);
+  expect(first).toEqual(copy);
+
+  const edited = [
+    assistant('answer', 'changed', 0),
+    ...history.slice(1),
+    assistant('tail', 'abcd', 4),
+  ];
+  expect(grouper.group(edited)).toEqual(createIncrementalChatGrouper(options).group(edited));
+  const late = [...edited, toolResult('late', 'call', 5)];
+  expect(grouper.group(late)).toEqual(createIncrementalChatGrouper(options).group(late));
+});

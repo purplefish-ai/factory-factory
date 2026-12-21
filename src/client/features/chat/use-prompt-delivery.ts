@@ -48,8 +48,8 @@ export function usePromptDelivery(sessionId: string | null, send: React.RefObjec
     },
     [api, disconnect, send, sessionId]
   );
-  const refresh = useCallback(() => {
-    void active.current?.refresh();
+  const refresh = useCallback((reason?: 'stopping') => {
+    void active.current?.refresh(reason);
   }, []);
   return {
     handoffRef,

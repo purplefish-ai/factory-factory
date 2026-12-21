@@ -24,17 +24,17 @@ test('a user stops a turn mid-stream and the session accepts a new prompt', asyn
   await expect(chat.getByRole('tab', { name: /^Stopped\b/ })).toBeVisible();
   await expect(reply(conversation, 'Waiting at gate smoke-stop.')).toBeVisible();
 
-  // Killing the gated adapter gives no terminal receipt. Keep the interrupted
-  // prompt visible until the user chooses to proceed without issuing it again.
+  // Stop itself ends the live prompt, even when killing the adapter loses the
+  // terminal response. No recovery action or second copy of the prompt is needed.
   const review = page.getByRole('region', { name: 'Message delivery' });
-  await expect(review.getByText(prompt, { exact: true })).toBeVisible();
-  await review.getByRole('button', { name: 'Continue without resending' }).click();
   await expect(review).toHaveCount(0);
+  await expect(conversation.getByText(prompt, { exact: true })).toHaveCount(1);
 
   // The stopped session takes the next prompt, answers it, and shows the stopped turn as before.
   const next = 'Stopfinch speaks again after the stop';
   await sendMessage(page, next);
   await expect(reply(conversation, next)).toBeVisible({ timeout: 120_000 });
+  await expect(review).toHaveCount(0);
   // The user's own message is shown too, beside the agent's reply that repeats it: the text is on
   // the page at least twice, however the transcript marks the two up.
   await expect
@@ -44,5 +44,13 @@ test('a user stops a turn mid-stream and the session accepts a new prompt', asyn
   // arrived, which is the whole paragraph (a reply that went on after the stop would not match).
   await expect(conversation.getByText(prompt, { exact: true })).toBeVisible();
   await expect(reply(conversation, 'Waiting at gate smoke-stop.')).toBeVisible();
+  const ordered =
+    /Stopfinch ff-scenario:gated-stream:smoke-stop.*Waiting at gate smoke-stop\..*Session stopped by you\..*Stopfinch speaks again after the stop/s;
+  await expect(conversation).toContainText(ordered);
   await expect(chat.getByRole('tab', { name: /^Idle\b/ })).toBeVisible();
+
+  await page.reload();
+  await expect(conversation).toContainText(ordered, { timeout: 30_000 });
+  await expect(conversation.getByText(prompt, { exact: true })).toHaveCount(1);
+  await expect(review).toHaveCount(0);
 });

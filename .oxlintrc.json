@@ -84,6 +84,7 @@
     "factory/no-native-dialogs": "error",
     "factory/icon-button-name": "error",
     "factory/no-next-directives": "error",
+    "factory/no-node-sqlite": "error",
     "factory/no-zod-any": "error",
     "factory/no-unsafe-json-parse-cast": "error",
     "factory/no-unsafe-resolver-cast": "error",

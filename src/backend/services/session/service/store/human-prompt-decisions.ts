@@ -6,6 +6,7 @@ import {
   finishPromptStop,
   sessionAuthority,
   resolveAttempt,
+  unsettledAttempts,
   unresolvedAttempts,
   readSubmission,
   cancelPrompt,
@@ -14,7 +15,7 @@ import {
   resumeDelivery,
 } from '@/backend/services/session/resources/human-prompt.accessor';
 import { DeliveryFailureSchema } from '@/shared/acp-protocol/protocol/chat-server-message-schema';
-import { isPromptAttemptActive } from './human-attempt-activity';
+import { activePromptAttempts, isPromptAttemptActive } from './human-attempt-activity';
 import { projectQueue } from './human-submission.service';
 import { sessionDomainService as domain } from './session-domain.service';
 
@@ -31,9 +32,13 @@ export function assertPromptAuthority(sessionId: string, generation: string) {
 export async function stopPrompts(sessionId: string, reason: 'stop' | 'delete' | 'archive') {
   const token = Symbol();
   stopping.set(sessionId, token);
-  const authority = await promptTransaction(async (tx) => {
+  const { authority, interrupted } = await promptTransaction(async (tx) => {
     await revoke(tx, sessionId, reason);
-    return tx.promptAuthority.findUnique({ where: { sessionId } });
+    const authority = await tx.promptAuthority.findUnique({ where: { sessionId } });
+    // Capture live calls before teardown closes the transport and drops their
+    // observers. An earlier crash or timeout still needs a separate decision.
+    const pending = reason === 'stop' ? await unsettledAttempts(tx, sessionId) : [];
+    return { authority, interrupted: pending.map(({ id }) => id).filter(isPromptAttemptActive) };
   }).catch((error: unknown) => {
     if (stopping.get(sessionId) === token) {
       stopping.delete(sessionId);
@@ -47,12 +52,21 @@ export async function stopPrompts(sessionId: string, reason: 'stop' | 'delete' |
   return async (quiescent = true) => {
     try {
       if (quiescent && reason === 'stop' && authority) {
-        await finishPromptStop(sessionId, authority.generation);
+        // A killed adapter may never settle its RPC.
+        for (const id of interrupted) {
+          activePromptAttempts.delete(id);
+        }
+        await finishPromptStop(sessionId, authority.generation, interrupted);
       }
     } finally {
       // A failed teardown leaves the durable hold for explicit recovery.
       if (stopping.get(sessionId) === token) {
         stopping.delete(sessionId);
+        if (reason === 'stop') {
+          // The runtime can report idle before the new generation accepts input.
+          // Wake connected composers even when the queue was already empty.
+          domain.publishQueue(sessionId);
+        }
       }
     }
   };
@@ -103,7 +117,8 @@ export async function promptStatus({
       },
       select: { messageId: true, replaces: true, revision: true, disposition: true },
     });
-    const pending = await unresolvedAttempts(tx, sessionId);
+    const pending =
+      hold === 'stop' && stopping.has(sessionId) ? [] : await unresolvedAttempts(tx, sessionId);
     const attempts = pending
       .filter((row) => !isPromptAttemptActive(row.id))
       .map((row) => ({

@@ -2,12 +2,11 @@
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import { createUserMessage } from '@/lib/claude.fixture';
 import type { TranscriptDisplayProps } from './transcript-display.types';
 import { TranscriptRenderingFixture } from './transcript-rendering.test-harness';
 
-function createHarness(
-  overrides: Pick<TranscriptDisplayProps, 'subagentTimelineError' | 'acpPlan' | 'promptReview'>
-) {
+function createHarness(overrides: Partial<TranscriptDisplayProps>) {
   const container = document.createElement('div');
   const root = createRoot(container);
   flushSync(() =>
@@ -126,6 +125,53 @@ it('shows the duplicate warning and sends the displayed attempt revision', () =>
     );
     resend?.click();
     expect(decide).toHaveBeenCalledExactlyOnceWith(attempt, 'resend');
+  } finally {
+    harness.cleanup();
+  }
+});
+
+it('keeps delivery review after the error and ahead of the follow-up it blocks', () => {
+  const first = createUserMessage('Run migration', 1);
+  const next = createUserMessage('Check results', 3);
+  const harness = createHarness({
+    messages: [
+      first,
+      {
+        id: 'error',
+        source: 'agent',
+        order: 2,
+        timestamp: first.timestamp,
+        message: {
+          type: 'session_lifecycle',
+          lifecycle: {
+            eventId: 'error',
+            kind: 'SESSION_STOPPED',
+            reason: 'UNEXPECTED_EXIT',
+            message: 'Connection lost',
+            timestamp: first.timestamp,
+          },
+        },
+      },
+      next,
+    ],
+    queuedMessageIds: new Set([next.id]),
+    promptReview: {
+      attempts: [
+        { id: 'a', revision: 0, messageIds: [first.id], text: first.text!, canResolve: true },
+      ],
+      hold: null,
+      missing: [],
+      busy: false,
+      decide: vi.fn(),
+      replace: vi.fn(),
+      discard: vi.fn(),
+    },
+  });
+  try {
+    expect(harness.container.textContent).toMatch(
+      /Run migration.*Connection lost.*Delivery unknown.*Later messages are paused.*Continue without resending.*Check results/s
+    );
+    expect(harness.container.querySelectorAll('[aria-label="Message delivery"]')).toHaveLength(1);
   } finally {
     harness.cleanup();
   }

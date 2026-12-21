@@ -54,13 +54,13 @@ export function isRuleOff(setting: unknown) {
 }
 
 /** A fixture source, written to its own module, or a source at a given relative path. */
-type Fixture = string | { file: string; source: string };
+type Fixture = string | { file: string; source: string; alsoReports?: string[] };
 
 /**
  * Lints each fixture as its own module with the real Oxlint binary and every
  * factory rule enabled (except `fileSystemRules`, which only their own fixtures
- * enable). A rejected fixture must report exactly one error, from
- * `rule`; an accepted fixture must report nothing from any rule. With `files`,
+ * enable). A rejected fixture must report the named rule and any explicitly
+ * expected overlapping rules. Accepted fixtures must report nothing. With `files`,
  * `rule` is enabled only for fixtures matching those globs, as an override in
  * `.oxlintrc.json` scopes it.
  */
@@ -80,7 +80,7 @@ export function describeRuleFixtures(
     const place = (kind: string) => (fixture: Fixture, index: number) =>
       typeof fixture === 'string'
         ? { source: fixture, file: join(directory, `${kind}-${index}.tsx`) }
-        : { source: fixture.source, file: join(directory, fixture.file) };
+        : { ...fixture, file: join(directory, fixture.file) };
     const rejected = fixtures.rejected.map(place('rejected'));
     const accepted = fixtures.accepted.map(place('accepted'));
 
@@ -131,12 +131,12 @@ export function describeRuleFixtures(
       }
     });
 
-    it.each(rejected)('rejects $source', ({ file }) => {
-      expect(
-        report.diagnostics.filter(({ filename }) => filename === relative(directory, file))
-      ).toEqual([
-        { filename: relative(directory, file), code: `factory(${rule})`, severity: 'error' },
-      ]);
+    it.each(rejected)('rejects $source', ({ file, alsoReports = [] }) => {
+      const filename = relative(directory, file);
+      const diagnostics = report.diagnostics.filter((entry) => entry.filename === filename);
+      expect(diagnostics.map(({ code, severity }) => `${severity}: ${code}`).toSorted()).toEqual(
+        [rule, ...alsoReports].map((name) => `error: factory(${name})`).toSorted()
+      );
     });
 
     it.runIf(accepted.length > 0).each(accepted)('permits $source', ({ file }) => {

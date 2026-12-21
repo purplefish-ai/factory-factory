@@ -3,6 +3,7 @@ import { OutputBlock } from '@/client/components/output-block';
 import { PageSectionTitle } from '@/client/components/page-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatEffortLabel, formatModelLabel } from '@/shared/session-option-labels';
 import { DescriptionList } from './description-list';
 import { EventAgentActivation } from './event-agent-activation';
 import { EventAgentDelete } from './event-agent-delete';
@@ -19,8 +20,8 @@ export function TriggerInspection({ trigger }: { trigger: Trigger }) {
 function ExecutionSummary({ config }: { config: NonNullable<EventAgent['executionConfig']> }) {
   const rows = [
     ['Provider', config.provider],
-    ['Model', config.model],
-    ['Reasoning effort', config.reasoningEffort],
+    ['Model', config.model && formatModelLabel(config.model)],
+    ['Reasoning effort', config.reasoningEffort && formatEffortLabel(config.reasoningEffort)],
   ] as const;
   return (
     <DescriptionList

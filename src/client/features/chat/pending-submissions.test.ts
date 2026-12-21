@@ -189,6 +189,34 @@ it('settles only confirmed or explicitly retired IDs', async () => {
   expect(settled.mock.calls).toEqual([[['confirmed']], [[frame.id]], [['replace']]]);
 });
 
+it('withdraws the old generation during stop even if an earlier lookup finishes late', async () => {
+  const { open, lookup, onChange } = fixture();
+  const session = open();
+  await session.refresh();
+  expect(session.handoff?.generation).toBe('current');
+  expect(session.view.busy).toBe(false);
+  const published: (string | undefined)[] = [];
+  onChange.mockImplementation(() => published.push(session.handoff?.generation));
+  const old = Promise.withResolvers<PromptStatus>();
+  const stopped = { ...status, generation: 'next', revision: 5 };
+  lookup.mockReturnValueOnce(old.promise).mockResolvedValueOnce({ ...stopped, hold: 'stop' });
+  const reading = session.refresh();
+  await Promise.resolve();
+  const stopping = session.refresh('stopping');
+  expect(session.handoff).toBeUndefined();
+  expect(session.view).toMatchObject({ busy: true, missing: [frame] });
+  old.resolve(status);
+  await Promise.all([reading, stopping]);
+  expect(session.view.hold).toBe('stop');
+  expect(session.view.busy).toBe(true);
+  expect(published.every((generation) => generation === undefined)).toBe(true);
+  lookup.mockResolvedValue({ ...stopped, revision: 6 });
+  await session.refresh();
+  expect(session.handoff?.generation).toBe('next');
+  expect(session.view.hold).toBeNull();
+  expect(session.view).toMatchObject({ busy: false, missing: [frame] });
+});
+
 it('withdraws the handoff before restarting a read across generations', async () => {
   const { open, lookup, onChange } = fixture(
     Array.from({ length: 257 }, (_, i) => ({ ...frame, id: String(i) }))
