@@ -47,8 +47,28 @@ function fixture() {
     { id: 'p2', name: 'Two', kind: 'CODE' },
     { id: 'cos', name: 'Chief of Staff', kind: 'CHIEF_OF_STAFF' },
   ]);
+  const workspaces: Record<string, { projectId: string; project: { kind: string } }> = {
+    a: { projectId: 'p1', project: { kind: 'CODE' } },
+    c: { projectId: 'p2', project: { kind: 'CODE' } },
+    'cos-ws': { projectId: 'cos', project: { kind: 'CHIEF_OF_STAFF' } },
+    broken: { projectId: 'p1', project: { kind: 'CODE' } },
+    leased: { projectId: 'p1', project: { kind: 'CODE' } },
+    a2: { projectId: 'p1', project: { kind: 'CODE' } },
+  };
+  const archiveWorkspace = vi.fn(async (workspace: { id: string }) => {
+    if (workspace.id === 'broken') {
+      throw new Error('Worktree is busy.');
+    }
+    return { status: workspace.id === 'leased' ? 'ARCHIVING' : 'ARCHIVED' };
+  });
   const appContext = unsafeCoerce<AppContext>({
     services: {
+      archiveWorkspace,
+      createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+      workspaceDataService: {
+        findByIdWithProject: async (id: string) =>
+          workspaces[id] ? { id, ...workspaces[id] } : null,
+      },
       configService: {
         getCorsConfig: () => ({ allowedOrigins: [], trustedLocalCidrs: [] }),
         getBackendHost: () => 'localhost',
@@ -68,7 +88,14 @@ function fixture() {
         }),
       })
     );
-  return { active, caller, fleetForProject, authorization: `Bearer ${grant.token}`, grant };
+  return {
+    active,
+    archiveWorkspace,
+    caller,
+    fleetForProject,
+    authorization: `Bearer ${grant.token}`,
+    grant,
+  };
 }
 
 describe('Chief of Staff tools transport', () => {
@@ -154,5 +181,82 @@ describe('Chief of Staff tools transport', () => {
     await expect(f.caller(f.authorization).listWorkspaces({})).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
+  });
+});
+
+describe('Chief of Staff archive', () => {
+  it('archives workspaces in any project and reports each result', async () => {
+    const f = fixture();
+    const result = await f
+      .caller(f.authorization)
+      .archiveWorkspaces({ workspaceIds: ['a', 'c', 'a', 'broken', 'missing', 'cos-ws'] });
+    expect(Object.fromEntries(result.results.map((r) => [r.workspaceId, r.archived]))).toEqual({
+      a: true,
+      c: true,
+      broken: false,
+      missing: false,
+      'cos-ws': false,
+    });
+    expect(result.results.find((r) => r.workspaceId === 'broken')?.error).toBe('Worktree is busy.');
+    expect(f.archiveWorkspace.mock.calls.map(([workspace]) => workspace.id).sort()).toEqual([
+      'a',
+      'broken',
+      'c',
+    ]);
+  });
+
+  it('reports an archive another process still holds as not archived', async () => {
+    const f = fixture();
+    const result = await f.caller(f.authorization).archiveWorkspaces({ workspaceIds: ['leased'] });
+    expect(result.results).toEqual([
+      { workspaceId: 'leased', archived: false, error: expect.stringContaining('in progress') },
+    ]);
+  });
+
+  it('refuses without a grant, with a foreign grant and once revoked', async () => {
+    const f = fixture();
+    const input = { workspaceIds: ['a'] };
+    const foreign = createChiefOfStaffMcpGrants().prepare({
+      sessionId: 's2',
+      workspaceId: 'cos-ws',
+      incarnationId: 'i2',
+      isActive: () => true,
+    });
+    await expect(f.caller(undefined).archiveWorkspaces(input)).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    await expect(
+      f.caller(`Bearer ${foreign.token}`).archiveWorkspaces(input)
+    ).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    f.grant.revoke();
+    await expect(f.caller(f.authorization).archiveWorkspaces(input)).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    expect(f.archiveWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('archives nothing more once the runtime stops mid-call', async () => {
+    const f = fixture();
+    const releases: (() => void)[] = [];
+    const blocked = () =>
+      new Promise<{ status: string }>((resolve) => {
+        releases.push(() => resolve({ status: 'ARCHIVED' }));
+      });
+    f.archiveWorkspace.mockImplementationOnce(blocked);
+    f.archiveWorkspace.mockImplementationOnce(blocked);
+    f.archiveWorkspace.mockImplementationOnce(blocked);
+    // Concurrency is 3: the first three start, the rest wait behind them.
+    const call = f
+      .caller(f.authorization)
+      .archiveWorkspaces({ workspaceIds: ['a', 'c', 'a2', 'broken', 'leased'] });
+    await vi.waitFor(() => expect(f.archiveWorkspace).toHaveBeenCalledTimes(3));
+    f.active.mockReturnValue(false);
+    for (const release of releases) {
+      release();
+    }
+    await expect(call).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(f.archiveWorkspace).toHaveBeenCalledTimes(3);
   });
 });
