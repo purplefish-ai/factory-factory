@@ -7,7 +7,7 @@ import {
   listFleetWorkspacesInputSchema,
   listFleetWorkspacesResultSchema,
 } from '@/shared/chief-of-staff-tools';
-import { ProjectKind } from '@/shared/core/enums';
+import { ProjectKind, WorkspaceStatus } from '@/shared/core/enums';
 import { type Context, router, trustedLocalProcedure } from './trpc';
 
 const UNAVAILABLE = 'Chief of Staff tools require an active Chief of Staff runtime.';
@@ -154,13 +154,25 @@ export const chiefOfStaffRouter = router({
                   error: 'Chief of Staff workspaces cannot be archived with this tool.',
                 };
               }
-              await archiveWorkspace(workspace, {}, ctx.appContext.services);
+              // The lookup awaited: a runtime stopped meanwhile archives nothing more.
+              requireCurrent(isCurrent);
+              const archived = await archiveWorkspace(workspace, {}, ctx.appContext.services);
+              if (archived.status !== WorkspaceStatus.ARCHIVED) {
+                return {
+                  workspaceId,
+                  archived: false,
+                  error: 'Archive is still in progress; check again later.',
+                };
+              }
               logger.info('Chief of Staff archived a workspace', {
                 workspaceId,
                 projectId: workspace.projectId,
               });
               return { workspaceId, archived: true };
             } catch (error) {
+              if (error instanceof TRPCError) {
+                throw error;
+              }
               return {
                 workspaceId,
                 archived: false,

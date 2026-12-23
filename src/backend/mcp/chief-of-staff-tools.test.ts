@@ -29,6 +29,7 @@ const page = {
 
 beforeEach(() => {
   query.mockReset();
+  mutate.mockReset();
 });
 
 describe('Chief of Staff MCP tools', () => {
