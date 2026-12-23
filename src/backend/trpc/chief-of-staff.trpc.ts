@@ -1,5 +1,8 @@
 import { TRPCError } from '@trpc/server';
+import { createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import {
+  cosArchiveWorkspacesInputSchema,
+  cosArchiveWorkspacesResultSchema,
   type FleetWorkspace,
   listFleetWorkspacesInputSchema,
   listFleetWorkspacesResultSchema,
@@ -8,6 +11,8 @@ import { ProjectKind } from '@/shared/core/enums';
 import { type Context, router, trustedLocalProcedure } from './trpc';
 
 const UNAVAILABLE = 'Chief of Staff tools require an active Chief of Staff runtime.';
+/** Archives at once; each one stops sessions and removes a worktree. */
+const ARCHIVE_CONCURRENCY = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The caller is the runtime the grant was minted for; no input names it. */
@@ -117,5 +122,54 @@ export const chiefOfStaffRouter = router({
         items,
         nextCursor: last && matching.length > items.length ? encodeCursor(keyOf(last)) : null,
       };
+    }),
+  /**
+   * Archives workspaces in any project, with no click: the Chief of Staff is
+   * trusted to clean up. It never archives the Chief of Staff project's own
+   * workspaces, so it cannot end its own conversation.
+   */
+  archiveWorkspaces: trustedLocalProcedure
+    .input(cosArchiveWorkspacesInputSchema)
+    .output(cosArchiveWorkspacesResultSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { isCurrent } = authorize(ctx);
+      const { archiveWorkspace, workspaceDataService, createLogger } = ctx.appContext.services;
+      const logger = createLogger('chief-of-staff-trpc');
+      const ids = [...new Set(input.workspaceIds)];
+      const limit = createConcurrencyLimit(ARCHIVE_CONCURRENCY);
+      const results = await Promise.all(
+        ids.map((workspaceId) =>
+          limit(async () => {
+            // The grant is checked again before each archive, so a stopped runtime archives nothing more.
+            requireCurrent(isCurrent);
+            try {
+              const workspace = await workspaceDataService.findByIdWithProject(workspaceId);
+              if (!workspace) {
+                return { workspaceId, archived: false, error: 'Workspace not found.' };
+              }
+              if (workspace.project.kind === ProjectKind.CHIEF_OF_STAFF) {
+                return {
+                  workspaceId,
+                  archived: false,
+                  error: 'Chief of Staff workspaces cannot be archived with this tool.',
+                };
+              }
+              await archiveWorkspace(workspace, {}, ctx.appContext.services);
+              logger.info('Chief of Staff archived a workspace', {
+                workspaceId,
+                projectId: workspace.projectId,
+              });
+              return { workspaceId, archived: true };
+            } catch (error) {
+              return {
+                workspaceId,
+                archived: false,
+                error: error instanceof Error ? error.message : 'Archive failed.',
+              };
+            }
+          })
+        )
+      );
+      return { results };
     }),
 });

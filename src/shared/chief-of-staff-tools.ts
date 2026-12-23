@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { KanbanColumn, PRState, WorkspaceStatus } from './core/enums';
+import { ARCHIVE_MANY_MAX_IDS } from './workspace-archive';
 
 export const chiefOfStaffListMaxLimit = 100;
 
@@ -45,4 +46,21 @@ export type FleetWorkspace = z.infer<typeof fleetWorkspaceSchema>;
 export const listFleetWorkspacesResultSchema = z.object({
   items: z.array(fleetWorkspaceSchema),
   nextCursor: z.string().nullable(),
+});
+
+export const cosArchiveWorkspacesInputSchema = z.strictObject({
+  workspaceIds: z
+    .array(z.string().min(1))
+    .min(1)
+    .max(ARCHIVE_MANY_MAX_IDS)
+    .describe('Workspaces to archive, from cos_list_workspaces.'),
+});
+export const cosArchiveWorkspacesResultSchema = z.object({
+  results: z.array(
+    z.object({
+      workspaceId: z.string(),
+      archived: z.boolean(),
+      error: z.string().optional(),
+    })
+  ),
 });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock('./trpc-transport', () => ({ callTrpcQuery: query }));
+const { query, mutate } = vi.hoisted(() => ({ query: vi.fn(), mutate: vi.fn() }));
+vi.mock('./trpc-transport', () => ({ callTrpcQuery: query, callTrpcMutation: mutate }));
 
 import { callChiefOfStaffTool, listChiefOfStaffTools } from './chief-of-staff-tools';
 
@@ -34,7 +34,10 @@ beforeEach(() => {
 describe('Chief of Staff MCP tools', () => {
   it('are listed only with a grant', () => {
     expect(listChiefOfStaffTools(undefined)).toEqual([]);
-    expect(listChiefOfStaffTools(token).map((tool) => tool.name)).toEqual(['cos_list_workspaces']);
+    expect(listChiefOfStaffTools(token).map((tool) => tool.name)).toEqual([
+      'cos_list_workspaces',
+      'cos_archive_workspaces',
+    ]);
   });
 
   it('ignores tools they do not own', async () => {
@@ -76,5 +79,34 @@ describe('Chief of Staff MCP tools', () => {
     const result = await callChiefOfStaffTool('cos_list_workspaces', {}, 'http://x', token);
     expect(result).toMatchObject({ isError: true });
     expect(JSON.stringify(result)).not.toContain(token);
+  });
+});
+
+describe('cos_archive_workspaces', () => {
+  it('forwards the IDs with the grant and refuses without one', async () => {
+    mutate.mockResolvedValue({ result: { results: [{ workspaceId: 'a', archived: true }] } });
+    const result = await callChiefOfStaffTool(
+      'cos_archive_workspaces',
+      { workspaceIds: ['a'] },
+      'http://x',
+      token
+    );
+    expect(mutate).toHaveBeenCalledWith(
+      'http://x',
+      'chiefOfStaff.archiveWorkspaces',
+      { workspaceIds: ['a'] },
+      { bearerToken: token }
+    );
+    expect(result).toMatchObject({
+      structuredContent: { results: [{ workspaceId: 'a', archived: true }] },
+    });
+    mutate.mockClear();
+    await expect(
+      callChiefOfStaffTool('cos_archive_workspaces', { workspaceIds: ['a'] }, 'http://x', undefined)
+    ).resolves.toMatchObject({ isError: true });
+    await expect(
+      callChiefOfStaffTool('cos_archive_workspaces', { workspaceIds: [] }, 'http://x', token)
+    ).resolves.toMatchObject({ isError: true });
+    expect(mutate).not.toHaveBeenCalled();
   });
 });

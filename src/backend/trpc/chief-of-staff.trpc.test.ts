@@ -47,8 +47,25 @@ function fixture() {
     { id: 'p2', name: 'Two', kind: 'CODE' },
     { id: 'cos', name: 'Chief of Staff', kind: 'CHIEF_OF_STAFF' },
   ]);
+  const workspaces: Record<string, { projectId: string; project: { kind: string } }> = {
+    a: { projectId: 'p1', project: { kind: 'CODE' } },
+    c: { projectId: 'p2', project: { kind: 'CODE' } },
+    'cos-ws': { projectId: 'cos', project: { kind: 'CHIEF_OF_STAFF' } },
+    broken: { projectId: 'p1', project: { kind: 'CODE' } },
+  };
+  const archiveWorkspace = vi.fn(async (workspace: { id: string }) => {
+    if (workspace.id === 'broken') {
+      throw new Error('Worktree is busy.');
+    }
+  });
   const appContext = unsafeCoerce<AppContext>({
     services: {
+      archiveWorkspace,
+      createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+      workspaceDataService: {
+        findByIdWithProject: async (id: string) =>
+          workspaces[id] ? { id, ...workspaces[id] } : null,
+      },
       configService: {
         getCorsConfig: () => ({ allowedOrigins: [], trustedLocalCidrs: [] }),
         getBackendHost: () => 'localhost',
@@ -68,7 +85,14 @@ function fixture() {
         }),
       })
     );
-  return { active, caller, fleetForProject, authorization: `Bearer ${grant.token}`, grant };
+  return {
+    active,
+    archiveWorkspace,
+    caller,
+    fleetForProject,
+    authorization: `Bearer ${grant.token}`,
+    grant,
+  };
 }
 
 describe('Chief of Staff tools transport', () => {
@@ -154,5 +178,40 @@ describe('Chief of Staff tools transport', () => {
     await expect(f.caller(f.authorization).listWorkspaces({})).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
+  });
+});
+
+describe('Chief of Staff archive', () => {
+  it('archives workspaces in any project and reports each result', async () => {
+    const f = fixture();
+    const result = await f
+      .caller(f.authorization)
+      .archiveWorkspaces({ workspaceIds: ['a', 'c', 'a', 'broken', 'missing', 'cos-ws'] });
+    expect(Object.fromEntries(result.results.map((r) => [r.workspaceId, r.archived]))).toEqual({
+      a: true,
+      c: true,
+      broken: false,
+      missing: false,
+      'cos-ws': false,
+    });
+    expect(result.results.find((r) => r.workspaceId === 'broken')?.error).toBe('Worktree is busy.');
+    expect(f.archiveWorkspace.mock.calls.map(([workspace]) => workspace.id).sort()).toEqual([
+      'a',
+      'broken',
+      'c',
+    ]);
+  });
+
+  it('refuses without a grant, with a foreign grant and once revoked', async () => {
+    const f = fixture();
+    const input = { workspaceIds: ['a'] };
+    await expect(f.caller(undefined).archiveWorkspaces(input)).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    f.active.mockReturnValue(false);
+    await expect(f.caller(f.authorization).archiveWorkspaces(input)).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    expect(f.archiveWorkspace).not.toHaveBeenCalled();
   });
 });
