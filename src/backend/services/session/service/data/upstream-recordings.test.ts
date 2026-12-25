@@ -108,15 +108,6 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     provider: 'CLAUDE',
-    difference: 'empty thinking row',
-    reason:
-      'The CLI writes the interrupted turn’s thinking block with empty text and only a signature; the adapter sends no thought chunk for it.',
-    defect:
-      'KNOWN GAP: https://github.com/purplefish-ai/factory-factory/issues/3368 — the Claude loader projects the empty thinking block into a thinking row the live view never had.',
-    reloaded: (row) => (row.kind === 'thinking' && row.text === '' ? null : undefined),
-  },
-  {
-    provider: 'CLAUDE',
     difference: 'interrupt notice',
     reason:
       'A cancelled turn leaves "[Request interrupted by user]" in history, shown as a notice after reload; live, the turn only ends with stopReason cancelled, and the stop that caused it records its own row outside the ACP stream.',
