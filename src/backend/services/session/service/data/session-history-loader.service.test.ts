@@ -311,6 +311,47 @@ describe('claudeSessionHistoryLoaderService', () => {
     ]);
   });
 
+  it('skips a signature-only thinking block with empty text (#3368)', async () => {
+    const providerSessionId = 'provider-session-empty-thinking';
+    const cwd = '/home/test/project';
+    writeSessionFile({
+      claudeConfigDir: tempDir,
+      cwd,
+      providerSessionId,
+      entries: [
+        {
+          type: 'assistant',
+          sessionId: providerSessionId,
+          timestamp: '2026-02-14T00:00:01.000Z',
+          message: {
+            role: 'assistant',
+            content: [
+              { type: 'thinking', thinking: '', signature: 'sig' },
+              { type: 'text', text: 'hi' },
+            ],
+          },
+        },
+      ],
+    });
+
+    const result = await claudeSessionHistoryLoaderService.loadSessionHistory({
+      providerSessionId,
+      workingDir: cwd,
+    });
+
+    expect(result.status).toBe('loaded');
+    if (result.status !== 'loaded') {
+      return;
+    }
+    expect(result.history).toEqual([
+      {
+        type: 'assistant',
+        content: 'hi',
+        timestamp: '2026-02-14T00:00:01.000Z',
+      },
+    ]);
+  });
+
   it.each([
     { isMeta: true },
     { turnCompanion: true },
