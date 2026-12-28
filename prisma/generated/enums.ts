@@ -154,6 +154,14 @@ export const IssueProvider = {
 export type IssueProvider = (typeof IssueProvider)[keyof typeof IssueProvider]
 
 
+export const ProjectKind = {
+  CODE: 'CODE',
+  CHIEF_OF_STAFF: 'CHIEF_OF_STAFF'
+} as const
+
+export type ProjectKind = (typeof ProjectKind)[keyof typeof ProjectKind]
+
+
 export const RunScriptStatus = {
   IDLE: 'IDLE',
   STARTING: 'STARTING',

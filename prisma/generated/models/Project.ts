@@ -50,6 +50,7 @@ export type ProjectMinAggregateOutputType = {
   startupScriptTimeout: number | null
   createdAt: Date | null
   updatedAt: Date | null
+  kind: $Enums.ProjectKind | null
 }
 
 export type ProjectMaxAggregateOutputType = {
@@ -68,6 +69,7 @@ export type ProjectMaxAggregateOutputType = {
   startupScriptTimeout: number | null
   createdAt: Date | null
   updatedAt: Date | null
+  kind: $Enums.ProjectKind | null
 }
 
 export type ProjectCountAggregateOutputType = {
@@ -87,6 +89,7 @@ export type ProjectCountAggregateOutputType = {
   startupScriptTimeout: number
   createdAt: number
   updatedAt: number
+  kind: number
   _all: number
 }
 
@@ -115,6 +118,7 @@ export type ProjectMinAggregateInputType = {
   startupScriptTimeout?: true
   createdAt?: true
   updatedAt?: true
+  kind?: true
 }
 
 export type ProjectMaxAggregateInputType = {
@@ -133,6 +137,7 @@ export type ProjectMaxAggregateInputType = {
   startupScriptTimeout?: true
   createdAt?: true
   updatedAt?: true
+  kind?: true
 }
 
 export type ProjectCountAggregateInputType = {
@@ -152,6 +157,7 @@ export type ProjectCountAggregateInputType = {
   startupScriptTimeout?: true
   createdAt?: true
   updatedAt?: true
+  kind?: true
   _all?: true
 }
 
@@ -258,6 +264,7 @@ export type ProjectGroupByOutputType = {
   startupScriptTimeout: number
   createdAt: Date
   updatedAt: Date
+  kind: $Enums.ProjectKind
   _count: ProjectCountAggregateOutputType | null
   _avg: ProjectAvgAggregateOutputType | null
   _sum: ProjectSumAggregateOutputType | null
@@ -300,6 +307,7 @@ export type ProjectWhereInput = {
   startupScriptTimeout?: Prisma.IntFilter<"Project"> | number
   createdAt?: Prisma.DateTimeFilter<"Project"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Project"> | Date | string
+  kind?: Prisma.EnumProjectKindFilter<"Project"> | $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceListRelationFilter
   periodicTasks?: Prisma.PeriodicTaskListRelationFilter
   agentDefinitions?: Prisma.AgentDefinitionListRelationFilter
@@ -322,6 +330,7 @@ export type ProjectOrderByWithRelationInput = {
   startupScriptTimeout?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  kind?: Prisma.SortOrder
   workspaces?: Prisma.WorkspaceOrderByRelationAggregateInput
   periodicTasks?: Prisma.PeriodicTaskOrderByRelationAggregateInput
   agentDefinitions?: Prisma.AgentDefinitionOrderByRelationAggregateInput
@@ -347,6 +356,7 @@ export type ProjectWhereUniqueInput = Prisma.AtLeast<{
   startupScriptTimeout?: Prisma.IntFilter<"Project"> | number
   createdAt?: Prisma.DateTimeFilter<"Project"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Project"> | Date | string
+  kind?: Prisma.EnumProjectKindFilter<"Project"> | $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceListRelationFilter
   periodicTasks?: Prisma.PeriodicTaskListRelationFilter
   agentDefinitions?: Prisma.AgentDefinitionListRelationFilter
@@ -369,6 +379,7 @@ export type ProjectOrderByWithAggregationInput = {
   startupScriptTimeout?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  kind?: Prisma.SortOrder
   _count?: Prisma.ProjectCountOrderByAggregateInput
   _avg?: Prisma.ProjectAvgOrderByAggregateInput
   _max?: Prisma.ProjectMaxOrderByAggregateInput
@@ -396,6 +407,7 @@ export type ProjectScalarWhereWithAggregatesInput = {
   startupScriptTimeout?: Prisma.IntWithAggregatesFilter<"Project"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Project"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Project"> | Date | string
+  kind?: Prisma.EnumProjectKindWithAggregatesFilter<"Project"> | $Enums.ProjectKind
 }
 
 export type ProjectCreateInput = {
@@ -415,6 +427,7 @@ export type ProjectCreateInput = {
   startupScriptTimeout?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  kind?: $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceCreateNestedManyWithoutProjectInput
   periodicTasks?: Prisma.PeriodicTaskCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionCreateNestedManyWithoutProjectInput
@@ -437,6 +450,7 @@ export type ProjectUncheckedCreateInput = {
   startupScriptTimeout?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  kind?: $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceUncheckedCreateNestedManyWithoutProjectInput
   periodicTasks?: Prisma.PeriodicTaskUncheckedCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedCreateNestedManyWithoutProjectInput
@@ -459,6 +473,7 @@ export type ProjectUpdateInput = {
   startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceUpdateManyWithoutProjectNestedInput
   periodicTasks?: Prisma.PeriodicTaskUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUpdateManyWithoutProjectNestedInput
@@ -481,6 +496,7 @@ export type ProjectUncheckedUpdateInput = {
   startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceUncheckedUpdateManyWithoutProjectNestedInput
   periodicTasks?: Prisma.PeriodicTaskUncheckedUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedUpdateManyWithoutProjectNestedInput
@@ -503,6 +519,7 @@ export type ProjectCreateManyInput = {
   startupScriptTimeout?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  kind?: $Enums.ProjectKind
 }
 
 export type ProjectUpdateManyMutationInput = {
@@ -522,6 +539,7 @@ export type ProjectUpdateManyMutationInput = {
   startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
 }
 
 export type ProjectUncheckedUpdateManyInput = {
@@ -541,6 +559,7 @@ export type ProjectUncheckedUpdateManyInput = {
   startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
 }
 
 export type ProjectCountOrderByAggregateInput = {
@@ -560,6 +579,7 @@ export type ProjectCountOrderByAggregateInput = {
   startupScriptTimeout?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  kind?: Prisma.SortOrder
 }
 
 export type ProjectAvgOrderByAggregateInput = {
@@ -582,6 +602,7 @@ export type ProjectMaxOrderByAggregateInput = {
   startupScriptTimeout?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  kind?: Prisma.SortOrder
 }
 
 export type ProjectMinOrderByAggregateInput = {
@@ -600,6 +621,7 @@ export type ProjectMinOrderByAggregateInput = {
   startupScriptTimeout?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  kind?: Prisma.SortOrder
 }
 
 export type ProjectSumOrderByAggregateInput = {
@@ -637,6 +659,10 @@ export type IntFieldUpdateOperationsInput = {
 
 export type DateTimeFieldUpdateOperationsInput = {
   set?: Date | string
+}
+
+export type EnumProjectKindFieldUpdateOperationsInput = {
+  set?: $Enums.ProjectKind
 }
 
 export type ProjectCreateNestedOneWithoutWorkspacesInput = {
@@ -698,6 +724,7 @@ export type ProjectCreateWithoutWorkspacesInput = {
   startupScriptTimeout?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  kind?: $Enums.ProjectKind
   periodicTasks?: Prisma.PeriodicTaskCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionCreateNestedManyWithoutProjectInput
 }
@@ -719,6 +746,7 @@ export type ProjectUncheckedCreateWithoutWorkspacesInput = {
   startupScriptTimeout?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  kind?: $Enums.ProjectKind
   periodicTasks?: Prisma.PeriodicTaskUncheckedCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedCreateNestedManyWithoutProjectInput
 }
@@ -756,6 +784,7 @@ export type ProjectUpdateWithoutWorkspacesInput = {
   startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
   periodicTasks?: Prisma.PeriodicTaskUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUpdateManyWithoutProjectNestedInput
 }
@@ -777,6 +806,7 @@ export type ProjectUncheckedUpdateWithoutWorkspacesInput = {
   startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
   periodicTasks?: Prisma.PeriodicTaskUncheckedUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedUpdateManyWithoutProjectNestedInput
 }
@@ -798,6 +828,7 @@ export type ProjectCreateWithoutAgentDefinitionsInput = {
   startupScriptTimeout?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  kind?: $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceCreateNestedManyWithoutProjectInput
   periodicTasks?: Prisma.PeriodicTaskCreateNestedManyWithoutProjectInput
 }
@@ -819,6 +850,7 @@ export type ProjectUncheckedCreateWithoutAgentDefinitionsInput = {
   startupScriptTimeout?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  kind?: $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceUncheckedCreateNestedManyWithoutProjectInput
   periodicTasks?: Prisma.PeriodicTaskUncheckedCreateNestedManyWithoutProjectInput
 }
@@ -856,6 +888,7 @@ export type ProjectUpdateWithoutAgentDefinitionsInput = {
   startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceUpdateManyWithoutProjectNestedInput
   periodicTasks?: Prisma.PeriodicTaskUpdateManyWithoutProjectNestedInput
 }
@@ -877,6 +910,7 @@ export type ProjectUncheckedUpdateWithoutAgentDefinitionsInput = {
   startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceUncheckedUpdateManyWithoutProjectNestedInput
   periodicTasks?: Prisma.PeriodicTaskUncheckedUpdateManyWithoutProjectNestedInput
 }
@@ -898,6 +932,7 @@ export type ProjectCreateWithoutPeriodicTasksInput = {
   startupScriptTimeout?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  kind?: $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionCreateNestedManyWithoutProjectInput
 }
@@ -919,6 +954,7 @@ export type ProjectUncheckedCreateWithoutPeriodicTasksInput = {
   startupScriptTimeout?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  kind?: $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceUncheckedCreateNestedManyWithoutProjectInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedCreateNestedManyWithoutProjectInput
 }
@@ -956,6 +992,7 @@ export type ProjectUpdateWithoutPeriodicTasksInput = {
   startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUpdateManyWithoutProjectNestedInput
 }
@@ -977,6 +1014,7 @@ export type ProjectUncheckedUpdateWithoutPeriodicTasksInput = {
   startupScriptTimeout?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  kind?: Prisma.EnumProjectKindFieldUpdateOperationsInput | $Enums.ProjectKind
   workspaces?: Prisma.WorkspaceUncheckedUpdateManyWithoutProjectNestedInput
   agentDefinitions?: Prisma.AgentDefinitionUncheckedUpdateManyWithoutProjectNestedInput
 }
@@ -1047,6 +1085,7 @@ export type ProjectSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   startupScriptTimeout?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  kind?: boolean
   workspaces?: boolean | Prisma.Project$workspacesArgs<ExtArgs>
   periodicTasks?: boolean | Prisma.Project$periodicTasksArgs<ExtArgs>
   agentDefinitions?: boolean | Prisma.Project$agentDefinitionsArgs<ExtArgs>
@@ -1070,6 +1109,7 @@ export type ProjectSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   startupScriptTimeout?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  kind?: boolean
 }, ExtArgs["result"]["project"]>
 
 export type ProjectSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1089,6 +1129,7 @@ export type ProjectSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   startupScriptTimeout?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  kind?: boolean
 }, ExtArgs["result"]["project"]>
 
 export type ProjectSelectScalar = {
@@ -1108,9 +1149,10 @@ export type ProjectSelectScalar = {
   startupScriptTimeout?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  kind?: boolean
 }
 
-export type ProjectOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "slug" | "repoPath" | "worktreeBasePath" | "defaultBranch" | "githubOwner" | "githubRepo" | "isArchived" | "issueProvider" | "issueTrackerConfig" | "startupScriptCommand" | "startupScriptPath" | "startupScriptTimeout" | "createdAt" | "updatedAt", ExtArgs["result"]["project"]>
+export type ProjectOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "slug" | "repoPath" | "worktreeBasePath" | "defaultBranch" | "githubOwner" | "githubRepo" | "isArchived" | "issueProvider" | "issueTrackerConfig" | "startupScriptCommand" | "startupScriptPath" | "startupScriptTimeout" | "createdAt" | "updatedAt" | "kind", ExtArgs["result"]["project"]>
 export type ProjectInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspaces?: boolean | Prisma.Project$workspacesArgs<ExtArgs>
   periodicTasks?: boolean | Prisma.Project$periodicTasksArgs<ExtArgs>
@@ -1144,6 +1186,7 @@ export type $ProjectPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     startupScriptTimeout: number
     createdAt: Date
     updatedAt: Date
+    kind: $Enums.ProjectKind
   }, ExtArgs["result"]["project"]>
   composites: {}
 }
@@ -1586,6 +1629,7 @@ export interface ProjectFieldRefs {
   readonly startupScriptTimeout: Prisma.FieldRef<"Project", 'Int'>
   readonly createdAt: Prisma.FieldRef<"Project", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Project", 'DateTime'>
+  readonly kind: Prisma.FieldRef<"Project", 'ProjectKind'>
 }
     
 

@@ -1,6 +1,7 @@
 import { adminRouter } from './admin.trpc';
 import { adversarialReviewRouter } from './adversarial-review.trpc';
 import { agentRouter } from './agent.trpc';
+import { chiefOfStaffRouter } from './chief-of-staff.trpc';
 import { claudeAccountsRouter } from './claude-accounts.trpc';
 import { closedSessionsRouter } from './closed-sessions.trpc';
 import { codexAccountsRouter } from './codex-accounts.trpc';
@@ -46,6 +47,7 @@ export const appRouter = router({
   slackThread: slackThreadRouter,
   widget: widgetRouter,
   workspacePrTools: workspacePrToolsRouter,
+  chiefOfStaff: chiefOfStaffRouter,
   workspacePrRecovery: workspacePrRecoveryRouter,
 });
 

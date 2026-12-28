@@ -1,6 +1,7 @@
 import { ApplicationError } from '@/backend/lib/application-error';
 import { createLogger } from '@/backend/services/logger.service';
 import type { projectManagementService } from '@/backend/services/workspace';
+import { ProjectKind } from '@/shared/core/enums';
 import type { UserSettings } from '@prisma-gen/client';
 import type {
   ChildWorkspaceLaunchSource,
@@ -58,6 +59,14 @@ export async function createChildWorkspace(
     throw new ApplicationError(
       'PRECONDITION_FAILED',
       'Cannot create a child workspace in an archived project'
+    );
+  }
+
+  // Its workspaces hold cross-project tools; only the user opens them.
+  if (project.kind === ProjectKind.CHIEF_OF_STAFF) {
+    throw new ApplicationError(
+      'PRECONDITION_FAILED',
+      'Cannot create a child workspace in the Chief of Staff project'
     );
   }
 

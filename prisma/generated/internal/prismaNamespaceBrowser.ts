@@ -130,7 +130,8 @@ export const ProjectScalarFieldEnum = {
   startupScriptPath: 'startupScriptPath',
   startupScriptTimeout: 'startupScriptTimeout',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  kind: 'kind'
 } as const
 
 export type ProjectScalarFieldEnum = (typeof ProjectScalarFieldEnum)[keyof typeof ProjectScalarFieldEnum]

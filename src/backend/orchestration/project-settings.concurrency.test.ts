@@ -19,6 +19,7 @@ it('rejects opposite startup writes when both readers observe the same pair', as
     startupScriptCommand: null,
     startupScriptPath: null,
     startupScriptTimeout: 300,
+    kind: 'CODE' as const,
     issueProvider: 'GITHUB',
     issueTrackerConfig: null,
     createdAt: new Date(0),

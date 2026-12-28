@@ -95,6 +95,13 @@ export type DateTimeFilter<$PrismaModel = never> = {
   not?: Prisma.NestedDateTimeFilter<$PrismaModel> | Date | string
 }
 
+export type EnumProjectKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.ProjectKind | Prisma.EnumProjectKindFieldRefInput<$PrismaModel>
+  in?: $Enums.ProjectKind[]
+  notIn?: $Enums.ProjectKind[]
+  not?: Prisma.NestedEnumProjectKindFilter<$PrismaModel> | $Enums.ProjectKind
+}
+
 export type SortOrderInput = {
   sort: Prisma.SortOrder
   nulls?: Prisma.NullsOrder
@@ -202,6 +209,16 @@ export type DateTimeWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedDateTimeFilter<$PrismaModel>
   _max?: Prisma.NestedDateTimeFilter<$PrismaModel>
+}
+
+export type EnumProjectKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ProjectKind | Prisma.EnumProjectKindFieldRefInput<$PrismaModel>
+  in?: $Enums.ProjectKind[]
+  notIn?: $Enums.ProjectKind[]
+  not?: Prisma.NestedEnumProjectKindWithAggregatesFilter<$PrismaModel> | $Enums.ProjectKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumProjectKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumProjectKindFilter<$PrismaModel>
 }
 
 export type EnumWorkspaceStatusFilter<$PrismaModel = never> = {
@@ -841,6 +858,13 @@ export type NestedDateTimeFilter<$PrismaModel = never> = {
   not?: Prisma.NestedDateTimeFilter<$PrismaModel> | Date | string
 }
 
+export type NestedEnumProjectKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.ProjectKind | Prisma.EnumProjectKindFieldRefInput<$PrismaModel>
+  in?: $Enums.ProjectKind[]
+  notIn?: $Enums.ProjectKind[]
+  not?: Prisma.NestedEnumProjectKindFilter<$PrismaModel> | $Enums.ProjectKind
+}
+
 export type NestedStringWithAggregatesFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[]
@@ -962,6 +986,16 @@ export type NestedDateTimeWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedDateTimeFilter<$PrismaModel>
   _max?: Prisma.NestedDateTimeFilter<$PrismaModel>
+}
+
+export type NestedEnumProjectKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ProjectKind | Prisma.EnumProjectKindFieldRefInput<$PrismaModel>
+  in?: $Enums.ProjectKind[]
+  notIn?: $Enums.ProjectKind[]
+  not?: Prisma.NestedEnumProjectKindWithAggregatesFilter<$PrismaModel> | $Enums.ProjectKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumProjectKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumProjectKindFilter<$PrismaModel>
 }
 
 export type NestedEnumWorkspaceStatusFilter<$PrismaModel = never> = {

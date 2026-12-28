@@ -9,12 +9,15 @@ import {
   validateRepositoryPath,
 } from '@/backend/services/workspace/service/worktree/project-repository-inspector';
 
-const { create, update, updateManyAndReturn } = vi.hoisted(() => ({
+const { create, findUnique, update, updateManyAndReturn } = vi.hoisted(() => ({
   create: vi.fn(),
+  findUnique: vi.fn(),
   update: vi.fn(),
   updateManyAndReturn: vi.fn(),
 }));
-vi.mock('@/backend/db', () => ({ prisma: { project: { create, update, updateManyAndReturn } } }));
+vi.mock('@/backend/db', () => ({
+  prisma: { project: { create, findUnique, update, updateManyAndReturn } },
+}));
 vi.mock('@/backend/services/workspace/service/worktree/project-repository-inspector', () => ({
   inspectProjectRepository: vi.fn(),
   validateRepositoryPath: vi.fn(),
@@ -24,6 +27,7 @@ beforeEach(() => {
   create.mockReset().mockImplementation(async ({ data }) => ({ id: 'project', ...data }));
   update.mockReset().mockImplementation(async ({ data }) => ({ id: 'project', ...data }));
   updateManyAndReturn.mockReset().mockResolvedValue([]);
+  findUnique.mockReset().mockResolvedValue({ id: 'project', kind: 'CODE' });
   vi.mocked(inspectProjectRepository)
     .mockReset()
     .mockResolvedValue({ githubOwner: null, githubRepo: null, defaultBranch: 'main' });
@@ -193,5 +197,47 @@ describe('project root restriction', () => {
     ).resolves.toMatchObject({ repoPath: alias, slug: 'alias' });
     await projectManagementService.update('project', { repoPath: alias });
     expect(update).toHaveBeenCalledWith({ where: { id: 'project' }, data: { repoPath: alias } });
+  });
+});
+
+describe('built-in Chief of Staff project', () => {
+  beforeEach(() => {
+    findUnique.mockResolvedValue({ id: 'project', kind: 'CHIEF_OF_STAFF' });
+  });
+
+  it('refuses to archive it', async () => {
+    await expect(projectManagementService.archive('project')).rejects.toMatchObject({
+      code: 'PRECONDITION_FAILED',
+    });
+    await expect(
+      projectManagementService.update('project', { isArchived: true })
+    ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to move its repository', async () => {
+    await expect(
+      projectManagementService.update('project', { repoPath: '/elsewhere' })
+    ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+    await expect(
+      projectManagementService.updateIfStartupUnchanged(
+        'project',
+        { startupScriptCommand: null, startupScriptPath: null },
+        { repoPath: '/elsewhere' }
+      )
+    ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+    expect(update).not.toHaveBeenCalled();
+    expect(updateManyAndReturn).not.toHaveBeenCalled();
+  });
+
+  it('allows other settings to change', async () => {
+    await projectManagementService.update('project', { name: 'Chief of Staff' });
+    expect(update).toHaveBeenCalledOnce();
+  });
+
+  it('still archives repository projects', async () => {
+    findUnique.mockResolvedValue({ id: 'project', kind: 'CODE' });
+    await projectManagementService.archive('project');
+    expect(update).toHaveBeenCalledWith({ where: { id: 'project' }, data: { isArchived: true } });
   });
 });

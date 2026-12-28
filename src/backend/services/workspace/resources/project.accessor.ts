@@ -1,7 +1,7 @@
 import { prisma } from '@/backend/db';
 import type { IssueProvider } from '@/shared/core/enums';
 import type { IssueTrackerConfig } from '@/shared/schemas/issue-tracker-config.schema';
-import { Prisma, type Project } from '@prisma-gen/client';
+import { Prisma, type Project, ProjectKind } from '@prisma-gen/client';
 
 interface CreateProjectInput {
   repoPath: string;
@@ -11,6 +11,8 @@ interface CreateProjectInput {
   startupScriptCommand: string | null;
   startupScriptPath: string | null;
   startupScriptTimeout: number;
+  /** Absent means a repository project. */
+  kind?: ProjectKind;
 }
 
 interface ProjectIdentity {
@@ -81,6 +83,14 @@ class ProjectAccessor {
 
   findBySlug(slug: string): Promise<Project | null> {
     return prisma.project.findUnique({ where: { slug } });
+  }
+
+  /** The built-in Chief of Staff project; the oldest one if a race ever made two. */
+  findChiefOfStaff(): Promise<Project | null> {
+    return prisma.project.findFirst({
+      where: { kind: ProjectKind.CHIEF_OF_STAFF },
+      orderBy: { createdAt: 'asc' },
+    });
   }
 
   update(id: string, data: UpdateProjectInput): Promise<Project> {

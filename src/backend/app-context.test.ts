@@ -13,6 +13,7 @@ vi.mock('@/backend/orchestration/agents/agent-runtime.orchestrator', () => ({
     };
   },
 }));
+import { chiefOfStaffMcpGrantEnv } from '@/backend/lib/chief-of-staff-mcp-grant';
 import { workspacePrMcpGrantEnv } from '@/backend/lib/workspace-pr-mcp-grant';
 import type { RenamedWorkspace } from '@/backend/orchestration/workspace-lifecycle/workspace-rename.orchestrator';
 import type { AcpProcessHandle } from '@/backend/services/session';
@@ -31,8 +32,22 @@ import {
 } from './app-context';
 import { serverInstanceService } from './services/server-instance.service';
 
-function workspaceMcpGrantFixture(enableWidgets = true) {
+function workspaceMcpGrantFixture(
+  enableWidgets = true,
+  projectKind: 'CODE' | 'CHIEF_OF_STAFF' | 'LOOKUP_FAILS' = 'CODE'
+) {
   const graph = createFakeApplicationGraph();
+  graph.services.workspaceDataService = unsafeCoerce({
+    findById: vi.fn(async () => {
+      if (projectKind === 'LOOKUP_FAILS') {
+        throw new Error('database is locked');
+      }
+      return { id: 'workspace-1', projectId: 'project-1' };
+    }),
+  });
+  graph.services.projectManagementService = unsafeCoerce({
+    findById: vi.fn(async () => ({ id: 'project-1', kind: projectKind })),
+  });
   graph.services.configService.isA2uiSpikeEnabled = () => enableWidgets;
   const configure = vi.fn<typeof graph.services.acpRuntimeManager.configureWorkspaceMcpGrant>();
   graph.services.acpRuntimeManager.configureWorkspaceMcpGrant = configure;
@@ -66,6 +81,7 @@ function workspaceMcpGrantFixture(enableWidgets = true) {
   return {
     runtime,
     prGrants: app.services.workspacePrMcpGrants,
+    cosGrants: app.services.chiefOfStaffMcpGrants,
     prepare,
     prepareSlack,
     prepareWidget,
@@ -178,6 +194,39 @@ describe('ACP workspace MCP grants', () => {
     });
     expect(prGrants?.authorize(`Bearer ${token}`)?.workspaceId).toBe(runtime.workspaceId);
     expect(prepareWidget).not.toHaveBeenCalled();
+  });
+});
+
+describe('Chief of Staff MCP grant', () => {
+  it('is issued only to runtimes in the Chief of Staff project, sharing the token', async () => {
+    const { runtime, prepare, cosGrants, prGrants } = workspaceMcpGrantFixture(
+      false,
+      'CHIEF_OF_STAFF'
+    );
+    const grant = await prepare(runtime);
+    expect(grant?.environment).toEqual({
+      [workspacePrMcpGrantEnv]: grant?.token,
+      [chiefOfStaffMcpGrantEnv]: grant?.token,
+    });
+    expect(cosGrants?.authorize(`Bearer ${grant?.token}`)?.workspaceId).toBe(runtime.workspaceId);
+    grant?.revoke();
+    expect(cosGrants?.authorize(`Bearer ${grant?.token}`)).toBeNull();
+    expect(prGrants?.authorize(`Bearer ${grant?.token}`)).toBeNull();
+  });
+
+  it('is not issued to runtimes in repository projects', async () => {
+    const { runtime, prepare, cosGrants } = workspaceMcpGrantFixture(false, 'CODE');
+    const grant = await prepare(runtime);
+    expect(grant?.environment).not.toHaveProperty(chiefOfStaffMcpGrantEnv);
+    expect(cosGrants?.authorize(`Bearer ${grant?.token}`)).toBeNull();
+  });
+
+  it('fails closed when the project lookup fails, keeping the other tools', async () => {
+    const { runtime, prepare, prGrants, warn } = workspaceMcpGrantFixture(false, 'LOOKUP_FAILS');
+    const grant = await prepare(runtime);
+    expect(grant?.environment).toEqual({ [workspacePrMcpGrantEnv]: grant?.token });
+    expect(prGrants?.authorize(`Bearer ${grant?.token}`)?.workspaceId).toBe(runtime.workspaceId);
+    expect(warn).toHaveBeenCalledWith(expect.any(String), { workspaceId: 'workspace-1' });
   });
 });
 

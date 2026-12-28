@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:f
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { getBundledClaudeCommand } from '@/backend/lib/claude-cli-command';
 import { cleanSandboxes } from './sandbox/clean.mjs';
@@ -200,11 +200,25 @@ describe('a running sandbox', () => {
   }, 30_000);
 
   it('seeds one project on a fresh repository', async () => {
-    const projects = z
-      .array(z.object({ id: z.string(), repoPath: z.string() }))
-      .parse(await trpcQuery(shared.backendUrl, 'project.list'));
+    const listProjects = async () =>
+      z
+        .array(z.object({ id: z.string(), repoPath: z.string(), kind: z.string() }))
+        .parse(await trpcQuery(shared.backendUrl, 'project.list'));
+    // The app adds its built-in Chief of Staff project after readiness, inside
+    // the sandbox too, so wait for it rather than racing the seed.
+    const all = await vi.waitFor(
+      async () => {
+        const listed = await listProjects();
+        expect(listed.filter((project) => project.kind === 'CHIEF_OF_STAFF')).toHaveLength(1);
+        return listed;
+      },
+      { timeout: 20_000, interval: 250 }
+    );
+    const projects = all.filter((project) => project.kind === 'CODE');
     expect(projects).toEqual([expect.objectContaining({ id: shared.projectId })]);
     expect(projects[0]?.repoPath).toBe(shared.repoPath);
+    const builtIn = all.filter((project) => project.kind === 'CHIEF_OF_STAFF');
+    expect(builtIn[0]?.repoPath.startsWith(`${shared.baseDir}/`)).toBe(true);
     expect(shared.repoPath.startsWith(`${shared.baseDir}/`)).toBe(true);
     const commits = execFileSync('git', ['rev-list', '--count', 'HEAD'], {
       cwd: shared.repoPath,
@@ -245,8 +259,10 @@ describe('a running sandbox', () => {
         message: `Invalid repository path: Path ${escaping} is outside the project root ${shared.baseDir}`,
       }
     );
-    const projects = z.array(z.unknown()).parse(await trpcQuery(shared.backendUrl, 'project.list'));
-    expect(projects).toHaveLength(1);
+    const projects = z
+      .array(z.object({ kind: z.string() }))
+      .parse(await trpcQuery(shared.backendUrl, 'project.list'));
+    expect(projects.filter((project) => project.kind === 'CODE')).toHaveLength(1);
   }, 60_000);
 
   it('--clean leaves a sandbox whose launcher is running', async () => {

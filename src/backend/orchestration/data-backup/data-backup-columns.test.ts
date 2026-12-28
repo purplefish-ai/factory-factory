@@ -62,6 +62,9 @@ const exportColumns: Record<string, ModelColumns> = {
     startupScriptTimeout: exported(),
     createdAt: exported(),
     updatedAt: exported(),
+    kind: excluded(
+      'The Chief of Staff project is created by each installation at startup. A backed-up copy collides on slug and is skipped; every imported project is a repository.'
+    ),
   }),
   Workspace: model(Prisma.WorkspaceScalarFieldEnum, ['data', 'workspaces'], {
     id: exported(),

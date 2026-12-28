@@ -272,6 +272,21 @@ class WorkspaceQueryService {
       });
   }
 
+  /**
+   * Every live workspace in one project, derived exactly as the board derives
+   * it, from cached data only: no Git, no GitHub. For the Chief of Staff tools.
+   */
+  async fleetForProject(projectId: string) {
+    const { derived } = await this.deriveProjectWorkspaces(projectId);
+    return derived.map(({ workspace, pendingRequestType, derivedState, gitStats }) => ({
+      workspace,
+      pendingRequestType,
+      derivedState,
+      gitStats,
+      lastActivityAt: deriveLastActivityAt(workspace),
+    }));
+  }
+
   /** Count the same live columns as the board without warming Git or GitHub data. */
   async boardCountsForProject(projectId: string) {
     const { derived } = await this.deriveProjectWorkspaces(projectId);
