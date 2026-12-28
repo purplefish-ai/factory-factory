@@ -25,7 +25,7 @@ function sizeLog(element: HTMLElement) {
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = [];
   readonly targets = new Set<Element>();
-  private readonly callback: () => void;
+  readonly callback: () => void;
 
   constructor(callback: () => void) {
     this.callback = callback;
