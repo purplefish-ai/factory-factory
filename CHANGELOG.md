@@ -13,8 +13,8 @@ and this project adheres to
 **Upgrading from 0.5.18 or earlier:** queued messages in those versions live
 only in memory. Pause new submissions and
 [drain the running server](CONTRIBUTING.md#upgrading-a-server-with-in-memory-prompt-queues)
-before updating. Automatic rollback stops once the database contains the new
-prompt schema.
+before updating. Automatic rollback stops once the live database or update
+snapshot contains the new prompt schema.
 
 ### Added
 
@@ -100,6 +100,9 @@ prompt schema.
   visible after reconnecting (#3628).
 - Show raw Codex file citations as links to workspace files (#3633).
 - Skip empty thinking rows when reloading Claude history (#3681).
+- Send settings for background Claude calls, such as workspace summaries, over
+  stdin instead of the command line, which also stops a Claude Agent SDK
+  deprecation warning in the server log (#3684).
 - Return 404 for missing hashed assets instead of the app's HTML page (#3580).
 - Keep launch buttons visible in narrow layouts and show accurate messages in
   empty board columns (#3597).
