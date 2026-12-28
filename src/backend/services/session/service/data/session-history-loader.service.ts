@@ -178,7 +178,9 @@ function parseThinkingChunkAsHistory(
   if (chunk.type !== 'thinking' && chunk.type !== 'thinking_delta') {
     return null;
   }
-  if (typeof chunk.thinking !== 'string') {
+  // An empty block carries only a signature (the CLI writes one for an
+  // interrupted turn); the live stream sends no thought for it, so it is not a row.
+  if (typeof chunk.thinking !== 'string' || chunk.thinking === '') {
     return null;
   }
 
