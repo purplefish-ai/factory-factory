@@ -5,6 +5,10 @@ import {
   sessionNotificationDeliveryService,
   sessionDomainService,
 } from '@/backend/services/session';
+import {
+  workspaceNotificationService,
+  workspaceRelationshipsService,
+} from '@/backend/services/workspace';
 import type { AgentMessage } from '@/shared/acp-protocol';
 import type { WorkspaceMailSendMetadata } from '@/shared/workspace-mail';
 import {
@@ -130,4 +134,82 @@ export async function recoverWorkspaceMail(
     });
   }
   return { queued: dispatchableCount > 0 };
+}
+
+export type ChildMailWakeOutcome =
+  | 'woken'
+  | 'nothing_to_wake'
+  | 'skipped_finished'
+  | 'not_a_child'
+  | 'failed';
+
+export interface ChildMailWakeResult {
+  childWorkspaceId: string;
+  name: string | null;
+  outcome: ChildMailWakeOutcome;
+}
+
+/**
+ * A parent asking its children to look at their mail again. Each child with
+ * unacknowledged actionable mail has a stale wake latch re-armed, then goes
+ * through the normal recovery, which starts a suspended child. A child whose
+ * PRs are all merged or closed and that is not mid-turn stays asleep unless the
+ * caller names it. Children are never started for mail they do not have.
+ */
+export async function wakeChildWorkspaceMail(
+  input: { parentWorkspaceId: string; childWorkspaceIds?: readonly string[] },
+  dependencies: WorkspaceNotificationDispatchDependencies = defaultWorkspaceNotificationDispatchDependencies
+): Promise<ChildMailWakeResult[]> {
+  const children = await workspaceRelationshipsService.findChildrenWithStatus(
+    input.parentWorkspaceId
+  );
+  const named = input.childWorkspaceIds ? new Set(input.childWorkspaceIds) : null;
+  const results: ChildMailWakeResult[] = [];
+  for (const id of named ?? []) {
+    if (!children.some((child) => child.id === id)) {
+      results.push({ childWorkspaceId: id, name: null, outcome: 'not_a_child' });
+    }
+  }
+  for (const child of children) {
+    if (named && !named.has(child.id)) {
+      continue;
+    }
+    const base = { childWorkspaceId: child.id, name: child.name ?? null };
+    const finished = child.prState === 'MERGED' || child.prState === 'CLOSED';
+    const midTurn = child.agentSessions.some((session) => session.status === 'RUNNING');
+    if (finished && !midTurn && !named) {
+      results.push({ ...base, outcome: 'skipped_finished' });
+      continue;
+    }
+    try {
+      // A wake this process still holds keeps its claim, or its late receipt could not settle.
+      if (!sessionNotificationDeliveryService.hasLiveMailWake(child.id)) {
+        await workspaceNotificationService.rearmStaleWake({ workspaceId: child.id });
+      }
+      const { queued } = await recoverWorkspaceMail(child.id, dependencies);
+      results.push({ ...base, outcome: queued ? 'woken' : 'nothing_to_wake' });
+    } catch (error) {
+      logger.warn('Child mail wake deferred', {
+        parentWorkspaceId: input.parentWorkspaceId,
+        childWorkspaceId: child.id,
+        error,
+      });
+      results.push({ ...base, outcome: 'failed' });
+    }
+  }
+  return results;
+}
+
+/** The mail entry points bound to one dispatch service, resolved when each is called. */
+export function createWorkspaceMailServices(
+  getSessionDispatch: () => WorkspaceNotificationDispatchDependencies['sessionDispatch']
+) {
+  return {
+    recoverWorkspaceMail: (workspaceId: string) =>
+      recoverWorkspaceMail(workspaceId, { sessionDispatch: getSessionDispatch() }),
+    wakeChildWorkspaceMail: (input: Parameters<typeof wakeChildWorkspaceMail>[0]) =>
+      wakeChildWorkspaceMail(input, { sessionDispatch: getSessionDispatch() }),
+    deliverWorkspaceNotification: (input: DeliverWorkspaceNotificationInput) =>
+      deliverWorkspaceNotification(input, { sessionDispatch: getSessionDispatch() }),
+  };
 }

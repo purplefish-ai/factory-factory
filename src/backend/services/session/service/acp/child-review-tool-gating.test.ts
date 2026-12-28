@@ -99,10 +99,11 @@ it.each([
   { label: 'an unknown workflow', parent: null, workflow: undefined, offered: false },
   { label: 'a child workspace chat', parent: 'parent-ws', workflow: 'followup', offered: false },
 ])(
-  'offers the batch review tool only to parent chats ($label)',
+  'offers the batch review and child wake tools only to parent chats ($label)',
   async ({ parent, workflow, offered }) => {
     const { tools, callError, callIsError } = await listToolsAndCall(parent, workflow);
     expect(tools.includes(RUN_TOOL)).toBe(offered);
+    expect(tools.includes('wake_child_workspaces')).toBe(offered);
     expect(tools.includes('list_child_workspaces')).toBe(parent === null);
     if (offered) {
       expect(callError).toBeUndefined();

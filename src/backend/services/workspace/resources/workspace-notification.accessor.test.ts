@@ -395,4 +395,68 @@ describe('durable workspace mailbox', () => {
     expect(await mail.retryWake({ workspaceId: id })).toBe(false);
     expect((await mail.listMail({ workspaceId: id })).wakeAmbiguous).toBe(false);
   });
+
+  describe('rearmStaleWake', () => {
+    it('re-issues a wake that was delivered but never acknowledged', async () => {
+      const id = await workspace();
+      await send(id);
+      await mail.settleWake((await mail.claimWake({ workspaceId: id }))!);
+      expect(await mail.claimWake({ workspaceId: id })).toBeNull();
+      expect(await mail.rearmStaleWake({ workspaceId: id })).toBe(true);
+      expect((await mail.claimWake({ workspaceId: id }))?.revision).toBe(1);
+    });
+
+    it('clears an ambiguous wake whose lease has expired', async () => {
+      const id = await workspace();
+      await send(id);
+      const wake = (await mail.claimWake({ workspaceId: id }))!;
+      await mail.quarantineWake(wake);
+      await state.client!.workspaceMailState.update({
+        where: { workspaceId: id },
+        data: { claimedAt: new Date(Date.now() - 31_000) },
+      });
+      expect(await mail.rearmStaleWake({ workspaceId: id })).toBe(true);
+      expect(await mail.claimWake({ workspaceId: id })).not.toBeNull();
+    });
+
+    it('never leaves the wake revision below the acknowledgement fence', async () => {
+      const id = await workspace();
+      const first = await send(id);
+      await send(id, 'untouched');
+      const wake = (await mail.claimWake({ workspaceId: id }))!;
+      await mail.quarantineWake(wake);
+      await mail.ackMail({ workspaceId: id, ids: [first.id], throughRevision: 2 });
+      await state.client!.workspaceMailState.update({
+        where: { workspaceId: id },
+        data: { claimedAt: new Date(Date.now() - 31_000) },
+      });
+      const newer = await send(id, 'newer');
+      expect(await mail.rearmStaleWake({ workspaceId: id })).toBe(true);
+      expect(
+        (await state.client!.workspaceMailState.findUnique({ where: { workspaceId: id } }))
+          ?.notifiedRevision
+      ).toBe(2);
+      await mail.ackMail({ workspaceId: id, ids: [newer.id], throughRevision: 3 });
+      expect(await mail.claimWake({ workspaceId: id })).toBeNull();
+    });
+
+    it('leaves a wake that is still in flight alone', async () => {
+      const id = await workspace();
+      await send(id);
+      const wake = (await mail.claimWake({ workspaceId: id }))!;
+      await mail.quarantineWake(wake);
+      expect(await mail.rearmStaleWake({ workspaceId: id })).toBe(false);
+      expect(await mail.settleWake(wake)).toBe(true);
+    });
+
+    it('does nothing when mail was acknowledged or never arrived', async () => {
+      const id = await workspace();
+      expect(await mail.rearmStaleWake({ workspaceId: id })).toBe(false);
+      const first = await send(id);
+      await mail.settleWake((await mail.claimWake({ workspaceId: id }))!);
+      await mail.ackMail({ workspaceId: id, ids: [first.id], throughRevision: 1 });
+      expect(await mail.rearmStaleWake({ workspaceId: id })).toBe(false);
+      expect(await mail.claimWake({ workspaceId: id })).toBeNull();
+    });
+  });
 });

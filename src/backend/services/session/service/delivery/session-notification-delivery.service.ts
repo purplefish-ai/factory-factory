@@ -398,6 +398,16 @@ export class SessionNotificationDeliveryService {
     return receipt;
   }
 
+  /** A wake this process still holds, queued or in flight and not ambiguous, whose claim must not be cleared. */
+  hasLiveMailWake(workspaceId: string): boolean {
+    for (const [id, { wake }] of this.mailWakes) {
+      if (wake.workspaceId === workspaceId && !this.ambiguousSignals.has(id)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   isMailSignalQuarantined(messageId: string): boolean {
     return this.ambiguousSignals.has(messageId);
   }

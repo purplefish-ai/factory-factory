@@ -71,6 +71,23 @@ describe('durable workspace mail wakes', () => {
     expect(h.queuePort.enqueue).toHaveBeenCalledTimes(1);
     expect(h.notificationPort.claimWake).toHaveBeenCalledTimes(1);
   });
+  it('reports a held wake as live until it settles, and not once it is ambiguous', async () => {
+    const h = harness();
+    expect(h.service.hasLiveMailWake('workspace-1')).toBe(false);
+    await h.recover();
+    expect(h.service.hasLiveMailWake('workspace-1')).toBe(true);
+    expect(h.service.hasLiveMailWake('another-workspace')).toBe(false);
+    h.service
+      .captureMailSignalReceipt('session-1', 'workspace-mail-wake-workspace-1:12')
+      ?.quarantine();
+    expect(h.service.hasLiveMailWake('workspace-1')).toBe(false);
+  });
+  it('stops holding a wake once its provider receipt settles', async () => {
+    const h = harness();
+    await h.recover();
+    await h.service.acknowledgeSuccessfulDispatch('workspace-mail-wake-workspace-1:12');
+    expect(h.service.hasLiveMailWake('workspace-1')).toBe(false);
+  });
   it('releases a full-queue claim and retries when queue progress permits it', async () => {
     const h = harness();
     h.queuePort.enqueue.mockReturnValueOnce({ error: 'queue full' });
