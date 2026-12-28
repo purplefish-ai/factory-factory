@@ -193,7 +193,7 @@
     "mermaid": "^12.4.1",
     "micromark-util-decode-string": "2.0.1",
     "opentype.js": "^2.0.0",
-    "oxfmt": "0.82.0",
+    "oxfmt": "0.83.0",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
     "prisma": "7.10.1",
