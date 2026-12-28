@@ -1,3 +1,4 @@
+<!-- adversarial review test B -->
 <p align="center">
   <a href="public/logo-full.svg#gh-light-mode-only">
     <img src="public/logo-full.svg" alt="Factory Factory" width="400">
