@@ -143,6 +143,8 @@ async function runClaude<T>(
       strictMcpConfig: true,
       settingSources: [],
       settings: { disableAllHooks: true },
+      // Over stdin, off the command line. Needs Claude Code 2.1.327; the bundled CLI is newer.
+      settingsDelivery: 'initialize',
       persistSession: false,
       maxTurns: 2,
       abortController: controller,
