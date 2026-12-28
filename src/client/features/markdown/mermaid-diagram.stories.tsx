@@ -16,13 +16,7 @@ const charts = [
   'sequenceDiagram\nUser->>Agent: Build feature\nNote over Agent: Working\nAgent-->>User: Ready',
 ];
 
-// Mermaid fetches code the first time it needs it: each diagram type's
-// definition, and at render time its layout engine (dagre for the flowchart,
-// class and state charts; cose-bilkent for the mindmap). The file's first
-// story paid for all of it inside its 5 s wait. In a full story run the shared
-// Vite server serves that code late, and Factory Light, the first story,
-// failed every loaded run. Render each chart once through the app's own render
-// path (which selects the layouts) before any story renders.
+// Warm the lazily loaded diagram types before the first gallery's assertions.
 let diagramTypesLoaded: Promise<void> | undefined;
 async function loadDiagramTypes() {
   for (const chart of charts) {
@@ -58,7 +52,7 @@ const meta = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelectorAll('svg')).toHaveLength(charts.length));
     const config = mermaidThemeConfig(canvasElement);
-    await expect(canvasElement.querySelector('svg')?.textContent).toContain(
+    await expect(canvasElement.querySelector('svg')?.getAttribute('style')).toContain(
       config.themeVariables.primaryColor
     );
     await expect(canvasElement.textContent).not.toContain('Error rendering diagram');
@@ -82,27 +76,27 @@ const meta = {
       rgb(config.themeVariables.primaryBorderColor)
     );
     for (const [shapeSelector, textSelector, property, fillToken, textToken] of [
-      ['.node rect', '.node .nodeLabel', 'color', 'primaryColor', 'primaryTextColor'],
+      ['.node rect', '.node text', 'fill', 'primaryColor', 'primaryTextColor'],
       ['.note', '.noteText', 'fill', 'noteBkgColor', 'noteTextColor'],
       ['.pieCircle', '.slice', 'fill', 'pie1', 'pieSectionTextColor'],
       [
         '.mindmap-node.section-root circle',
-        '.mindmap-node.section-root p',
-        'color',
+        '.mindmap-node.section-root text',
+        'fill',
         'git0',
         'gitBranchLabel0',
       ],
       [
         '.mindmap-node.section-0 path',
-        '.mindmap-node.section-0 p',
-        'color',
+        '.mindmap-node.section-0 text',
+        'fill',
         'cScale1',
         'cScaleLabel1',
       ],
       [
         '.mindmap-node.section-1 path',
-        '.mindmap-node.section-1 p',
-        'color',
+        '.mindmap-node.section-1 text',
+        'fill',
         'cScale2',
         'cScaleLabel2',
       ],
@@ -170,7 +164,7 @@ export const LiveCustomColors: Story = {
       within(canvasElement).getByRole('button', { name: 'Apply custom surface' })
     );
     await waitFor(() =>
-      expect(canvasElement.querySelector('svg')?.textContent).toContain('#123456')
+      expect(canvasElement.querySelector('svg')?.getAttribute('style')).toContain('#123456')
     );
   },
 };

@@ -183,7 +183,8 @@ function threadShape(thread, turns = []) {
     cwd: thread.cwd,
     turns,
     historyMode: 'legacy',
-    status: { type: 'idle' },
+    // A rollout read from disk is not loaded in this process until thread/resume.
+    status: { type: threads.has(thread.id) ? 'idle' : 'notLoaded' },
     source: 'cli',
     modelProvider: 'openai',
     createdAt: 0,

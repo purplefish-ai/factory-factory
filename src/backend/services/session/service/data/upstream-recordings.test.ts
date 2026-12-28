@@ -134,14 +134,14 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     provider: 'CODEX',
-    versions: ['0.166.0', '0.172.0', '0.177.3'],
+    versions: ['0.166.0', '0.172.0', '0.177.3', '0.180.0'],
     difference: 'tool call ids',
     reason: 'Live, ACP names a command by its exec item id; the rollout by the model’s call id.',
     numberToolIds: true,
   },
   {
     provider: 'CODEX',
-    versions: ['0.166.0', '0.172.0', '0.177.3'],
+    versions: ['0.166.0', '0.172.0', '0.177.3', '0.180.0'],
     difference: 'code-mode exec call',
     reason:
       'Live, ACP names the call by its title and gives the command; the rollout keeps the exec tool and the JavaScript the model wrote.',
@@ -151,9 +151,12 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
       const input = z
         .looseObject({ command: z.string() })
         .safeParse(row.kind === 'tool_use' && row.id.startsWith('exec-') && row.input);
-      return row.kind === 'tool_use' && input.success
-        ? { ...row, name: CODE_MODE_TOOL, input: { command: input.data.command } }
-        : undefined;
+      if (row.kind !== 'tool_use' || !input.success) {
+        return undefined;
+      }
+      // Codex ACP 2.18 includes the login shell around the recorded command.
+      const command = input.data.command.replace(/^\/bin\/zsh -lc '([^']+)'$/, '$1');
+      return { ...row, name: CODE_MODE_TOOL, input: { command } };
     },
     reloaded: (row) => {
       const input = z
@@ -171,7 +174,7 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     provider: 'CODEX',
-    versions: ['0.166.0', '0.172.0', '0.177.3'],
+    versions: ['0.166.0', '0.172.0', '0.177.3', '0.180.0'],
     difference: 'code-mode exec output',
     reason:
       'Live, the result is the terminal output; the rollout keeps the exec tool’s output items, a status line and a JSON chunk holding the output.',

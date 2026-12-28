@@ -22,24 +22,22 @@ it.each([
 ])(
   'uses the application theme for %s diagrams with the real Mermaid engine',
   async (_type, chart) => {
-    await mermaid.parse(chart);
+    const { config } = await mermaid.prepare(chart);
 
-    // Mermaid 12 supplies diagram-specific defaults. Check the effective engine
-    // configuration after parsing, rather than mocking initialize().
-    expect(mermaid.mermaidAPI.getConfig()).toMatchObject({
+    expect(config).toMatchObject({
       layout: 'dagre',
       theme: 'base',
-      look: 'classic',
+      themeVariables: { primaryColor: '#123456', primaryTextColor: '#123456' },
     });
   }
 );
 
 it('prevents diagram frontmatter from relaxing strict security', async () => {
-  await mermaid.parse(
+  const { config } = await mermaid.prepare(
     '---\nconfig:\n  securityLevel: loose\n  theme: default\n  themeVariables:\n    primaryColor: "#ff0000"\n---\ngraph LR\nA --> B'
   );
 
-  expect(mermaid.mermaidAPI.getConfig()).toMatchObject({
+  expect(config).toMatchObject({
     securityLevel: 'strict',
     theme: 'base',
     themeVariables: { primaryColor: '#123456' },

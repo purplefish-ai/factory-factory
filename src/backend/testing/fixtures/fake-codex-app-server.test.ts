@@ -658,11 +658,13 @@ describe('fake Codex threads and rollout files', () => {
       error: { message: `thread not found: ${thread}` },
     });
     // Reading a thread's history does not load it either.
-    await call(second, 2, 'thread/read', { threadId: thread, includeTurns: true });
+    const read = await call(second, 2, 'thread/read', { threadId: thread, includeTurns: true });
+    expect(read.result).toMatchObject({ thread: { status: { type: 'notLoaded' } } });
     expect(await call(second, 3, 'turn/start', { threadId: thread, cwd, input })).toMatchObject({
       error: { message: `thread not found: ${thread}` },
     });
-    await call(second, 4, 'thread/resume', { threadId: thread });
+    const resumed = await call(second, 4, 'thread/resume', { threadId: thread });
+    expect(resumed.result).toMatchObject({ thread: { status: { type: 'idle' } } });
     const echo = await playPrompt(second, { thread, text: 'After the restart' });
     expect(echo.at(-1)).toMatchObject({ method: 'turn/completed' });
   });
