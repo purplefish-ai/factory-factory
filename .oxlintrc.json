@@ -237,12 +237,6 @@
       }
     },
     {
-      "files": ["src/hooks/use-websocket-transport.ts", "src/hooks/websocket-liveness.ts"],
-      "rules": {
-        "typescript/prefer-optional-chain": "off"
-      }
-    },
-    {
       "files": [
         "src/client/components/terminal-instance.tsx",
         "src/client/features/workspace/workspace-pr-menu.tsx"

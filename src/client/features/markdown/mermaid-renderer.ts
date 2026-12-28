@@ -58,18 +58,11 @@ export function mermaidThemeConfig(element: HTMLElement): MermaidConfig {
     return {
       startOnLoad: false,
       theme: 'base',
-      themeCSS: `.mindmap-node.section-root > .label-container { stroke: ${border}; stroke-width: 1px; }`,
-      look: 'classic',
       layout: 'dagre',
       securityLevel: 'strict',
       suppressErrorRendering: true,
       // Diagram frontmatter/directives must not bypass the app's theme or security.
-      secure: [
-        ...(mermaid.mermaidAPI.defaultConfig.secure ?? []),
-        'theme',
-        'themeVariables',
-        'themeCSS',
-      ],
+      secure: ['securityLevel', 'theme', 'themeVariables'],
       themeVariables: {
         darkMode: element.closest('.dark') !== null,
         background,
@@ -172,21 +165,11 @@ export function renderThemedMermaid(chart: string, element: HTMLElement, cancell
       return null;
     }
     mermaid.initialize(mermaidThemeConfig(element));
-    const scratch = document.createElement('div');
-    scratch.dataset.mermaidRender = '';
-    scratch.style.position = 'absolute';
-    scratch.style.visibility = 'hidden';
     const width = element.clientWidth || element.parentElement?.clientWidth;
-    if (width) {
-      scratch.style.width = `${width}px`;
-    }
-    document.body.appendChild(scratch);
-    try {
-      const { svg } = await mermaid.render(`mermaid-${++nextId}`, chart, scratch);
-      return svg;
-    } finally {
-      scratch.remove();
-    }
+    const { svg } = await mermaid.render(`mermaid-${++nextId}`, chart, {
+      availableWidth: width || undefined,
+    });
+    return svg;
   });
   // Failed/incomplete streaming charts must not block later diagrams.
   renderQueue = render.catch(() => undefined);

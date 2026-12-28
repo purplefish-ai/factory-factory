@@ -18,7 +18,6 @@ vi.mock('mermaid', () => {
   return {
     default: {
       initialize: engine.initialize,
-      mermaidAPI: { defaultConfig: { secure: ['securityLevel'] } },
       render: vi.fn(() => Promise.resolve({ svg: '<svg aria-label="Flow diagram"></svg>' })),
     },
   };

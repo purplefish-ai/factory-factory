@@ -11,9 +11,12 @@ vi.mock('mermaid', () => ({
   default: {
     initialize: vi.fn(),
     render: vi.fn(),
-    mermaidAPI: { defaultConfig: { secure: ['securityLevel'] } },
   },
 }));
+
+function rendered({ svg }: { svg: string }) {
+  return { svg, diagramType: 'flowchart', width: 100, height: 50, warnings: [] };
+}
 
 function deferredRender() {
   let resolve!: (value: { svg: string }) => void;
@@ -76,10 +79,9 @@ it('recovers when an invalid chart becomes valid', async () => {
   await act(async () => root.render(<MermaidDiagram chart="graph" />));
   expect(container.textContent).toContain('Incomplete diagram');
 
-  vi.mocked(mermaid.render).mockResolvedValueOnce({
-    svg: '<svg aria-label="Complete diagram"></svg>',
-    diagramType: 'flowchart',
-  });
+  vi.mocked(mermaid.render).mockResolvedValueOnce(
+    rendered({ svg: '<svg aria-label="Complete diagram"></svg>' })
+  );
   await act(async () => root.render(<MermaidDiagram chart="graph TD; A-->B" />));
   expect(container.querySelector('svg')?.getAttribute('aria-label')).toBe('Complete diagram');
   expect(container.textContent).not.toContain('Incomplete diagram');
@@ -101,12 +103,8 @@ it.each(['success', 'error'] as const)(
     const oldRender = deferredRender();
     const latestRender = deferredRender();
     vi.mocked(mermaid.render)
-      .mockImplementationOnce(() =>
-        oldRender.promise.then((result) => ({ ...result, diagramType: 'flowchart' }))
-      )
-      .mockImplementationOnce(() =>
-        latestRender.promise.then((result) => ({ ...result, diagramType: 'flowchart' }))
-      );
+      .mockImplementationOnce(() => oldRender.promise.then(rendered))
+      .mockImplementationOnce(() => latestRender.promise.then(rendered));
     await act(async () => root.render(<MermaidDiagram chart="graph TD; A-->B" />));
     await act(async () => root.render(<MermaidDiagram chart="graph TD; A-->C" />));
     // Rendering is serialized so one chart cannot steal another chart's theme.
@@ -127,7 +125,7 @@ it.each(['success', 'error'] as const)(
 );
 
 it('uses theme tokens and rerenders on root appearance changes', async () => {
-  vi.mocked(mermaid.render).mockResolvedValue({ svg: '<svg></svg>', diagramType: 'flowchart' });
+  vi.mocked(mermaid.render).mockResolvedValue(rendered({ svg: '<svg></svg>' }));
   await act(async () => root.render(<MermaidDiagram chart="graph TD; A-->B" />));
   expect(mermaid.initialize).toHaveBeenLastCalledWith(
     expect.objectContaining({
@@ -164,23 +162,9 @@ it('uses theme tokens and rerenders on root appearance changes', async () => {
   document.documentElement.removeAttribute('style');
 });
 
-it('cleans temporary render containers after failure and permits later diagrams', async () => {
-  vi.mocked(mermaid.render).mockImplementationOnce((_id, _chart, target) => {
-    target?.appendChild(document.createElement('svg'));
-    return Promise.reject(new Error('Incomplete'));
-  });
-  await act(async () => root.render(<MermaidDiagram chart="graph" />));
-  expect(document.querySelector('[data-mermaid-render]')).toBeNull();
-  vi.mocked(mermaid.render).mockResolvedValueOnce({ svg: '<svg></svg>', diagramType: 'flowchart' });
-  await act(async () => root.render(<MermaidDiagram chart="graph TD; A-->B" />));
-  expect(container.querySelector('svg')).not.toBeNull();
-});
-
-it('discards queued diagrams after unmount and cleans in-flight scratch DOM', async () => {
+it('discards queued diagrams after unmount', async () => {
   const pending = deferredRender();
-  vi.mocked(mermaid.render).mockImplementationOnce(() =>
-    pending.promise.then((result) => ({ ...result, diagramType: 'flowchart' }))
-  );
+  vi.mocked(mermaid.render).mockImplementationOnce(() => pending.promise.then(rendered));
   await act(async () =>
     root.render(
       <>
@@ -193,16 +177,13 @@ it('discards queued diagrams after unmount and cleans in-flight scratch DOM', as
   await act(async () => root.render(null));
   await act(async () => pending.resolve({ svg: '<svg></svg>' }));
   expect(mermaid.render).toHaveBeenCalledTimes(1);
-  expect(document.querySelector('[data-mermaid-render]')).toBeNull();
 });
 
 it('measures diagrams at the visible container width', async () => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(720);
-  vi.mocked(mermaid.render).mockImplementationOnce((_id, _chart, target) => {
-    expect(target?.getAttribute('style')).toContain('width: 720px');
-    return Promise.resolve({ svg: '<svg></svg>', diagramType: 'gantt' });
-  });
+  vi.mocked(mermaid.render).mockResolvedValueOnce(rendered({ svg: '<svg></svg>' }));
   await act(async () => root.render(<MermaidDiagram chart="gantt" />));
+  expect(mermaid.render).toHaveBeenCalledWith(expect.any(String), 'gantt', { availableWidth: 720 });
   expect(container.textContent).not.toContain('Error rendering diagram');
 });
 
@@ -210,9 +191,7 @@ it('keeps an existing error visible until an appearance retry succeeds', async (
   const retry = deferredRender();
   vi.mocked(mermaid.render).mockRejectedValueOnce(new Error('Incomplete diagram'));
   await act(async () => root.render(<MermaidDiagram chart="graph" />));
-  vi.mocked(mermaid.render).mockImplementationOnce(() =>
-    retry.promise.then((result) => ({ ...result, diagramType: 'flowchart' }))
-  );
+  vi.mocked(mermaid.render).mockImplementationOnce(() => retry.promise.then(rendered));
   await act(async () => document.documentElement.setAttribute('data-color-scheme', 'github'));
   expect(container.textContent).toContain('Incomplete diagram');
   expect(container.firstElementChild?.hasAttribute('hidden')).toBe(true);

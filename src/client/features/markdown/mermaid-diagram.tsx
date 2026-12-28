@@ -48,7 +48,11 @@ export default function MermaidDiagram({ chart }: { chart: string }) {
 
   return (
     <>
-      <div ref={ref} className="my-4" hidden={Boolean(error)} />
+      <div
+        ref={ref}
+        className="my-4 [&_.mindmap-node.section-root>.node-bkg]:stroke-ring"
+        hidden={Boolean(error)}
+      />
       {error && <DiagramError message={error} />}
     </>
   );

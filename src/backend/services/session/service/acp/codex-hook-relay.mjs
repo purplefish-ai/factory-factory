@@ -5,8 +5,7 @@ import { registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const entrypoint = pathToFileURL(realpathSync(process.argv[1])).href;
-const handlerStart = [
-  '  async handleNotification(notification) {',
+const relayAnchor = [
   '    const threadId = notification.params.threadId;',
   '    if (this.subagents instanceof StandardSubagentEventRouter && this.subagents.isRetired()',
 ].join('\n');
@@ -40,14 +39,17 @@ registerHooks({
         : typeof loaded.source === 'string'
           ? loaded.source
           : new TextDecoder().decode(loaded.source);
-    if (!source.includes(handlerStart)) {
+    if (
+      !source.includes(relayAnchor) ||
+      source.indexOf(relayAnchor) !== source.lastIndexOf(relayAnchor)
+    ) {
       process.stderr.write('Hook activity is unavailable for this Codex ACP adapter build.\n');
       return loaded;
     }
-    const withRelay = handlerStart.replace(
+    const withRelay = relayAnchor.replace(
       '    if (this.subagents',
       `${hookRelay}    if (this.subagents`
     );
-    return { ...loaded, source: source.replace(handlerStart, withRelay) };
+    return { ...loaded, source: source.replace(relayAnchor, withRelay) };
   },
 });
