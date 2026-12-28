@@ -45,6 +45,15 @@ async function claudeOptions(env: Record<string, string | undefined>) {
   return mocks.query.mock.calls.at(-1)?.[0].options;
 }
 
+// Left unset, the SDK puts `settings` on the command line and emits a DeprecationWarning.
+it('sends its settings over stdin, off the command line', async () => {
+  const options = await claudeOptions({});
+  expect(options).toMatchObject({
+    settings: { disableAllHooks: true },
+    settingsDelivery: 'initialize',
+  });
+});
+
 // The SDK and its bundled CLI are a version-locked pair: a user's own CLAUDE_CODE_EXECUTABLE must
 // not replace the bundled CLI here. Only the dev sandbox, whose fake CLI speaks this SDK, may.
 it("keeps the SDK's bundled CLI when CLAUDE_CODE_EXECUTABLE is set outside the sandbox", async () => {
