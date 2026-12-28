@@ -8,6 +8,109 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+**Upgrading from 0.5.18 or earlier:** queued messages in those versions live
+only in memory. Pause new submissions and
+[drain the running server](CONTRIBUTING.md#upgrading-a-server-with-in-memory-prompt-queues)
+before updating. Automatic rollback stops once the database contains the new
+prompt schema.
+
+### Added
+
+- Keep accepted messages and their attachments across server restarts, and send
+  them when the session is ready, even with no browser open. When delivery is
+  uncertain, the session pauses and lets you continue without resending or send
+  again (#3652).
+- Retry queued messages after agent delivery failures, show delivery status in
+  chat, and offer recovery when a provider conversation is missing (#3660).
+- Switch to any project or workspace with `⌘P` / `Ctrl+P`, with recently visited
+  workspaces first and fuzzy name matching (#3582, #3585, #3591).
+- Move through workspaces from the chat composer, drafts and terminals with
+  Option/Alt + Up and Down, step through Needs attention with Shift added, and
+  mark an item done and advance with Alt+Shift+Enter (#3573, #3579, #3581,
+  #3587).
+- Start adversarial reviews of child workspaces' open PRs from a parent agent or
+  the **Review children** button, see each review's status, and set how many run
+  at once in Settings (#3604, #3632).
+- Let parent agents wake child workspaces that have unhandled mail (#3670).
+- Trace automation events to their decisions, runs and workspaces in a new
+  Events view (#3602).
+- Group bursts of Slack messages by thread, sender or channel before an
+  automation evaluates them (#3603).
+- Choose whether a new scheduled automation runs immediately or waits for its
+  first scheduled time (#3598).
+- Download files from the file viewer, including binaries it cannot preview
+  (#3583).
+
+### Changed
+
+- Replace Waiting with **Needs attention**, listed first on the board, sidebar
+  and phone drawer. It collects questions, approvals, decisions, errors, PRs
+  that need action, changes without a PR, and standalone answers until you reply
+  or select **Mark done** (#3571, #3574, #3576, #3577, #3579, #3590, #3600,
+  #3618).
+- Sort Done by when each workspace finished, collapse it in the sidebar by
+  default, and remember whether it is expanded for each project (#3579, #3588,
+  #3592).
+- Redesign board cards around the title, one status line and the next action
+  (#3589, #3596, #3601, #3654).
+- Show running agents with a moving cyan indicator, and show Needs attention and
+  Working counts as matching colored badges across navigation (#3584, #3586,
+  #3593, #3595).
+- Explain automation types and when they start on the empty Automations page
+  (#3599).
+- Use the same model and thinking labels before and after a session starts
+  (#3673).
+- Group repeated provider errors in chat and repeated entries in server logs
+  (#3660).
+- Speed up long archived transcripts, subagent refreshes, search, file mentions,
+  workspace selection, streaming chat and diff scrolling (#3657, #3672).
+- Reconnect stalled WebSockets faster when the server is reachable (#3658).
+- Refuse to start a second server on the same database or worktree directory,
+  and confirm that a previous agent process has exited before replacing it
+  (#3650, #3651).
+- Stop accepting new messages while an update starts, cancel the update if any
+  are still queued, and refuse automatic rollback to a version that cannot read
+  the database (#3649).
+- Refuse to start when Factory Factory and Prisma load different copies of
+  `better-sqlite3` (#3661).
+- Update Claude ACP to 0.119.2 with the Claude Agent SDK 0.3.355, Codex ACP to
+  2.18.0 with Codex 0.180.0, Mermaid to 13, and other eligible dependencies
+  (#3682).
+
+### Removed
+
+- Remove the unused Claude request limiter with its API usage panel, admin
+  procedures (`getSystemStats`, `updateRateLimits`, `getApiUsageByAgent` and
+  `resetApiUsageStats`) and settings (`CLAUDE_RATE_LIMIT_PER_MINUTE`,
+  `CLAUDE_RATE_LIMIT_PER_HOUR`, `RATE_LIMIT_QUEUE_SIZE` and
+  `RATE_LIMIT_QUEUE_TIMEOUT_MS`) (#3636).
+
+### Fixed
+
+- Accept follow-up messages right after stopping a response (#3671).
+- Restore the chat scroll position when switching workspaces, and put the caret
+  at the end of a restored draft (#3575, #3653).
+- Stop pending image retries from resending in a chat you have left and reopened
+  (#3619).
+- Keep a delayed PR update from completing a Linear issue after a newer PR has
+  opened (#3624).
+- Stop showing failed or stopping sessions as working, and keep provider errors
+  visible after reconnecting (#3628).
+- Show raw Codex file citations as links to workspace files (#3633).
+- Skip empty thinking rows when reloading Claude history (#3681).
+- Return 404 for missing hashed assets instead of the app's HTML page (#3580).
+- Keep launch buttons visible in narrow layouts and show accurate messages in
+  empty board columns (#3597).
+
+### Security
+
+- Open workspace files through their resolved path so a symlink swapped in after
+  validation cannot expose files outside the worktree (#3583).
+- Update the locked versions of mysql2 to 3.27.0, Hono to 4.13.28 and
+  postcss-selector-parser to 7.2.1 to address published advisories (#3682).
+
 ## [0.5.18] - 2026-12-14
 
 ### Added
