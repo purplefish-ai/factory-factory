@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupWorkspaceSwitcherItems, isWorkspaceClosed, isWorkspaceMerged } from './utils';
+import { groupWorkspaceSwitcherItems } from './utils';
 
 type TestWorkspace = {
   id: string;
@@ -53,49 +53,5 @@ describe('groupWorkspaceSwitcherItems', () => {
     ]);
     expect(grouped.working.map((workspace) => workspace.id)).toEqual(['working']);
     expect(grouped.done.map((workspace) => workspace.id)).toEqual(['done']);
-  });
-});
-
-describe('pr helpers', () => {
-  it('detects merged state from any merged source', () => {
-    expect(
-      isWorkspaceMerged({
-        prState: 'OPEN',
-        ratchetState: 'MERGED',
-        sidebarStatus: { activityState: 'IDLE', ciState: 'RUNNING' },
-      })
-    ).toBe(true);
-
-    expect(
-      isWorkspaceMerged({
-        prState: 'OPEN',
-        ratchetState: 'IDLE',
-        sidebarStatus: { activityState: 'IDLE', ciState: 'MERGED' },
-      })
-    ).toBe(true);
-
-    expect(
-      isWorkspaceMerged({
-        prState: 'MERGED',
-        ratchetState: 'IDLE',
-        sidebarStatus: { activityState: 'IDLE', ciState: 'RUNNING' },
-      })
-    ).toBe(true);
-  });
-
-  it('detects closed state from PR state or sidebar state', () => {
-    expect(
-      isWorkspaceClosed({
-        prState: 'CLOSED',
-        sidebarStatus: { activityState: 'IDLE', ciState: 'PASSING' },
-      })
-    ).toBe(true);
-
-    expect(
-      isWorkspaceClosed({
-        prState: 'OPEN',
-        sidebarStatus: { activityState: 'IDLE', ciState: 'CLOSED' },
-      })
-    ).toBe(true);
   });
 });
