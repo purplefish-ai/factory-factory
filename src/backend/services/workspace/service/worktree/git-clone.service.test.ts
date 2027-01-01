@@ -268,13 +268,14 @@ describe('GitCloneService.checkExistingClone', () => {
     expect(mockGitCommand).toHaveBeenCalledTimes(2);
   });
 
-  it('accepts a legacy clone without the marker when HEAD resolves', async () => {
+  it('accepts a legacy clone without the marker when HEAD resolves and the worktree is clean', async () => {
     const clonePath = '/tmp/repos/owner/legacy';
     mockPathExists.mockImplementation(async (path: string) => path === clonePath);
     mockGitCommand
       .mockResolvedValueOnce({ code: 0, stdout: '.git\n', stderr: '' })
       .mockResolvedValueOnce({ code: 0, stdout: '\n', stderr: '' })
-      .mockResolvedValueOnce({ code: 0, stdout: 'abc123\n', stderr: '' });
+      .mockResolvedValueOnce({ code: 0, stdout: 'abc123\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' });
 
     await expect(gitCloneService.checkExistingClone(clonePath)).resolves.toBe('valid_repo');
     expect(mockGitCommand).toHaveBeenNthCalledWith(
@@ -282,6 +283,23 @@ describe('GitCloneService.checkExistingClone', () => {
       ['rev-parse', '--verify', '--quiet', 'HEAD'],
       clonePath
     );
+    expect(mockGitCommand).toHaveBeenNthCalledWith(
+      4,
+      ['status', '--porcelain', '--untracked-files=no'],
+      clonePath
+    );
+  });
+
+  it('rejects an unmarked clone with a resolvable HEAD but an incomplete checkout', async () => {
+    const clonePath = '/tmp/repos/owner/incomplete';
+    mockPathExists.mockImplementation(async (path: string) => path === clonePath);
+    mockGitCommand
+      .mockResolvedValueOnce({ code: 0, stdout: '.git\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: '\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: 'abc123\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: ' D src/index.ts\n', stderr: '' });
+
+    await expect(gitCloneService.checkExistingClone(clonePath)).resolves.toBe('not_repo');
   });
 
   it('rejects an interrupted clone without the marker and with an unborn HEAD', async () => {
@@ -557,6 +575,23 @@ describe('GitCloneService.clone', () => {
     );
   });
 
+  it('fails and cleans up a new clone when the completion marker cannot be written', async () => {
+    mockExecCommand.mockResolvedValue({ code: 0, stdout: '', stderr: 'Cloned' });
+    mockWriteFile.mockRejectedValue(new Error('disk full'));
+
+    await expect(
+      gitCloneService.clone('https://github.com/owner/repo', '/tmp/repos/owner/repo')
+    ).resolves.toEqual({
+      success: false,
+      output: 'Cloned',
+      error: 'Could not write clone completion marker: disk full',
+    });
+    expect(mockRm).toHaveBeenCalledWith('/tmp/repos/owner/repo', {
+      recursive: true,
+      force: true,
+    });
+  });
+
   it('cleans up a failed partial clone destination that did not exist before cloning', async () => {
     mockPathExists.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     mockExecCommand.mockResolvedValue({
@@ -612,6 +647,30 @@ describe('GitCloneService.clone', () => {
       .mockResolvedValueOnce({ code: 0, stdout: '.git\n', stderr: '' })
       .mockResolvedValueOnce({ code: 0, stdout: '\n', stderr: '' })
       .mockResolvedValueOnce({ code: 128, stdout: '', stderr: 'fatal: Needed a single revision' });
+    mockExecCommand.mockResolvedValue({
+      code: -1,
+      stdout: '',
+      stderr: 'git timed out after 600000ms',
+      timedOut: true,
+    });
+
+    await expect(
+      gitCloneService.clone('https://github.com/owner/repo', destination)
+    ).resolves.toMatchObject({ success: false });
+
+    expect(mockRm).toHaveBeenCalledWith(destination, { recursive: true, force: true });
+  });
+
+  it('cleans up a timed-out clone whose HEAD resolves but checkout is incomplete', async () => {
+    const destination = '/tmp/repos/owner/incomplete-timeout';
+    mockPathExists
+      .mockResolvedValueOnce(false)
+      .mockImplementation(async (path: string) => path === destination);
+    mockGitCommand
+      .mockResolvedValueOnce({ code: 0, stdout: '.git\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: '\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: 'abc123\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: ' D src/index.ts\n', stderr: '' });
     mockExecCommand.mockResolvedValue({
       code: -1,
       stdout: '',

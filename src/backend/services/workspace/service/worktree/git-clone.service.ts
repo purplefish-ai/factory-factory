@@ -150,7 +150,17 @@ class GitCloneService {
     // Clones made before the marker existed are still valid when HEAD resolves.
     // An interrupted clone has an unborn or broken HEAD and must not be reused.
     const headResult = await gitCommand(['rev-parse', '--verify', '--quiet', 'HEAD'], clonePath);
-    return headResult.code === 0 ? 'valid_repo' : 'not_repo';
+    if (headResult.code !== 0) {
+      return 'not_repo';
+    }
+
+    // A timeout can leave HEAD resolvable while the checkout is still missing
+    // tracked files. Only accept an unmarked clone when the worktree is clean.
+    const statusResult = await gitCommand(
+      ['status', '--porcelain', '--untracked-files=no'],
+      clonePath
+    );
+    return statusResult.code === 0 && statusResult.stdout.trim() === '' ? 'valid_repo' : 'not_repo';
   }
 
   /**
@@ -224,7 +234,16 @@ class GitCloneService {
     try {
       await writeFile(cloneCompleteMarkerPath(destination), 'complete\n', 'utf8');
     } catch (error) {
-      logger.warn('Could not write clone completion marker', { destination, error: String(error) });
+      const errorMsg = `Could not write clone completion marker: ${error instanceof Error ? error.message : String(error)}`;
+      logger.error('Clone completion marker write failed', {
+        url,
+        destination,
+        error: String(error),
+      });
+      if (!destinationExistedBeforeClone) {
+        await rm(destination, { recursive: true, force: true });
+      }
+      return { success: false, output: result.stderr, error: errorMsg };
     }
 
     logger.info('Clone completed', { url, destination });
