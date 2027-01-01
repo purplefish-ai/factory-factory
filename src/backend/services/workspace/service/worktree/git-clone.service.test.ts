@@ -5,6 +5,7 @@ const mockPathExists = vi.fn();
 const mockMkdir = vi.fn();
 const mockRm = vi.fn();
 const mockReaddir = vi.fn();
+const mockWriteFile = vi.fn();
 const mockExecCommand = vi.fn();
 const mockGitCommand = vi.fn();
 
@@ -12,6 +13,7 @@ vi.mock('node:fs/promises', () => ({
   mkdir: (...args: unknown[]) => mockMkdir(...args),
   rm: (...args: unknown[]) => mockRm(...args),
   readdir: (...args: unknown[]) => mockReaddir(...args),
+  writeFile: (...args: unknown[]) => mockWriteFile(...args),
 }));
 
 vi.mock('@/backend/lib/file-helpers', () => ({
@@ -251,6 +253,47 @@ describe('GitCloneService.checkExistingClone', () => {
       'not_repo'
     );
   });
+
+  it('accepts a completed clone with an unborn HEAD when the completion marker exists', async () => {
+    const clonePath = '/tmp/repos/owner/empty';
+    mockPathExists.mockImplementation(
+      async (path: string) =>
+        path === clonePath || path === `${clonePath}/.git/factory-factory-clone-complete`
+    );
+    mockGitCommand
+      .mockResolvedValueOnce({ code: 0, stdout: '.git\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: '\n', stderr: '' });
+
+    await expect(gitCloneService.checkExistingClone(clonePath)).resolves.toBe('valid_repo');
+    expect(mockGitCommand).toHaveBeenCalledTimes(2);
+  });
+
+  it('accepts a legacy clone without the marker when HEAD resolves', async () => {
+    const clonePath = '/tmp/repos/owner/legacy';
+    mockPathExists.mockImplementation(async (path: string) => path === clonePath);
+    mockGitCommand
+      .mockResolvedValueOnce({ code: 0, stdout: '.git\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: '\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: 'abc123\n', stderr: '' });
+
+    await expect(gitCloneService.checkExistingClone(clonePath)).resolves.toBe('valid_repo');
+    expect(mockGitCommand).toHaveBeenNthCalledWith(
+      3,
+      ['rev-parse', '--verify', '--quiet', 'HEAD'],
+      clonePath
+    );
+  });
+
+  it('rejects an interrupted clone without the marker and with an unborn HEAD', async () => {
+    const clonePath = '/tmp/repos/owner/interrupted';
+    mockPathExists.mockImplementation(async (path: string) => path === clonePath);
+    mockGitCommand
+      .mockResolvedValueOnce({ code: 0, stdout: '.git\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: '\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 128, stdout: '', stderr: 'fatal: Needed a single revision' });
+
+    await expect(gitCloneService.checkExistingClone(clonePath)).resolves.toBe('not_repo');
+  });
 });
 
 describe('GitCloneService.clone', () => {
@@ -258,6 +301,7 @@ describe('GitCloneService.clone', () => {
     vi.clearAllMocks();
     mockMkdir.mockResolvedValue(undefined);
     mockRm.mockResolvedValue(undefined);
+    mockWriteFile.mockResolvedValue(undefined);
     mockPathExists.mockResolvedValue(false);
     mockGitCommand.mockResolvedValue({ code: 128, stdout: '', stderr: '' });
   });
@@ -500,6 +544,19 @@ describe('GitCloneService.clone', () => {
     );
   });
 
+  it('writes the completion marker after a successful clone', async () => {
+    mockExecCommand.mockResolvedValue({ code: 0, stdout: '', stderr: 'Cloned' });
+
+    await expect(
+      gitCloneService.clone('https://github.com/owner/repo', '/tmp/repos/owner/repo')
+    ).resolves.toEqual({ success: true, output: 'Cloned' });
+    expect(mockWriteFile).toHaveBeenCalledWith(
+      '/tmp/repos/owner/repo/.git/factory-factory-clone-complete',
+      'complete\n',
+      'utf8'
+    );
+  });
+
   it('cleans up a failed partial clone destination that did not exist before cloning', async () => {
     mockPathExists.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     mockExecCommand.mockResolvedValue({
@@ -544,6 +601,29 @@ describe('GitCloneService.clone', () => {
     });
 
     expect(mockRm).not.toHaveBeenCalled();
+  });
+
+  it('cleans up a failed clone that left .git behind with an unborn HEAD', async () => {
+    const destination = '/tmp/repos/owner/interrupted';
+    mockPathExists
+      .mockResolvedValueOnce(false)
+      .mockImplementation(async (path: string) => path === destination);
+    mockGitCommand
+      .mockResolvedValueOnce({ code: 0, stdout: '.git\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: '\n', stderr: '' })
+      .mockResolvedValueOnce({ code: 128, stdout: '', stderr: 'fatal: Needed a single revision' });
+    mockExecCommand.mockResolvedValue({
+      code: -1,
+      stdout: '',
+      stderr: 'git timed out after 600000ms',
+      timedOut: true,
+    });
+
+    await expect(
+      gitCloneService.clone('https://github.com/owner/repo', destination)
+    ).resolves.toMatchObject({ success: false });
+
+    expect(mockRm).toHaveBeenCalledWith(destination, { recursive: true, force: true });
   });
 
   it('returns a clear error when git clone times out', async () => {

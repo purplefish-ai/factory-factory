@@ -47,6 +47,19 @@ describe('GitHub clone paths on a case-sensitive filesystem', () => {
     await mkdir(destination, { recursive: true });
     execFileSync('git', ['init', '--quiet', destination]);
     await writeFile(join(destination, 'keep.txt'), 'local changes');
+    execFileSync('git', ['-C', destination, 'add', 'keep.txt']);
+    execFileSync('git', [
+      '-C',
+      destination,
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.com',
+      'commit',
+      '--quiet',
+      '-m',
+      'init',
+    ]);
     return destination;
   }
 
