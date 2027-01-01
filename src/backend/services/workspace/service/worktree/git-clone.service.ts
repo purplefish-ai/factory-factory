@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathExists } from '@/backend/lib/file-helpers';
 import { execCommand, gitCommand } from '@/backend/lib/shell';
@@ -10,6 +10,11 @@ export { type GithubRepo, parseGithubUrl } from '@/shared/github-url';
 
 const logger = createLogger('git-clone');
 const GIT_CLONE_TIMEOUT_MS = 10 * 60 * 1000;
+const CLONE_COMPLETE_MARKER = 'factory-factory-clone-complete';
+
+function cloneCompleteMarkerPath(clonePath: string): string {
+  return join(clonePath, '.git', CLONE_COMPLETE_MARKER);
+}
 
 export type ExistingCloneStatus = 'valid_repo' | 'not_repo' | 'not_exists';
 
@@ -131,7 +136,31 @@ class GitCloneService {
       return 'not_repo';
     }
 
-    return cdupResult.stdout.trim() === '' ? 'valid_repo' : 'not_repo';
+    if (cdupResult.stdout.trim() !== '') {
+      return 'not_repo';
+    }
+
+    // A completed clone writes this marker after git clone succeeds, including
+    // for legitimately empty repositories whose HEAD is still unborn. A clone
+    // killed before completion leaves .git behind without the marker.
+    if (await pathExists(cloneCompleteMarkerPath(clonePath))) {
+      return 'valid_repo';
+    }
+
+    // Clones made before the marker existed are still valid when HEAD resolves.
+    // An interrupted clone has an unborn or broken HEAD and must not be reused.
+    const headResult = await gitCommand(['rev-parse', '--verify', '--quiet', 'HEAD'], clonePath);
+    if (headResult.code !== 0) {
+      return 'not_repo';
+    }
+
+    // A timeout can leave HEAD resolvable while the checkout is still missing
+    // tracked files. Only accept an unmarked clone when the worktree is clean.
+    const statusResult = await gitCommand(
+      ['status', '--porcelain', '--untracked-files=no'],
+      clonePath
+    );
+    return statusResult.code === 0 && statusResult.stdout.trim() === '' ? 'valid_repo' : 'not_repo';
   }
 
   /**
@@ -190,7 +219,7 @@ class GitCloneService {
     if (result.code !== 0) {
       if (
         !destinationExistedBeforeClone &&
-        (await this.checkExistingClone(destination)) === 'not_repo'
+        (await this.checkExistingClone(destination)) !== 'valid_repo'
       ) {
         await rm(destination, { recursive: true, force: true });
       }
@@ -199,6 +228,21 @@ class GitCloneService {
         ? `Clone timed out after ${Math.round(GIT_CLONE_TIMEOUT_MS / 1000)} seconds`
         : result.stderr || result.stdout || 'Clone failed with no output';
       logger.error('Clone failed', { url, destination, error: errorMsg });
+      return { success: false, output: result.stderr, error: errorMsg };
+    }
+
+    try {
+      await writeFile(cloneCompleteMarkerPath(destination), 'complete\n', 'utf8');
+    } catch (error) {
+      const errorMsg = `Could not write clone completion marker: ${error instanceof Error ? error.message : String(error)}`;
+      logger.error('Clone completion marker write failed', {
+        url,
+        destination,
+        error: String(error),
+      });
+      if (!destinationExistedBeforeClone) {
+        await rm(destination, { recursive: true, force: true });
+      }
       return { success: false, output: result.stderr, error: errorMsg };
     }
 
